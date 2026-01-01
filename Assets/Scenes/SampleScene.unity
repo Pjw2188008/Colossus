@@ -564,10 +564,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 5
-  jumpPower: 15
+  jumpPower: 12
   groundCheckDistance: 1
-  doubleJumpPower: 15
-  doubleJumpForwardBoost: 3
+  doubleJumpPower: 10
+  flashJumpSpeed: 15
   wallCheck: {fileID: 876741791}
   wallLayer:
     serializedVersion: 2
