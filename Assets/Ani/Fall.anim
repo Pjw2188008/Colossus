@@ -6,7 +6,7 @@ AnimationClip:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Wall_Down
+  m_Name: Fall
   serializedVersion: 7
   m_Legacy: 0
   m_Compressed: 0
@@ -21,23 +21,15 @@ AnimationClip:
   - serializedVersion: 2
     curve:
     - time: 0
-      value: {fileID: -1516076597, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - time: 0.1
-      value: {fileID: 1400336420, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - time: 0.2
-      value: {fileID: -1631829329, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - time: 0.3
-      value: {fileID: -1522696386, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - time: 0.4
-      value: {fileID: -1256922336, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - time: 0.5
-      value: {fileID: -4051369, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
+      value: {fileID: 1371831988, guid: 827b5cd42c3e4414aac4f5fc24194af0, type: 3}
+    - time: 0.33333334
+      value: {fileID: 1390379729, guid: 7bce8080373fd654f8b4c0413ce7b41d, type: 3}
     attribute: m_Sprite
     path: 
     classID: 212
     script: {fileID: 0}
     flags: 2
-  m_SampleRate: 10
+  m_SampleRate: 3
   m_WrapMode: 0
   m_Bounds:
     m_Center: {x: 0, y: 0, z: 0}
@@ -54,18 +46,14 @@ AnimationClip:
       isIntCurve: 0
       isSerializeReferenceCurve: 0
     pptrCurveMapping:
-    - {fileID: -1516076597, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - {fileID: 1400336420, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - {fileID: -1631829329, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - {fileID: -1522696386, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - {fileID: -1256922336, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
-    - {fileID: -4051369, guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9, type: 3}
+    - {fileID: 1371831988, guid: 827b5cd42c3e4414aac4f5fc24194af0, type: 3}
+    - {fileID: 1390379729, guid: 7bce8080373fd654f8b4c0413ce7b41d, type: 3}
   m_AnimationClipSettings:
     serializedVersion: 2
     m_AdditiveReferencePoseClip: {fileID: 0}
     m_AdditiveReferencePoseTime: 0
     m_StartTime: 0
-    m_StopTime: 0.6
+    m_StopTime: 0.6666667
     m_OrientationOffsetY: 0
     m_Level: 0
     m_CycleOffset: 0

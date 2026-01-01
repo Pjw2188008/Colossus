@@ -1,124 +1,417 @@
-using UnityEngine;
+ï»¿using UnityEngine;
+
+using System.Collections;
+
+
 
 public class PlayerController : MonoBehaviour
+
 {
-    [Header("ÀÌµ¿ ¹× Á¡ÇÁ ¼³Á¤")]
+
+    [Header("ì´ë™ ë° ì í”„ ì„¤ì •")]
+
     public float moveSpeed = 5f;
+
     public float jumpPower = 15f;
+
     public float groundCheckDistance = 1.0f;
 
-    [Header("º®Å¸±â(Climbing) ¼³Á¤")]
+
+
+    [Header("ë”ë¸”ì í”„(í”Œë˜ì‹œ ì í”„) ì„¤ì •")]
+
+    public float doubleJumpPower = 12f;       // ê³µì¤‘ ì í”„ ë†’ì´
+
+    public float doubleJumpForwardBoost = 2f; // ê³µì¤‘ ì í”„ ì‹œ ì•ìœ¼ë¡œ ì¹˜ê³  ë‚˜ê°€ëŠ” í˜ (ë°°ìœ¨)
+
+    private bool canDoubleJump;               // ë”ë¸” ì í”„ ê°€ëŠ¥ ì—¬ë¶€
+
+
+
+    [Header("ë²½íƒ€ê¸°(Climbing) ì„¤ì •")]
+
     public Transform wallCheck;
+
     public LayerMask wallLayer;
+
     public LayerMask groundLayer;
-    public float climbSpeed = 3f; // º®À» ¿À¸£³»¸®´Â ¼Óµµ
+
+    public float climbSpeed = 3f;
+
+
+
+    [Header("ëŒ€ì‰¬(Dash) ì„¤ì •")]
+
+    public float dashPower = 15f;
+
+    public float dashTime = 0.2f;
+
+    public float dashCooldown = 0.5f;
+
+    private bool isDashing;
+
+    private bool canDash = true;
+
+
+
+    [Header("ì”ìƒ(AfterImage) ì„¤ì •")]
+
+    public GameObject afterImagePrefab;
+
+    public float afterImageInterval = 0.05f;
+
+
 
     private Rigidbody2D rb;
+
     private Animator anim;
+
     private float horizontalInput;
-    private float verticalInput; // »óÇÏ ÀÔ·Â Ãß°¡
+
+    private float verticalInput;
+
+
 
     private bool isGrounded;
+
     private bool isTouchingWall;
-    private bool isClimbing; // º® Å¸±â »óÅÂ
+
+    private bool isClimbing;
+
     private bool isFacingRight = true;
-    private float originalGravity; // ±âÁ¸ Áß·Â ÀúÀå¿ë
+
+    private float originalGravity;
+
+
 
     void Start()
+
     {
+
         rb = GetComponent<Rigidbody2D>();
+
         anim = GetComponent<Animator>();
-        originalGravity = rb.gravityScale; // Ã³À½¿¡ ¼³Á¤ÇÑ Áß·Â(¿¹: 3)À» ÀúÀå
+
+        originalGravity = rb.gravityScale;
+
     }
+
+
 
     void Update()
-    {
-        horizontalInput = Input.GetAxisRaw("Horizontal");
-        verticalInput = Input.GetAxisRaw("Vertical"); // W, S ÀÔ·Â ¹Ş±â
 
-        // 1. Á¡ÇÁ ·ÎÁ÷
-        if (Input.GetButtonDown("Jump") && isGrounded)
+    {
+
+        if (isDashing) return;
+
+
+
+        horizontalInput = Input.GetAxisRaw("Horizontal");
+
+        verticalInput = Input.GetAxisRaw("Vertical");
+
+
+
+        // â­ 1. ì í”„ ë° ë”ë¸” ì í”„ ë¡œì§
+
+        if (Input.GetButtonDown("Jump"))
+
         {
-            rb.velocity = new Vector2(rb.velocity.x, jumpPower);
-            anim.SetTrigger("doJump");
-            isGrounded = false;
+
+            if (isGrounded) // ì§€ìƒ ì í”„
+
+            {
+
+                rb.velocity = new Vector2(rb.velocity.x, jumpPower);
+
+                anim.SetTrigger("doJump");
+
+                canDoubleJump = true; // ê³µì¤‘ì— ë–´ìœ¼ë‹ˆ ë”ë¸” ì í”„ ì¥ì „
+
+            }
+
+            else if (canDoubleJump && !isClimbing) // ê³µì¤‘ ë”ë¸” ì í”„
+
+            {
+
+                PerformDoubleJump();
+
+            }
+
         }
+
+
+
+        // 2. ëŒ€ì‰¬ ì…ë ¥
+
+        if (Input.GetKeyDown(KeyCode.LeftShift) && canDash)
+
+        {
+
+            StartCoroutine(Dash());
+
+        }
+
+
 
         Flip();
+
         CheckSurroundings();
+
         UpdateAnimations();
+
     }
+
+
 
     void FixedUpdate()
+
     {
+
+        if (isDashing) return;
+
+
+
         if (isClimbing)
+
         {
-            // º® Å¸±â Áß: Áß·ÂÀ» 0À¸·Î ¸¸µé°í À§¾Æ·¡·Î ¿òÁ÷ÀÓ
+
             rb.gravityScale = 0;
+
             rb.velocity = new Vector2(0, verticalInput * climbSpeed);
+
         }
+
         else
+
         {
-            // ÀÏ¹İ »óÅÂ: Áß·Â º¹±¸ ¹× ÁÂ¿ì ÀÌµ¿
+
             rb.gravityScale = originalGravity;
+
             rb.velocity = new Vector2(horizontalInput * moveSpeed, rb.velocity.y);
+
         }
+
     }
+
+
+
+    // â­ ë”ë¸” ì í”„ ì‹¤í–‰ í•¨ìˆ˜
+
+    void PerformDoubleJump()
+
+    {
+
+        canDoubleJump = false; // í•œ ë²ˆ ì“°ë©´ ì†Œëª¨
+
+
+
+        // ë°”ë¼ë³´ëŠ” ë°©í–¥ìœ¼ë¡œ ì¶”ì§„ë ¥ ê³„ì‚°
+
+        float direction = isFacingRight ? 1f : -1f;
+
+
+
+        // ê¸°ì¡´ ì†ë„ë¥¼ ë¬´ì‹œí•˜ê³  ìƒˆë¡œìš´ í˜ì„ ë¶€ì—¬ (ì „ì§„ ë°°ìœ¨ + ì í”„ë ¥)
+
+        rb.velocity = new Vector2(direction * moveSpeed * doubleJumpForwardBoost, doubleJumpPower);
+
+
+
+        anim.SetTrigger("doDoubleJump"); // ì• ë‹ˆë©”ì´í„° íŠ¸ë¦¬ê±° ì‹¤í–‰
+
+    }
+
+
+
+    IEnumerator Dash()
+
+    {
+
+        canDash = false;
+
+        isDashing = true;
+
+
+
+        float grav = rb.gravityScale;
+
+        rb.gravityScale = 0f;
+
+
+
+        float direction = isFacingRight ? 1f : -1f;
+
+        rb.velocity = new Vector2(direction * dashPower, 0f);
+
+        anim.SetTrigger("doDash");
+
+
+
+        float dashTimer = dashTime;
+
+        while (dashTimer > 0)
+
+        {
+
+            if (afterImagePrefab != null)
+
+            {
+
+                GameObject ghost = Instantiate(afterImagePrefab);
+
+                ghost.GetComponent<DashAfterImage>().SetAfterImage(
+
+                    GetComponent<SpriteRenderer>().sprite,
+
+                    transform.position,
+
+                    transform.localScale
+
+                );
+
+            }
+
+
+
+            dashTimer -= afterImageInterval;
+
+            yield return new WaitForSeconds(afterImageInterval);
+
+        }
+
+
+
+        rb.gravityScale = grav;
+
+        isDashing = false;
+
+
+
+        yield return new WaitForSeconds(dashCooldown);
+
+        canDash = true;
+
+    }
+
+
 
     void CheckSurroundings()
+
     {
-        // ¶¥ °¨Áö
+
         RaycastHit2D hit = Physics2D.Raycast(transform.position, Vector2.down, groundCheckDistance, groundLayer);
+
         isGrounded = hit.collider != null && rb.velocity.y <= 0.1f;
 
-        // º® °¨Áö
         isTouchingWall = Physics2D.OverlapCircle(wallCheck.position, 0.2f, wallLayer);
 
-        // [º® Å¸±â Á¶°Ç]: º®¿¡ ´ê¾Æ ÀÖ°í, ¹Ù´ÚÀÌ ¾Æ´Ò ¶§
-        // (¹æÇâÅ°¸¦ º® ÂÊÀ¸·Î ´©¸£°í ÀÖÀ» ¶§¸¸ ºÙ°Ô ÇÏ°í ½Í´Ù¸é horizontalInput Ã¼Å©¸¦ Ãß°¡ÇÏ¸é µË´Ï´Ù)
+
+
+        // ë°”ë‹¥ì— ë‹¿ìœ¼ë©´ ë”ë¸” ì í”„ íšŸìˆ˜ ì´ˆê¸°í™”
+
+        if (isGrounded)
+
+        {
+
+            canDoubleJump = false;
+
+        }
+
+
+
         if (isTouchingWall && !isGrounded)
+
         {
+
             isClimbing = true;
+
+            canDoubleJump = true; // ë²½ íƒ€ë‹¤ê°€ ì í”„í•˜ë©´ ë‹¤ì‹œ ë”ë¸” ì í”„ ê°€ëŠ¥í•˜ê²Œ ì„¤ì •
+
         }
+
         else
+
         {
+
             isClimbing = false;
+
         }
+
     }
+
+
 
     void UpdateAnimations()
+
     {
-        anim.SetBool("isRunning", horizontalInput != 0);
+
+        anim.SetBool("isRunning", horizontalInput != 0 && isGrounded);
+
         anim.SetBool("isGrounded", isGrounded);
-        // º® Å¸±â ¾Ö´Ï¸ŞÀÌ¼Ç ÆÄ¶ó¹ÌÅÍ ¾÷µ¥ÀÌÆ®
+
         anim.SetBool("isWallClimb", isClimbing);
-        // º®¿¡¼­ ¿òÁ÷ÀÏ ¶§¸¸ ¾Ö´Ï¸ŞÀÌ¼Ç Àç»ı ¼Óµµ Á¶Àı µîÀ» À§ÇØ Ãß°¡
+
         anim.SetFloat("climbSpeed", Mathf.Abs(verticalInput));
+
+
+
+        // â­ [ì¶”ê°€ë¨] í•˜ê°•(Fall) ì• ë‹ˆë©”ì´ì…˜ ì œì–´ë¥¼ ìœ„í•œ ì†ë„ ì „ë‹¬
+
+        anim.SetFloat("yVelocity", rb.velocity.y);
+
     }
+
+
 
     void Flip()
+
     {
-        if (!isClimbing) // º® Å¸±â Áß¿¡´Â ÁÂ¿ì ¹İÀüÀ» ¸·´Â °ÍÀÌ ÀÚ¿¬½º·¯¿ï ¼ö ÀÖ½À´Ï´Ù.
+
+        if (!isClimbing && !isDashing)
+
         {
+
             if (isFacingRight && horizontalInput < 0f || !isFacingRight && horizontalInput > 0f)
+
             {
+
                 isFacingRight = !isFacingRight;
+
                 Vector3 localScale = transform.localScale;
+
                 localScale.x *= -1f;
+
                 transform.localScale = localScale;
+
             }
+
         }
+
     }
+
+
 
     private void OnDrawGizmos()
+
     {
+
         Gizmos.color = Color.green;
+
         Gizmos.DrawLine(transform.position, transform.position + Vector3.down * groundCheckDistance);
 
+
+
         if (wallCheck != null)
+
         {
+
             Gizmos.color = Color.red;
+
             Gizmos.DrawWireSphere(wallCheck.position, 0.2f);
+
         }
+
     }
+
 }

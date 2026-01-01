@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 2a8ffdbd89bf7a0459299fbea6bd0bb9
+guid: 7bce8080373fd654f8b4c0413ce7b41d
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 32
+  spritePixelsToUnits: 13
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -97,127 +97,64 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Climbdown_0
-      rect:
-        serializedVersion: 2
-        x: 0
-        y: 768
-        width: 938.6667
-        height: 768
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 0fe95652f1aac1c44b7a1707028f747c
-      internalID: -1516076597
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Climbdown_1
-      rect:
-        serializedVersion: 2
-        x: 938
-        y: 768
-        width: 938.6667
-        height: 768
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: d25075d28b9204f49b7a936309d80a4c
-      internalID: 1400336420
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Climbdown_2
-      rect:
-        serializedVersion: 2
-        x: 1876
-        y: 768
-        width: 938.6667
-        height: 768
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: f771eb03e2b78044b8476298521efc63
-      internalID: -1631829329
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Climbdown_3
+      name: djdd_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 938.6667
-        height: 768
+        width: 341.33334
+        height: 565
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 9873f8d43758c924a8edffdaacf85ae7
-      internalID: -1522696386
+      spriteID: a770ae9f8da6b0a4f9efa01980100701
+      internalID: 1390379729
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Climbdown_4
+      name: djdd_1
       rect:
         serializedVersion: 2
-        x: 938
+        x: 341
         y: 0
-        width: 938.6667
-        height: 768
+        width: 341.33334
+        height: 565
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 202f777982ce29b4099bbb8327ce6a81
-      internalID: -1256922336
+      spriteID: e39e63f828c481d4caf6fcd71b7f0ace
+      internalID: 1530702633
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Climbdown_5
+      name: djdd_2
       rect:
         serializedVersion: 2
-        x: 1876
+        x: 682
         y: 0
-        width: 938.6667
-        height: 768
+        width: 341.33334
+        height: 565
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: b19ffde1f9c1e4c4a98d108354d0a1d1
-      internalID: -4051369
+      spriteID: 7f751df1b3ade7943a565d7cdfc4cd59
+      internalID: 65656522
       vertices: []
       indices: 
       edges: []
@@ -233,12 +170,9 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      Climbdown_0: -1516076597
-      Climbdown_1: 1400336420
-      Climbdown_2: -1631829329
-      Climbdown_3: -1522696386
-      Climbdown_4: -1256922336
-      Climbdown_5: -4051369
+      djdd_0: 1390379729
+      djdd_1: 1530702633
+      djdd_2: 65656522
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
