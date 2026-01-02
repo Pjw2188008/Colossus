@@ -32,6 +32,11 @@ public class PlayerController : MonoBehaviour
     public GameObject afterImagePrefab;
     public float afterImageInterval = 0.05f;
 
+    // ⭐ [추가됨] 벽 통과를 위한 레이어 이름 설정
+    [Header("레이어 설정 (Unity Layers 이름과 똑같이 적으세요)")]
+    public string playerLayerName = "Player";
+    public string wallLayerName = "Wall";
+
     private Rigidbody2D rb;
     private Animator anim;
     private float horizontalInput;
@@ -46,11 +51,19 @@ public class PlayerController : MonoBehaviour
     // 더블 점프 모션 중인지 체크하는 변수
     private bool isDoubleJumpingAction = false;
 
+    // ⭐ [추가됨] 레이어 번호를 저장할 변수
+    private int playerLayerIndex;
+    private int wallLayerIndex;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
         originalGravity = rb.gravityScale;
+
+        // ⭐ [추가됨] 레이어 이름으로 번호 찾아오기
+        playerLayerIndex = LayerMask.NameToLayer(playerLayerName);
+        wallLayerIndex = LayerMask.NameToLayer(wallLayerName);
     }
 
     void Update()
@@ -98,7 +111,6 @@ public class PlayerController : MonoBehaviour
         else
         {
             // ⭐ 더블 점프 중에는 방향키로 속도를 줄이지 못하게(관성 유지) 처리
-            // (원하시면 이 부분을 제거하고 기존처럼 두셔도 됩니다)
             if (!isDoubleJumpingAction)
             {
                 rb.gravityScale = originalGravity;
@@ -143,6 +155,9 @@ public class PlayerController : MonoBehaviour
         float grav = rb.gravityScale;
         rb.gravityScale = 0f;
 
+        // ⭐ [추가됨] 대쉬 시작: 플레이어와 벽 사이의 충돌을 끕니다.
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
+
         float direction = isFacingRight ? 1f : -1f;
         rb.velocity = new Vector2(direction * dashPower, 0f);
         anim.SetTrigger("doDash");
@@ -163,6 +178,9 @@ public class PlayerController : MonoBehaviour
             dashTimer -= afterImageInterval;
             yield return new WaitForSeconds(afterImageInterval);
         }
+
+        // ⭐ [추가됨] 대쉬 종료: 플레이어와 벽 사이의 충돌을 다시 켭니다.
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
 
         rb.gravityScale = grav;
         isDashing = false;
