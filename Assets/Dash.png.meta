@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 7bce8080373fd654f8b4c0413ce7b41d
+guid: afc22600d3361934e8ae4980ec8c7f3e
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 13
+  spritePixelsToUnits: 32
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -97,64 +97,85 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: djdd_0
+      name: Dash_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 341.33334
-        height: 565
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
+        width: 516
+        height: 540
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: a770ae9f8da6b0a4f9efa01980100701
-      internalID: 1390379729
+      spriteID: 00a79271a5795b84e9f88ee798643666
+      internalID: 1056202517
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: djdd_1
+      name: Dash_1
       rect:
         serializedVersion: 2
-        x: 341
+        x: 525
         y: 0
-        width: 341
-        height: 565
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
+        width: 489
+        height: 540
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: e39e63f828c481d4caf6fcd71b7f0ace
-      internalID: 1530702633
+      spriteID: 9c587a1c2499b2b4ba70c00fc5d1f6c4
+      internalID: 464452220
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: djdd_2
+      name: Dash_2
       rect:
         serializedVersion: 2
-        x: 682
+        x: 1023
         y: 0
-        width: 341.33334
-        height: 565
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
+        width: 478
+        height: 540
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 7f751df1b3ade7943a565d7cdfc4cd59
-      internalID: 65656522
+      spriteID: bd50a7829e9a49c4a9b13217d986d8c0
+      internalID: 1660237705
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Dash_3
+      rect:
+        serializedVersion: 2
+        x: 1512
+        y: 0
+        width: 456
+        height: 540
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 124511eeef6133b40b5df12a451b4a9c
+      internalID: 1427607311
       vertices: []
       indices: 
       edges: []
@@ -170,9 +191,10 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      djdd_0: 1390379729
-      djdd_1: 1530702633
-      djdd_2: 65656522
+      Dash_0: 1056202517
+      Dash_1: 464452220
+      Dash_2: 1660237705
+      Dash_3: 1427607311
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
