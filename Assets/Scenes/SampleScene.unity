@@ -529,7 +529,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &619394801
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -858,6 +858,13 @@ MonoBehaviour:
   dashCooldown: 0.5
   afterImagePrefab: {fileID: 2340097832873178271, guid: 5b16847c478d4424886881dc3d33d0cd, type: 3}
   afterImageInterval: 0.05
+  lanternLight: {fileID: 1249126236}
+  attackCooldown: 1.5
+  normalIntensity: 0.8
+  flashIntensity: 3.5
+  normalRadius: 1.5
+  flashRadius: 5
+  lightDuration: 2
   playerLayerName: Player
   wallLayerName: Wall
 --- !u!95 &2029584938
