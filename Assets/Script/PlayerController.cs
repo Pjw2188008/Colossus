@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections;
-// ⭐ [필수] URP 조명을 제어하기 위해 꼭 필요합니다!
 using UnityEngine.Rendering.Universal;
 
 public class PlayerController : MonoBehaviour
@@ -32,23 +31,24 @@ public class PlayerController : MonoBehaviour
     public GameObject afterImagePrefab;
     public float afterImageInterval = 0.05f;
 
-    // ⭐ [수정됨] 랜턴(등불) 공격 설정
     [Header("랜턴 공격(Lantern) 설정")]
-    public Light2D lanternLight;       // 여기에 캐릭터 자식으로 만든 Light 2D를 넣으세요
-    public float attackCooldown = 3.0f; // 쿨타임 (빛 유지 시간보다 길어야 자연스럽습니다)
+    public Light2D lanternLight;
+    public float attackCooldown = 3.0f;
 
     [Space(10)]
-    public float normalIntensity = 0.8f; // 평소 밝기
-    public float flashIntensity = 3.5f;  // 공격 시 밝기 (눈부심!)
+    public float normalIntensity = 0.8f;
+    public float flashIntensity = 3.5f;
 
     [Space(10)]
-    public float normalRadius = 1.5f;    // 평소 범위 (발밑만)
-    public float flashRadius = 5.0f;     // 공격 범위 (화면 덮을 정도)
+    public float normalRadius = 1.5f;
+    public float flashRadius = 5.0f;
+    public float lightDuration = 2.0f;
 
-    // ⭐ [변경] n초 지속을 위한 변수 (기본 2초로 설정)
-    public float lightDuration = 2.0f;   // 빛이 유지되는 시간 (초)
+    // ⭐ [추가됨] 유령 발판 탐지 설정
+    [Header("유령 발판(Ghost) 탐지 설정")]
+    public LayerMask ghostLayer; // 유령 발판 레이어를 여기에 설정하세요!
 
-    private bool canAttack = true;       // 공격 가능 상태
+    private bool canAttack = true;
 
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
@@ -78,7 +78,6 @@ public class PlayerController : MonoBehaviour
         playerLayerIndex = LayerMask.NameToLayer(playerLayerName);
         wallLayerIndex = LayerMask.NameToLayer(wallLayerName);
 
-        // ⭐ 시작할 때 랜턴을 '평소 상태'로 초기화
         if (lanternLight != null)
         {
             lanternLight.intensity = normalIntensity;
@@ -93,7 +92,6 @@ public class PlayerController : MonoBehaviour
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        // 1. 점프 로직
         if (Input.GetButtonDown("Jump"))
         {
             if (isGrounded)
@@ -108,13 +106,11 @@ public class PlayerController : MonoBehaviour
             }
         }
 
-        // 2. 대쉬 입력
         if (Input.GetKeyDown(KeyCode.LeftShift) && canDash)
         {
             StartCoroutine(Dash());
         }
 
-        // ⭐ 3. 랜턴 공격 입력 (Z키)
         if (Input.GetKeyDown(KeyCode.Z) && canAttack)
         {
             StartCoroutine(LanternAttackRoutine());
@@ -199,34 +195,43 @@ public class PlayerController : MonoBehaviour
         canDash = true;
     }
 
-    // ⭐ [수정됨] N초 지속 랜턴 기능
+    // ⭐ [수정됨] 유령 발판 탐지 기능 추가
     IEnumerator LanternAttackRoutine()
     {
-        canAttack = false; // 1. 쿨타임 시작 (공격 불가)
+        canAttack = false;
 
         if (lanternLight != null)
         {
-            // 2. 폭발 시작! (크고 밝게)
             lanternLight.intensity = flashIntensity;
-            lanternLight.pointLightOuterRadius = flashRadius;
+            lanternLight.pointLightOuterRadius = flashRadius; // 탐지 범위와 빛 크기를 일치시킵니다
         }
 
-        // 3. ⭐ [핵심] 설정한 시간(lightDuration)만큼 대기 (유지)
+        // ⭐ [추가됨] 주변에 있는 유령 발판 찾아서 깨우기!
+        // 내 위치에서 flashRadius(빛 크기)만큼의 범위 안에 있는 GhostLayer 물체를 다 찾습니다.
+        Collider2D[] hitGhosts = Physics2D.OverlapCircleAll(transform.position, flashRadius, ghostLayer);
+
+        foreach (Collider2D hit in hitGhosts)
+        {
+            GhostPlatform ghost = hit.GetComponent<GhostPlatform>();
+            if (ghost != null)
+            {
+                ghost.ActivatePlatform(); // 발판 켜기!
+            }
+        }
+
+        // 빛 유지 시간 대기
         yield return new WaitForSeconds(lightDuration);
 
         if (lanternLight != null)
         {
-            // 4. 시간이 지나면 원래대로 복구 (작고 은은하게)
             lanternLight.intensity = normalIntensity;
             lanternLight.pointLightOuterRadius = normalRadius;
         }
 
-        // 5. 남은 쿨타임 대기
-        // (전체 쿨타임 - 이미 빛이 켜져있던 시간) 만큼만 더 기다림
         float remainingCooldown = Mathf.Max(0, attackCooldown - lightDuration);
         yield return new WaitForSeconds(remainingCooldown);
 
-        canAttack = true; // 6. 다시 공격 가능
+        canAttack = true;
     }
 
     void CheckSurroundings()
@@ -287,5 +292,9 @@ public class PlayerController : MonoBehaviour
             Gizmos.color = Color.red;
             Gizmos.DrawWireSphere(wallCheck.position, 0.2f);
         }
+
+        // ⭐ [추가됨] 에디터에서 공격 범위(탐지 범위) 눈으로 확인하기
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, flashRadius);
     }
 }
