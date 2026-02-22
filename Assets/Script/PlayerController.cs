@@ -44,9 +44,14 @@ public class PlayerController : MonoBehaviour
     public float flashRadius = 5.0f;
     public float lightDuration = 2.0f;
 
-    // ⭐ [추가됨] 유령 발판 탐지 설정
     [Header("유령 발판(Ghost) 탐지 설정")]
-    public LayerMask ghostLayer; // 유령 발판 레이어를 여기에 설정하세요!
+    public LayerMask ghostLayer;
+
+    [Header("검은 안개(Fog) 설정")]
+    public LayerMask fogLayer;
+
+    // ⭐ [수정됨] 체크포인트(부활) 위치 저장용 변수
+    private Vector3 respawnPosition;
 
     private bool canAttack = true;
 
@@ -83,6 +88,9 @@ public class PlayerController : MonoBehaviour
             lanternLight.intensity = normalIntensity;
             lanternLight.pointLightOuterRadius = normalRadius;
         }
+
+        // ⭐ [추가됨] 게임 시작 시 현재 위치를 첫 부활 지점으로 설정
+        respawnPosition = transform.position;
     }
 
     void Update()
@@ -195,7 +203,6 @@ public class PlayerController : MonoBehaviour
         canDash = true;
     }
 
-    // ⭐ [수정됨] 유령 발판 탐지 기능 추가
     IEnumerator LanternAttackRoutine()
     {
         canAttack = false;
@@ -203,23 +210,29 @@ public class PlayerController : MonoBehaviour
         if (lanternLight != null)
         {
             lanternLight.intensity = flashIntensity;
-            lanternLight.pointLightOuterRadius = flashRadius; // 탐지 범위와 빛 크기를 일치시킵니다
+            lanternLight.pointLightOuterRadius = flashRadius;
         }
 
-        // ⭐ [추가됨] 주변에 있는 유령 발판 찾아서 깨우기!
-        // 내 위치에서 flashRadius(빛 크기)만큼의 범위 안에 있는 GhostLayer 물체를 다 찾습니다.
         Collider2D[] hitGhosts = Physics2D.OverlapCircleAll(transform.position, flashRadius, ghostLayer);
-
         foreach (Collider2D hit in hitGhosts)
         {
             GhostPlatform ghost = hit.GetComponent<GhostPlatform>();
             if (ghost != null)
             {
-                ghost.ActivatePlatform(); // 발판 켜기!
+                ghost.ActivatePlatform();
             }
         }
 
-        // 빛 유지 시간 대기
+        Collider2D[] hitFogs = Physics2D.OverlapCircleAll(transform.position, flashRadius, fogLayer);
+        foreach (Collider2D hit in hitFogs)
+        {
+            BlackFog fog = hit.GetComponent<BlackFog>();
+            if (fog != null)
+            {
+                fog.ClearFog();
+            }
+        }
+
         yield return new WaitForSeconds(lightDuration);
 
         if (lanternLight != null)
@@ -246,7 +259,11 @@ public class PlayerController : MonoBehaviour
         isGrounded = hit.collider != null && rb.velocity.y <= 0.1f;
         isTouchingWall = Physics2D.OverlapCircle(wallCheck.position, 0.2f, wallLayer);
 
-        if (isGrounded) canDoubleJump = false;
+        if (isGrounded)
+        {
+            canDoubleJump = false;
+            // 타이머 로직 삭제됨 (체크포인트 방식으로 대체)
+        }
 
         if (isTouchingWall && !isGrounded)
         {
@@ -264,7 +281,6 @@ public class PlayerController : MonoBehaviour
         anim.SetBool("isRunning", horizontalInput != 0 && isGrounded);
         anim.SetBool("isGrounded", isGrounded);
         anim.SetBool("isWallClimb", isClimbing);
-        anim.SetFloat("climbSpeed", Mathf.Abs(verticalInput));
         anim.SetFloat("yVelocity", rb.velocity.y);
     }
 
@@ -293,8 +309,21 @@ public class PlayerController : MonoBehaviour
             Gizmos.DrawWireSphere(wallCheck.position, 0.2f);
         }
 
-        // ⭐ [추가됨] 에디터에서 공격 범위(탐지 범위) 눈으로 확인하기
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, flashRadius);
+    }
+
+    // ⭐ [추가됨] 외부(체크포인트)에서 부활 위치를 설정할 때 부르는 함수
+    public void SetCheckpoint(Vector3 newPosition)
+    {
+        respawnPosition = newPosition;
+    }
+
+    // ⭐ [수정됨] 안개에 닿으면 지정된 체크포인트로 텔레포트 시킵니다.
+    public void TeleportToSafePosition()
+    {
+        transform.position = respawnPosition;
+        rb.velocity = Vector2.zero;
+        isDashing = false;
     }
 }
