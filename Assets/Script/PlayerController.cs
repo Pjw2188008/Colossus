@@ -33,7 +33,7 @@ public class PlayerController : MonoBehaviour
     public GameObject afterImagePrefab;
     public float afterImageInterval = 0.05f;
 
-    [Header("랜턴 공격(Lantern) 설정")]
+    [Header("기믹(Lantern) 설정 - E키")]
     public Light2D lanternLight;
     public float attackCooldown = 3.0f;
 
@@ -42,12 +42,10 @@ public class PlayerController : MonoBehaviour
     public float flashIntensity = 3.5f;
     public float lightDuration = 2.0f;
 
-    // ⭐ [복구됨] 눈에 보이는 빛은 다시 동그라미(Radius)로 확산되게 설정합니다.
     [Header("시각적 빛 설정 (원형)")]
     public float normalRadius = 1.5f;
     public float flashRadius = 5.0f;
 
-    // ⭐ 판정(물리 충돌)은 조작하기 편하게 직사각형(Box)을 유지합니다.
     [Header("상호작용 판정 설정 (직사각형)")]
     public Vector2 interactionOffset = new Vector2(0f, 0.5f);
     public Vector2 flashBoxSize = new Vector2(10f, 6f);
@@ -60,11 +58,21 @@ public class PlayerController : MonoBehaviour
     public LayerMask fogLayer;
     private Vector3 respawnPosition;
 
-    [Header("닻(Anchor) 설정")]
+    [Header("닻(Anchor) 설정 - F키")]
     public LayerMask anchorLayer;
     public float anchorYOffset = -1.0f;
     private bool isAnchored = false;
     private Transform currentAnchor;
+
+    [Header("검 공격(Attack) 설정 - 좌클릭")]
+    public Vector2 attackBoxSize = new Vector2(2.5f, 2f);
+    public Vector2 attackOffset = new Vector2(1f, 0.5f);
+    public LayerMask enemyLayer;
+    private bool isAttacking = false;
+
+    [Header("콤보 시스템 설정")]
+    private int comboStep = 0;
+    private bool canCombo = false;
 
     private bool canAttack = true;
 
@@ -96,7 +104,6 @@ public class PlayerController : MonoBehaviour
         playerLayerIndex = LayerMask.NameToLayer(playerLayerName);
         wallLayerIndex = LayerMask.NameToLayer(wallLayerName);
 
-        // ⭐ 시작 시 빛을 원형(PointLight) 반지름으로 초기화합니다.
         if (lanternLight != null)
         {
             lanternLight.intensity = normalIntensity;
@@ -120,7 +127,7 @@ public class PlayerController : MonoBehaviour
                 ReleaseAnchor();
             }
 
-            if (Input.GetKeyDown(KeyCode.Z) && canAttack)
+            if (Input.GetKeyDown(KeyCode.E) && canAttack)
             {
                 StartCoroutine(LanternAttackRoutine());
             }
@@ -147,10 +154,29 @@ public class PlayerController : MonoBehaviour
 
         if (isDashing) return;
 
+        // ⭐ 방향키 입력을 공격 중에도 무조건 받도록 순서를 위로 올렸습니다.
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        if (Input.GetButtonDown("Jump"))
+        // 마우스 좌클릭 공격 (제자리 멈춤 코드 삭제!)
+        if (Input.GetMouseButton(0) && !isAnchored)
+        {
+            if (!isAttacking)
+            {
+                isAttacking = true;
+                comboStep = 1;
+                anim.SetTrigger("doAttack1");
+            }
+            else if (isAttacking && canCombo && comboStep == 1)
+            {
+                canCombo = false;
+                comboStep = 2;
+                anim.SetTrigger("doAttack2");
+            }
+        }
+
+        // ⭐ 공격 중에는 '이동'은 가능하지만 점프, 대쉬 등 다른 행동은 못하게 개별적으로 막아줍니다.
+        if (Input.GetButtonDown("Jump") && !isAttacking)
         {
             if (isGrounded)
             {
@@ -164,12 +190,12 @@ public class PlayerController : MonoBehaviour
             }
         }
 
-        if (Input.GetKeyDown(KeyCode.LeftShift) && canDash)
+        if (Input.GetKeyDown(KeyCode.LeftShift) && canDash && !isAttacking)
         {
             dashCoroutine = StartCoroutine(Dash());
         }
 
-        if (Input.GetKeyDown(KeyCode.Z) && canAttack)
+        if (Input.GetKeyDown(KeyCode.E) && canAttack && !isAttacking)
         {
             StartCoroutine(LanternAttackRoutine());
         }
@@ -181,6 +207,7 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
+        // ⭐ 공격 중일 때 발을 묶어버리던 조건을 없애고 정상적으로 이동 물리력을 받게 합니다.
         if (isAnchored)
         {
             rb.velocity = Vector2.zero;
@@ -291,7 +318,6 @@ public class PlayerController : MonoBehaviour
     {
         canAttack = false;
 
-        // ⭐ Z키 사용 시 빛의 반지름(Radius)을 키워서 둥글게 확산시킵니다.
         if (lanternLight != null)
         {
             lanternLight.intensity = flashIntensity;
@@ -323,7 +349,6 @@ public class PlayerController : MonoBehaviour
 
         yield return new WaitForSeconds(lightDuration);
 
-        // ⭐ 시간이 지나면 다시 부드럽게 원래 크기로 돌아갑니다.
         if (lanternLight != null)
         {
             lanternLight.intensity = normalIntensity;
@@ -356,6 +381,48 @@ public class PlayerController : MonoBehaviour
         rb.gravityScale = originalGravity;
     }
 
+    // ⚔️ ⭐ 타격 함수 (이동하면서 때려도 판정이 정확하게 따라가도록 멈춤 코드 삭제)
+    public void TriggerAttack()
+    {
+        Vector2 boxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
+        Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, attackBoxSize, 0f, enemyLayer);
+
+        int currentDamage = 5;
+        if (comboStep == 1) currentDamage = 5;
+        else if (comboStep == 2) currentDamage = 5;
+
+        foreach (Collider2D enemy in hitEnemies)
+        {
+            DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
+            if (dummy != null)
+            {
+                dummy.TakeDamage(currentDamage);
+            }
+
+            Debug.Log($"💥 {comboStep}타 적중! 데미지: {currentDamage}");
+            StartCoroutine(HitStopRoutine(0.15f));
+        }
+    }
+
+    public void EnableCombo()
+    {
+        canCombo = true;
+    }
+
+    public void FinishAttack()
+    {
+        isAttacking = false;
+        canCombo = false;
+        comboStep = 0;
+    }
+
+    IEnumerator HitStopRoutine(float duration)
+    {
+        Time.timeScale = 0f;
+        yield return new WaitForSecondsRealtime(duration);
+        Time.timeScale = 1f;
+    }
+
     void CheckSurroundings()
     {
         if (isDoubleJumpingAction || isAnchored)
@@ -386,7 +453,8 @@ public class PlayerController : MonoBehaviour
 
     void UpdateAnimations()
     {
-        anim.SetBool("isRunning", horizontalInput != 0 && isGrounded);
+        // 공격 중에도 이동할 수 있지만, 다리가 달리는 모션(isRunning)으로 덮어씌워지는 걸 방지합니다.
+        anim.SetBool("isRunning", horizontalInput != 0 && isGrounded && !isAttacking);
         anim.SetBool("isGrounded", isGrounded);
         anim.SetBool("isWallClimb", isClimbing);
         anim.SetFloat("yVelocity", rb.velocity.y);
@@ -394,6 +462,7 @@ public class PlayerController : MonoBehaviour
 
     void Flip()
     {
+        // ⭐ 공격 중에도 마우스를 향해 뒤를 돌아볼 수 있도록 조건(!isAttacking)을 삭제했습니다.
         if (!isClimbing && !isDashing && !isAnchored)
         {
             if (isFacingRight && horizontalInput < 0f || !isFacingRight && horizontalInput > 0f)
@@ -424,6 +493,10 @@ public class PlayerController : MonoBehaviour
 
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireCube(boxCenter, grabBoxSize);
+
+        Vector2 attackBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireCube(attackBoxCenter, attackBoxSize);
     }
 
     public void SetCheckpoint(Vector3 newPosition)
