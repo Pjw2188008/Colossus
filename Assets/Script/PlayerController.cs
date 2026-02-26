@@ -9,18 +9,13 @@ public class PlayerController : MonoBehaviour
     public float moveSpeed = 5f;
     public float jumpPower = 15f;
     public float groundCheckDistance = 0.8f;
+    public LayerMask groundLayer;
 
     [Header("더블점프(플래시 점프) 설정")]
     public float doubleJumpPower = 12f;
     public float flashJumpSpeed = 20f;
     public float upJumpPower = 22f;
     private bool canDoubleJump;
-
-    [Header("벽타기(Climbing) 설정")]
-    public Transform wallCheck;
-    public LayerMask wallLayer;
-    public LayerMask groundLayer;
-    public float climbSpeed = 3f;
 
     [Header("대쉬(Dash) 설정")]
     public float dashPower = 15f;
@@ -64,6 +59,9 @@ public class PlayerController : MonoBehaviour
     public Vector2 attackOffset = new Vector2(1f, 0.5f);
     public LayerMask enemyLayer;
     private bool isAttacking = false;
+    public float attackLungeForce = 7f;   // 2타 전진 강도 (조금 높임)
+    public float lungeDuration = 0.15f;   // ⭐ 전진이 유지되는 시간
+    private bool isLunging = false;       // ⭐ 현재 전진 중인지 체크
 
     [Header("콤보 시스템 설정")]
     private int comboStep = 0;
@@ -81,8 +79,6 @@ public class PlayerController : MonoBehaviour
     private float verticalInput;
 
     private bool isGrounded;
-    private bool isTouchingWall;
-    private bool isClimbing;
     private bool isFacingRight = true;
     private float originalGravity;
     private bool isDoubleJumpingAction = false;
@@ -108,7 +104,6 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        // 닻에 매달려 있을 때
         if (isAnchored)
         {
             if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
@@ -117,7 +112,6 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        // F키 상호작용
         if (Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded)
         {
             Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
@@ -125,55 +119,72 @@ public class PlayerController : MonoBehaviour
             if (hitAnchors.Length > 0) GrabAnchor(hitAnchors[0].transform);
         }
 
-        // ⭐ [수정됨] 대쉬 중에도 E키 입력을 받을 수 있도록 순서 변경
-        if (Input.GetKeyDown(KeyCode.E) && canBurst && !isAttacking)
+        // 에너지 폭발(E) 캔슬
+        if (Input.GetKeyDown(KeyCode.E) && canBurst)
         {
+            if (isAttacking) CancelAttack();
             StartCoroutine(EnergyBurstRoutine());
         }
 
-        // 대쉬 중 점프하면 대쉬 취소
         if (isDashing && Input.GetButtonDown("Jump")) { CancelDash(); CheckSurroundings(); }
-
-        // 대쉬 중일 때는 이동 입력 무시 (하지만 위에서 E키는 이미 체크함)
         if (isDashing) return;
 
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        // 공격 (좌클릭)
+        // ⭐ 이동 캔슬 보정: 전진 중(isLunging)일 때는 방향키로 공격이 취소되지 않게 함
+        if (isAttacking && horizontalInput != 0 && !isLunging)
+        {
+            CancelAttack();
+        }
+
+        // 공격 입력 로직
         if (Input.GetMouseButton(0) && !isAnchored)
         {
+            float direction = isFacingRight ? 1f : -1f;
+
             if (!isAttacking)
             {
                 isAttacking = true;
                 comboStep = 1;
+                rb.velocity = new Vector2(0f, rb.velocity.y); // 1타는 제자리
                 anim.SetTrigger("doAttack1");
             }
             else if (isAttacking && canCombo && comboStep == 1)
             {
                 canCombo = false;
                 comboStep = 2;
+                // ⭐ 2타: 부드러운 전진 코루틴 실행
+                StartCoroutine(AttackLungeRoutine(direction));
                 anim.SetTrigger("doAttack2");
             }
         }
 
-        // 점프 및 플래시 점프
-        if (Input.GetButtonDown("Jump") && !isAttacking)
+        // 점프(Jump) 캔슬
+        if (Input.GetButtonDown("Jump"))
         {
             if (isGrounded)
             {
+                if (isAttacking) CancelAttack();
                 rb.velocity = new Vector2(rb.velocity.x, jumpPower);
                 anim.SetTrigger("doJump");
                 canDoubleJump = true;
             }
-            else if (canDoubleJump && !isClimbing) PerformDoubleJump();
+            else if (canDoubleJump)
+            {
+                if (isAttacking) CancelAttack();
+                PerformDoubleJump();
+            }
         }
 
-        // 대쉬 시작 (Shift)
-        if (Input.GetKeyDown(KeyCode.LeftShift) && canDash && !isAttacking)
+        // 대쉬(Dash) 캔슬
+        if (Input.GetKeyDown(KeyCode.LeftShift) && canDash)
         {
+            if (isAttacking) CancelAttack();
             dashCoroutine = StartCoroutine(Dash());
         }
+
+        if (isAttacking) return;
 
         Flip();
         CheckSurroundings();
@@ -183,22 +194,51 @@ public class PlayerController : MonoBehaviour
     void FixedUpdate()
     {
         if (isAnchored) { rb.velocity = Vector2.zero; return; }
+
+        // ⭐ 전진 중일 때는 물리 엔진이 개입하지 못하게 하여 부드러운 이동 보장
+        if (isAttacking && !isLunging) return;
+        if (isLunging) return; // 코루틴이 속도를 제어함
+
         if (isDashing) return;
 
-        if (isClimbing)
+        if (!isDoubleJumpingAction)
         {
-            rb.gravityScale = 0;
-            rb.velocity = new Vector2(0, verticalInput * climbSpeed);
+            rb.gravityScale = originalGravity;
+            rb.velocity = new Vector2(horizontalInput * moveSpeed, rb.velocity.y);
         }
-        else
+        else rb.gravityScale = originalGravity;
+    }
+
+    // ⭐ 부드러운 2타 전진 코루틴
+    IEnumerator AttackLungeRoutine(float direction)
+    {
+        isLunging = true;
+        float timer = 0f;
+
+        while (timer < lungeDuration)
         {
-            if (!isDoubleJumpingAction)
-            {
-                rb.gravityScale = originalGravity;
-                rb.velocity = new Vector2(horizontalInput * moveSpeed, rb.velocity.y);
-            }
-            else rb.gravityScale = originalGravity;
+            // 공격 애니메이션 도중 캔슬되었다면 즉시 중단
+            if (!isAttacking) break;
+
+            // 시간에 따라 속도를 유지하며 전진 (원한다면 여기서 Lerp를 써서 감속 가능)
+            rb.velocity = new Vector2(direction * attackLungeForce, rb.velocity.y);
+
+            timer += Time.deltaTime;
+            yield return null;
         }
+
+        isLunging = false;
+        // 전진이 끝나면 자연스럽게 멈춤 (마찰력을 위해 속도를 서서히 줄여도 좋음)
+    }
+
+    void CancelAttack()
+    {
+        isAttacking = false;
+        isLunging = false; // 전진 상태도 해제
+        canCombo = false;
+        comboStep = 0;
+        anim.ResetTrigger("doAttack1");
+        anim.ResetTrigger("doAttack2");
     }
 
     void PerformDoubleJump()
@@ -249,10 +289,7 @@ public class PlayerController : MonoBehaviour
     IEnumerator EnergyBurstRoutine()
     {
         canBurst = false;
-
-        // 살짝 흔들림 (0.3 세기)
         if (impulseSource != null) impulseSource.GenerateImpulse(0.3f);
-
         if (burstLight != null) { burstLight.intensity = flashIntensity; burstLight.pointLightOuterRadius = flashRadius; }
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
@@ -290,7 +327,7 @@ public class PlayerController : MonoBehaviour
     }
 
     public void EnableCombo() { canCombo = true; }
-    public void FinishAttack() { isAttacking = false; canCombo = false; comboStep = 0; }
+    public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
 
     IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
@@ -299,23 +336,18 @@ public class PlayerController : MonoBehaviour
         if (isDoubleJumpingAction || isAnchored) { isGrounded = false; return; }
         RaycastHit2D hit = Physics2D.Raycast(transform.position, Vector2.down, groundCheckDistance, groundLayer);
         isGrounded = hit.collider != null && rb.velocity.y <= 0.1f;
-        isTouchingWall = Physics2D.OverlapCircle(wallCheck.position, 0.2f, wallLayer);
-        if (isGrounded) canDoubleJump = false;
-        if (isTouchingWall && !isGrounded) { isClimbing = true; canDoubleJump = true; }
-        else isClimbing = false;
     }
 
     void UpdateAnimations()
     {
         anim.SetBool("isRunning", horizontalInput != 0 && isGrounded && !isAttacking);
         anim.SetBool("isGrounded", isGrounded);
-        anim.SetBool("isWallClimb", isClimbing);
         anim.SetFloat("yVelocity", rb.velocity.y);
     }
 
     void Flip()
     {
-        if (!isClimbing && !isDashing && !isAnchored)
+        if (!isDashing && !isAnchored && !isAttacking)
         {
             if (isFacingRight && horizontalInput < 0f || !isFacingRight && horizontalInput > 0f)
             {
@@ -330,7 +362,6 @@ public class PlayerController : MonoBehaviour
     private void OnDrawGizmos()
     {
         Gizmos.color = Color.green; Gizmos.DrawLine(transform.position, transform.position + Vector3.down * groundCheckDistance);
-        if (wallCheck != null) { Gizmos.color = Color.red; Gizmos.DrawWireSphere(wallCheck.position, 0.2f); }
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
         Gizmos.color = Color.yellow; Gizmos.DrawWireCube(boxCenter, flashBoxSize);
         Gizmos.color = Color.cyan; Gizmos.DrawWireCube(boxCenter, grabBoxSize);

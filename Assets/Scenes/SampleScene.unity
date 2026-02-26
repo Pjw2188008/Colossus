@@ -1722,17 +1722,12 @@ MonoBehaviour:
   moveSpeed: 5
   jumpPower: 12
   groundCheckDistance: 1
-  doubleJumpPower: 10
-  flashJumpSpeed: 15
-  upJumpPower: 22
-  wallCheck: {fileID: 876741791}
-  wallLayer:
-    serializedVersion: 2
-    m_Bits: 128
   groundLayer:
     serializedVersion: 2
     m_Bits: 576
-  climbSpeed: 3
+  doubleJumpPower: 10
+  flashJumpSpeed: 15
+  upJumpPower: 22
   dashPower: 10
   dashTime: 0.2
   dashCooldown: 0.5
@@ -1761,6 +1756,8 @@ MonoBehaviour:
   enemyLayer:
     serializedVersion: 2
     m_Bits: 4096
+  attackLungeForce: 4
+  lungeDuration: 0.1
   playerLayerName: Player
   wallLayerName: Wall
 --- !u!95 &2029584938
