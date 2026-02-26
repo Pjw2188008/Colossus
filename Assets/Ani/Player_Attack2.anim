@@ -24,7 +24,7 @@ AnimationClip:
       value: {fileID: -495061283, guid: 6e3d1a89045b6cb4c94d740b635a30c7, type: 3}
     - time: 0.25
       value: {fileID: -1669735267, guid: 4beba37042ad96948bafea335ed954c2, type: 3}
-    - time: 0.28333333
+    - time: 0.4
       value: {fileID: -1669735267, guid: 4beba37042ad96948bafea335ed954c2, type: 3}
     - time: 0.6666667
       value: {fileID: -495061283, guid: 6e3d1a89045b6cb4c94d740b635a30c7, type: 3}
@@ -86,8 +86,8 @@ AnimationClip:
     floatParameter: 0
     intParameter: 0
     messageOptions: 0
-  - time: 0.28333333
-    functionName: TriggerAttack
+  - time: 0.4
+    functionName: EnableCombo
     data: 
     objectReferenceParameter: {fileID: 0}
     floatParameter: 0

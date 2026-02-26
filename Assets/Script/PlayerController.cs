@@ -59,19 +59,29 @@ public class PlayerController : MonoBehaviour
     public Vector2 attackOffset = new Vector2(1f, 0.5f);
     public LayerMask enemyLayer;
     private bool isAttacking = false;
-    public float attackLungeForce = 7f;   // 2타 전진 강도 (조금 높임)
-    public float lungeDuration = 0.15f;   // ⭐ 전진이 유지되는 시간
-    private bool isLunging = false;       // ⭐ 현재 전진 중인지 체크
+    public float attackLungeForce = 7f;
+    public float lungeDuration = 0.15f;
+    private bool isLunging = false;
+
+    public float missShakeForce = 0.05f;
+    public float hitShakeForce = 0.3f;
+    public float finishHitShakeForce = 0.6f;
 
     [Header("콤보 시스템 설정")]
     private int comboStep = 0;
     private bool canCombo = false;
-
     private bool canBurst = true;
 
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
     public string wallLayerName = "Wall";
+
+    // ⭐ 새로 추가된 카메라 시야 설정
+    [Header("카메라 시야 설정")]
+    public CinemachineVirtualCamera vcam; // 인스펙터에서 가상 카메라 연결!
+    public float lookDownOffset = -5f;    // 닻에 걸렸을 때 아래로 얼마나 내릴지
+    public float cameraMoveSpeed = 3f;    // 카메라가 위아래로 움직이는 속도
+    private CinemachineFramingTransposer framingTransposer;
 
     private Rigidbody2D rb;
     private Animator anim;
@@ -100,10 +110,23 @@ public class PlayerController : MonoBehaviour
 
         if (burstLight != null) burstLight.intensity = 0f;
         respawnPosition = transform.position;
+
+        // ⭐ 시네머신 트랜스포저 가져오기
+        if (vcam != null)
+        {
+            framingTransposer = vcam.GetCinemachineComponent<CinemachineFramingTransposer>();
+        }
     }
 
     void Update()
     {
+        // ⭐ 카메라 아래로 보기 부드러운 전환 로직
+        if (framingTransposer != null)
+        {
+            float targetY = isAnchored ? lookDownOffset : 0f;
+            framingTransposer.m_TrackedObjectOffset.y = Mathf.Lerp(framingTransposer.m_TrackedObjectOffset.y, targetY, Time.deltaTime * cameraMoveSpeed);
+        }
+
         if (isAnchored)
         {
             if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
@@ -119,7 +142,6 @@ public class PlayerController : MonoBehaviour
             if (hitAnchors.Length > 0) GrabAnchor(hitAnchors[0].transform);
         }
 
-        // 에너지 폭발(E) 캔슬
         if (Input.GetKeyDown(KeyCode.E) && canBurst)
         {
             if (isAttacking) CancelAttack();
@@ -132,35 +154,16 @@ public class PlayerController : MonoBehaviour
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        // ⭐ 이동 캔슬 보정: 전진 중(isLunging)일 때는 방향키로 공격이 취소되지 않게 함
-        if (isAttacking && horizontalInput != 0 && !isLunging)
+        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo)
         {
             CancelAttack();
         }
 
-        // 공격 입력 로직
         if (Input.GetMouseButton(0) && !isAnchored)
         {
-            float direction = isFacingRight ? 1f : -1f;
-
-            if (!isAttacking)
-            {
-                isAttacking = true;
-                comboStep = 1;
-                rb.velocity = new Vector2(0f, rb.velocity.y); // 1타는 제자리
-                anim.SetTrigger("doAttack1");
-            }
-            else if (isAttacking && canCombo && comboStep == 1)
-            {
-                canCombo = false;
-                comboStep = 2;
-                // ⭐ 2타: 부드러운 전진 코루틴 실행
-                StartCoroutine(AttackLungeRoutine(direction));
-                anim.SetTrigger("doAttack2");
-            }
+            HandleAttackInput();
         }
 
-        // 점프(Jump) 캔슬
         if (Input.GetButtonDown("Jump"))
         {
             if (isGrounded)
@@ -177,7 +180,6 @@ public class PlayerController : MonoBehaviour
             }
         }
 
-        // 대쉬(Dash) 캔슬
         if (Input.GetKeyDown(KeyCode.LeftShift) && canDash)
         {
             if (isAttacking) CancelAttack();
@@ -191,14 +193,50 @@ public class PlayerController : MonoBehaviour
         UpdateAnimations();
     }
 
+    void HandleAttackInput()
+    {
+        float direction = isFacingRight ? 1f : -1f;
+
+        if (!isAttacking)
+        {
+            isAttacking = true;
+            comboStep = 1;
+            canCombo = false;
+            rb.velocity = new Vector2(0f, rb.velocity.y);
+            anim.SetTrigger("doAttack1");
+
+            if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
+        }
+        else if (canCombo)
+        {
+            if (comboStep == 1)
+            {
+                canCombo = false;
+                comboStep = 2;
+                StartCoroutine(AttackLungeRoutine(direction));
+                anim.SetTrigger("doAttack2");
+
+                if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
+            }
+            else if (comboStep == 2)
+            {
+                canCombo = false;
+                comboStep = 3;
+                rb.velocity = new Vector2(0f, rb.velocity.y);
+                anim.ResetTrigger("doAttack1");
+                anim.ResetTrigger("doAttack2");
+                anim.SetTrigger("doAttack3");
+
+                if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce * 1.5f);
+            }
+        }
+    }
+
     void FixedUpdate()
     {
         if (isAnchored) { rb.velocity = Vector2.zero; return; }
-
-        // ⭐ 전진 중일 때는 물리 엔진이 개입하지 못하게 하여 부드러운 이동 보장
         if (isAttacking && !isLunging) return;
-        if (isLunging) return; // 코루틴이 속도를 제어함
-
+        if (isLunging) return;
         if (isDashing) return;
 
         if (!isDoubleJumpingAction)
@@ -209,47 +247,35 @@ public class PlayerController : MonoBehaviour
         else rb.gravityScale = originalGravity;
     }
 
-    // ⭐ 부드러운 2타 전진 코루틴
     IEnumerator AttackLungeRoutine(float direction)
     {
         isLunging = true;
         float timer = 0f;
-
-        while (timer < lungeDuration)
+        while (timer < lungeDuration && isAttacking)
         {
-            // 공격 애니메이션 도중 캔슬되었다면 즉시 중단
-            if (!isAttacking) break;
-
-            // 시간에 따라 속도를 유지하며 전진 (원한다면 여기서 Lerp를 써서 감속 가능)
             rb.velocity = new Vector2(direction * attackLungeForce, rb.velocity.y);
-
             timer += Time.deltaTime;
             yield return null;
         }
-
         isLunging = false;
-        // 전진이 끝나면 자연스럽게 멈춤 (마찰력을 위해 속도를 서서히 줄여도 좋음)
     }
 
     void CancelAttack()
     {
         isAttacking = false;
-        isLunging = false; // 전진 상태도 해제
+        isLunging = false;
         canCombo = false;
         comboStep = 0;
         anim.ResetTrigger("doAttack1");
         anim.ResetTrigger("doAttack2");
+        anim.ResetTrigger("doAttack3");
     }
 
     void PerformDoubleJump()
     {
         canDoubleJump = false;
-        if (verticalInput > 0f) rb.velocity = new Vector2(rb.velocity.x, upJumpPower);
-        else
-        {
-            float direction = isFacingRight ? 1f : -1f;
-            rb.velocity = new Vector2(direction * flashJumpSpeed, doubleJumpPower * 0.5f);
-        }
+        float direction = isFacingRight ? 1f : -1f;
+        rb.velocity = new Vector2(direction * flashJumpSpeed, doubleJumpPower * 0.5f);
         anim.SetTrigger("doDoubleJump");
         StartCoroutine(DisableGroundCheck());
     }
@@ -289,7 +315,6 @@ public class PlayerController : MonoBehaviour
     IEnumerator EnergyBurstRoutine()
     {
         canBurst = false;
-        if (impulseSource != null) impulseSource.GenerateImpulse(0.3f);
         if (burstLight != null) { burstLight.intensity = flashIntensity; burstLight.pointLightOuterRadius = flashRadius; }
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
@@ -309,25 +334,34 @@ public class PlayerController : MonoBehaviour
     void GrabAnchor(Transform anchorTransform) { isAnchored = true; currentAnchor = anchorTransform; if (isDashing) CancelDash(); rb.velocity = Vector2.zero; rb.gravityScale = 0f; canDoubleJump = true; }
     void ReleaseAnchor() { isAnchored = false; currentAnchor = null; rb.gravityScale = originalGravity; }
 
+    public void EnableCombo() { canCombo = true; }
+    public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
+
     public void TriggerAttack()
     {
         Vector2 boxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
         Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, attackBoxSize, 0f, enemyLayer);
 
-        foreach (Collider2D enemy in hitEnemies)
+        if (hitEnemies.Length > 0)
         {
-            DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
-            if (dummy != null)
+            if (impulseSource != null)
             {
-                dummy.TakeDamage(5);
-                if (impulseSource != null) impulseSource.GenerateImpulse(0.1f);
+                float force = (comboStep == 3) ? finishHitShakeForce : hitShakeForce;
+                float direction = isFacingRight ? 1f : -1f;
+                impulseSource.GenerateImpulse(new Vector3(direction * force, 0f, 0f));
+            }
+
+            foreach (Collider2D enemy in hitEnemies)
+            {
+                DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
+                if (dummy != null)
+                {
+                    dummy.TakeDamage(5);
+                }
             }
             StartCoroutine(HitStopRoutine(0.15f));
         }
     }
-
-    public void EnableCombo() { canCombo = true; }
-    public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
 
     IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 

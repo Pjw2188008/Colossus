@@ -736,6 +736,7 @@ GameObject:
   - component: {fileID: 784733391}
   - component: {fileID: 784733390}
   - component: {fileID: 784733392}
+  - component: {fileID: 784733393}
   m_Layer: 0
   m_Name: Virtual Camera
   m_TagString: Untagged
@@ -821,6 +822,22 @@ MonoBehaviour:
     m_FrequencyGain: 1
     m_Duration: 1
     m_NoiseOffsets: {x: 0, y: 0, z: 0}
+--- !u!114 &784733393
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 784733389}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f453f694addf4275988fac205bc91968, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_BoundingShape2D: {fileID: 1920914246}
+  m_Damping: 0.5
+  m_MaxWindowSize: -1
+  m_Padding: 0
 --- !u!1 &876741790
 GameObject:
   m_ObjectHideFlags: 0
@@ -1685,6 +1702,169 @@ CapsuleCollider2D:
   m_Offset: {x: 0, y: -0.96315193}
   m_Size: {x: 1, y: 2.9263039}
   m_Direction: 0
+--- !u!1 &1920914243
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1920914247}
+  - component: {fileID: 1920914246}
+  - component: {fileID: 1920914245}
+  - component: {fileID: 1920914244}
+  m_Layer: 0
+  m_Name: CameraBounds
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!50 &1920914244
+Rigidbody2D:
+  serializedVersion: 4
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1920914243}
+  m_BodyType: 2
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDrag: 0
+  m_AngularDrag: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 0
+--- !u!61 &1920914245
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1920914243}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_UsedByComposite: 1
+  m_Offset: {x: -2.5605526, y: -4.083497}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  serializedVersion: 2
+  m_Size: {x: 43.09804, y: 10.77033}
+  m_EdgeRadius: 0
+--- !u!66 &1920914246
+CompositeCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1920914243}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_UsedByComposite: 0
+  m_Offset: {x: 0, y: 0}
+  m_GeometryType: 1
+  m_GenerationType: 0
+  m_EdgeRadius: 0
+  m_ColliderPaths:
+  - m_Collider: {fileID: 1920914245}
+    m_ColliderPaths:
+    - - X: 189884688
+        Y: 13016682
+      - X: -241095728
+        Y: 13016682
+      - X: -241095728
+        Y: -94686624
+      - X: 189884688
+        Y: -94686624
+  m_CompositePaths:
+    m_Paths:
+    - - {x: 18.98844, y: -9.468662}
+      - {x: 18.98844, y: 1.3016682}
+      - {x: -24.109573, y: 1.301639}
+      - {x: -24.109545, y: -9.468662}
+  m_VertexDistance: 0.0005
+  m_OffsetDistance: 0.00005
+  m_UseDelaunayMesh: 0
+  m_CompositeGameObject: {fileID: 1920914243}
+--- !u!4 &1920914247
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1920914243}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.373532, y: 0.44509748, z: -0.107906476}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2029584936
 GameObject:
   m_ObjectHideFlags: 0
@@ -1734,13 +1914,13 @@ MonoBehaviour:
   afterImagePrefab: {fileID: 2340097832873178271, guid: 5b16847c478d4424886881dc3d33d0cd, type: 3}
   afterImageInterval: 0.05
   burstLight: {fileID: 1249126236}
-  burstCooldown: 1
-  flashIntensity: 3.5
-  flashRadius: 3
-  burstDuration: 1
-  interactionOffset: {x: -0.02, y: 0.84}
-  flashBoxSize: {x: 2.75, y: 2.54}
-  grabBoxSize: {x: 1.45, y: 9.05}
+  burstCooldown: 3
+  flashIntensity: 5
+  flashRadius: 2
+  burstDuration: 0.2
+  interactionOffset: {x: 0, y: 0.5}
+  flashBoxSize: {x: 3.84, y: 3.41}
+  grabBoxSize: {x: 1.37, y: 7.65}
   ghostLayer:
     serializedVersion: 2
     m_Bits: 512
@@ -1758,8 +1938,14 @@ MonoBehaviour:
     m_Bits: 4096
   attackLungeForce: 4
   lungeDuration: 0.1
+  missShakeForce: 0.05
+  hitShakeForce: 0.3
+  finishHitShakeForce: 0.6
   playerLayerName: Player
   wallLayerName: Wall
+  vcam: {fileID: 784733390}
+  lookDownOffset: -4
+  cameraMoveSpeed: 3
 --- !u!95 &2029584938
 Animator:
   serializedVersion: 5
@@ -2111,3 +2297,4 @@ SceneRoots:
   - {fileID: 143133725}
   - {fileID: 1834848786}
   - {fileID: 1460821594}
+  - {fileID: 1920914247}
