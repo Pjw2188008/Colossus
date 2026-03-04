@@ -6,6 +6,7 @@ using Photon.Pun;
 
 public class PlayerController : MonoBehaviourPun
 {
+    // ... (기존 변수 선언부 생략 - 그대로 유지) ...
     [Header("이동 및 점프 설정")]
     public float moveSpeed = 5f;
     public float jumpPower = 15f;
@@ -215,16 +216,12 @@ public class PlayerController : MonoBehaviourPun
         UpdateAnimations();
     }
 
-    // ⭐ 1. 안개(Fog) 충돌 판단 로직: 오직 주인(IsMine) 컴퓨터만 반응함!
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        // 핵심: 남의 컴퓨터에 있는 '가짜 나'가 안개에 닿았을 때는 무시합니다.
         if (!photonView.IsMine) return;
 
-        // 안개 레이어와 충돌했는지 확인
         if (((1 << collision.gameObject.layer) & fogLayer) != 0)
         {
-            Debug.Log("<color=cyan>🌫️ 안개 충돌! 텔레포트 명령을 방송합니다.</color>");
             TeleportToSafePosition();
         }
     }
@@ -510,38 +507,68 @@ public class PlayerController : MonoBehaviourPun
         Gizmos.color = Color.red; Gizmos.DrawWireCube(attackBoxCenter, attackBoxSize);
     }
 
-    public void SetCheckpoint(Vector3 newPosition) { respawnPosition = newPosition; }
+    // ⭐ 1. 체크포인트 저장 시 Z값을 0으로 강제 고정합니다.
+    public void SetCheckpoint(Vector3 newPosition)
+    {
+        respawnPosition = new Vector3(newPosition.x, newPosition.y, 0f);
+    }
 
-    // ⭐ 2. 순간이동 동기화 시스템 (강력 보강 버전)
+    // ⭐ 2. 가장 가까운 체크포인트를 검색하여 이동하도록 업그레이드
     public void TeleportToSafePosition()
     {
-        // 주인 화면에서 먼저 이동 (반응 속도 향상)
+        // 맵에 있는 모든 'Checkpoint' 컴포넌트를 가진 오브젝트를 찾습니다.
+        Checkpoint[] allCheckpoints = FindObjectsOfType<Checkpoint>();
+
+        Vector3 targetPos = respawnPosition;
+        float minDistance = Mathf.Infinity;
+
+        // 닿았던 곳이 있더라도, 물리적으로 현재 가장 가까운 곳을 다시 계산합니다.
+        foreach (Checkpoint cp in allCheckpoints)
+        {
+            float distance = Vector2.Distance(transform.position, cp.transform.position);
+            if (distance < minDistance)
+            {
+                minDistance = distance;
+                targetPos = cp.transform.position;
+            }
+        }
+
+        // Z축 안전장치 (카메라 시야 밖으로 나가는 현상 방지)
+        respawnPosition = new Vector3(targetPos.x, targetPos.y, 0f);
+
+        // 내 화면에서 먼저 위치를 즉시 옮깁니다. (반응 속도 향상)
         transform.position = respawnPosition;
         if (rb != null) rb.velocity = Vector2.zero;
 
-        // 다른 모든 사람에게도 나를 강제 소환하라고 명령함
+        // 다른 모든 사람에게도 나를 강제 소환하라고 명령함 (RPC)
         photonView.RPC("SyncTeleport", RpcTarget.All, respawnPosition);
     }
 
     [PunRPC]
     void SyncTeleport(Vector3 targetPos)
     {
-        // 🚨 중요 1: 모든 화면에서 캐릭터와 관련 컴포넌트를 강제로 켭니다. (실종 방지 핵심)
+        // 모든 화면에서 캐릭터 에셋 활성화
         gameObject.SetActive(true);
         var sr = GetComponent<SpriteRenderer>();
         if (sr != null) sr.enabled = true;
         if (anim != null) anim.enabled = true;
 
-        // 중요 2: 포톤 트랜스폼 뷰의 보간(Interpolation)을 무시하고 강제로 좌표에 박아버립니다.
-        transform.position = targetPos;
+        // 좌표 강제 박기 (Z=0 보정 포함)
+        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, 0f);
+        transform.position = fixedPos;
 
-        // 중요 3: 물리 초기화
+        // 시네머신 카메라 강제 이동 (카메라가 멍하게 이전 위치에 있는 것 방지)
+        if (photonView.IsMine && vcam != null)
+        {
+            vcam.OnTargetObjectWarped(transform, fixedPos - transform.position);
+        }
+
+        // 물리 상태 초기화
         if (rb != null)
         {
             rb.velocity = Vector2.zero;
             if (!photonView.IsMine)
             {
-                // 타인 화면에서는 물리 영향을 받지 않도록 고정
                 rb.bodyType = RigidbodyType2D.Kinematic;
                 rb.gravityScale = 0f;
             }
@@ -550,6 +577,6 @@ public class PlayerController : MonoBehaviourPun
         if (isAnchored) ReleaseAnchor();
         isDashing = false;
 
-        Debug.Log($"<color=green>[SyncTeleport] {photonView.Owner.NickName} 강제 소환 및 상태 초기화 완료!</color>");
+        Debug.Log($"<color=green>[완료] {photonView.Owner.NickName} 가장 가까운 체크포인트({fixedPos})로 이동.</color>");
     }
 }
