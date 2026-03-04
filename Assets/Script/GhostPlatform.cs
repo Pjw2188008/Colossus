@@ -1,7 +1,8 @@
 ﻿using UnityEngine;
 using System.Collections;
+using Photon.Pun;
 
-public class GhostPlatform : MonoBehaviour
+public class GhostPlatform : MonoBehaviourPun
 {
     private SpriteRenderer spriteRenderer;
     private Collider2D myCollider;
@@ -24,6 +25,7 @@ public class GhostPlatform : MonoBehaviour
         EnterShadowMode();
     }
 
+    [PunRPC]
     public void ActivatePlatform()
     {
         if (isActivated && isPermanent) return;

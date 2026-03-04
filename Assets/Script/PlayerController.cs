@@ -2,8 +2,9 @@
 using System.Collections;
 using UnityEngine.Rendering.Universal;
 using Cinemachine;
+using Photon.Pun;
 
-public class PlayerController : MonoBehaviour
+public class PlayerController : MonoBehaviourPun
 {
     [Header("이동 및 점프 설정")]
     public float moveSpeed = 5f;
@@ -76,11 +77,10 @@ public class PlayerController : MonoBehaviour
     public string playerLayerName = "Player";
     public string wallLayerName = "Wall";
 
-    // ⭐ 새로 추가된 카메라 시야 설정
     [Header("카메라 시야 설정")]
-    public CinemachineVirtualCamera vcam; // 인스펙터에서 가상 카메라 연결!
-    public float lookDownOffset = -5f;    // 닻에 걸렸을 때 아래로 얼마나 내릴지
-    public float cameraMoveSpeed = 3f;    // 카메라가 위아래로 움직이는 속도
+    public CinemachineVirtualCamera vcam;
+    public float lookDownOffset = -5f;
+    public float cameraMoveSpeed = 3f;
     private CinemachineFramingTransposer framingTransposer;
 
     private Rigidbody2D rb;
@@ -104,23 +104,45 @@ public class PlayerController : MonoBehaviour
         anim = GetComponent<Animator>();
         impulseSource = GetComponent<CinemachineImpulseSource>();
 
+        if (photonView.IsMine)
+        {
+            if (vcam == null) vcam = FindObjectOfType<CinemachineVirtualCamera>();
+
+            if (vcam != null)
+            {
+                vcam.Follow = transform;
+                vcam.gameObject.SetActive(true);
+                framingTransposer = vcam.GetCinemachineComponent<CinemachineFramingTransposer>();
+            }
+        }
+        else
+        {
+            if (vcam != null) vcam.gameObject.SetActive(false);
+
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.gravityScale = 0f;
+            rb.velocity = Vector2.zero;
+        }
+
         originalGravity = rb.gravityScale;
         playerLayerIndex = LayerMask.NameToLayer(playerLayerName);
         wallLayerIndex = LayerMask.NameToLayer(wallLayerName);
 
         if (burstLight != null) burstLight.intensity = 0f;
         respawnPosition = transform.position;
-
-        // ⭐ 시네머신 트랜스포저 가져오기
-        if (vcam != null)
-        {
-            framingTransposer = vcam.GetCinemachineComponent<CinemachineFramingTransposer>();
-        }
     }
 
     void Update()
     {
-        // ⭐ 카메라 아래로 보기 부드러운 전환 로직
+        if (!photonView.IsMine)
+        {
+            if (isAnchored && currentAnchor != null)
+            {
+                transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
+            }
+            return;
+        }
+
         if (framingTransposer != null)
         {
             float targetY = isAnchored ? lookDownOffset : 0f;
@@ -154,7 +176,7 @@ public class PlayerController : MonoBehaviour
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo)
+        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && !Input.GetMouseButton(0))
         {
             CancelAttack();
         }
@@ -193,6 +215,20 @@ public class PlayerController : MonoBehaviour
         UpdateAnimations();
     }
 
+    // ⭐ 1. 안개(Fog) 충돌 판단 로직: 오직 주인(IsMine) 컴퓨터만 반응함!
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        // 핵심: 남의 컴퓨터에 있는 '가짜 나'가 안개에 닿았을 때는 무시합니다.
+        if (!photonView.IsMine) return;
+
+        // 안개 레이어와 충돌했는지 확인
+        if (((1 << collision.gameObject.layer) & fogLayer) != 0)
+        {
+            Debug.Log("<color=cyan>🌫️ 안개 충돌! 텔레포트 명령을 방송합니다.</color>");
+            TeleportToSafePosition();
+        }
+    }
+
     void HandleAttackInput()
     {
         float direction = isFacingRight ? 1f : -1f;
@@ -203,6 +239,9 @@ public class PlayerController : MonoBehaviour
             comboStep = 1;
             canCombo = false;
             rb.velocity = new Vector2(0f, rb.velocity.y);
+
+            anim.ResetTrigger("doAttack2");
+            anim.ResetTrigger("doAttack3");
             anim.SetTrigger("doAttack1");
 
             if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
@@ -214,6 +253,9 @@ public class PlayerController : MonoBehaviour
                 canCombo = false;
                 comboStep = 2;
                 StartCoroutine(AttackLungeRoutine(direction));
+
+                anim.ResetTrigger("doAttack1");
+                anim.ResetTrigger("doAttack3");
                 anim.SetTrigger("doAttack2");
 
                 if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
@@ -223,6 +265,7 @@ public class PlayerController : MonoBehaviour
                 canCombo = false;
                 comboStep = 3;
                 rb.velocity = new Vector2(0f, rb.velocity.y);
+
                 anim.ResetTrigger("doAttack1");
                 anim.ResetTrigger("doAttack2");
                 anim.SetTrigger("doAttack3");
@@ -234,6 +277,8 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!photonView.IsMine) return;
+
         if (isAnchored) { rb.velocity = Vector2.zero; return; }
         if (isAttacking && !isLunging) return;
         if (isLunging) return;
@@ -318,12 +363,30 @@ public class PlayerController : MonoBehaviour
         if (burstLight != null) { burstLight.intensity = flashIntensity; burstLight.pointLightOuterRadius = flashRadius; }
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
+
         Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
-        foreach (Collider2D hit in hitAnchors) { MovingAnchor anchor = hit.GetComponent<MovingAnchor>(); if (anchor != null) anchor.ActivateAnchor(); }
+        foreach (Collider2D hit in hitAnchors)
+        {
+            MovingAnchor anchor = hit.GetComponent<MovingAnchor>();
+            if (anchor != null && anchor.photonView != null)
+                anchor.photonView.RPC("ActivateAnchor", RpcTarget.All);
+        }
+
         Collider2D[] hitGhosts = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, ghostLayer);
-        foreach (Collider2D hit in hitGhosts) { GhostPlatform ghost = hit.GetComponent<GhostPlatform>(); if (ghost != null) ghost.ActivatePlatform(); }
+        foreach (Collider2D hit in hitGhosts)
+        {
+            GhostPlatform ghost = hit.GetComponent<GhostPlatform>();
+            if (ghost != null && ghost.photonView != null)
+                ghost.photonView.RPC("ActivatePlatform", RpcTarget.All);
+        }
+
         Collider2D[] hitFogs = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, fogLayer);
-        foreach (Collider2D hit in hitFogs) { BlackFog fog = hit.GetComponent<BlackFog>(); if (fog != null) fog.ClearFog(); }
+        foreach (Collider2D hit in hitFogs)
+        {
+            BlackFog fog = hit.GetComponent<BlackFog>();
+            if (fog != null && fog.photonView != null)
+                fog.photonView.RPC("ClearFog", RpcTarget.All);
+        }
 
         yield return new WaitForSeconds(burstDuration);
         if (burstLight != null) burstLight.intensity = 0f;
@@ -331,8 +394,52 @@ public class PlayerController : MonoBehaviour
         canBurst = true;
     }
 
-    void GrabAnchor(Transform anchorTransform) { isAnchored = true; currentAnchor = anchorTransform; if (isDashing) CancelDash(); rb.velocity = Vector2.zero; rb.gravityScale = 0f; canDoubleJump = true; }
-    void ReleaseAnchor() { isAnchored = false; currentAnchor = null; rb.gravityScale = originalGravity; }
+    void GrabAnchor(Transform anchorTransform)
+    {
+        PhotonView anchorPV = anchorTransform.GetComponent<PhotonView>();
+
+        if (anchorPV != null)
+        {
+            photonView.RPC("SyncGrabAnchor", RpcTarget.All, anchorPV.ViewID);
+        }
+        else
+        {
+            SyncGrabAnchorLocal(anchorTransform);
+        }
+    }
+
+    [PunRPC]
+    void SyncGrabAnchor(int anchorViewID)
+    {
+        PhotonView anchorPV = PhotonView.Find(anchorViewID);
+        if (anchorPV != null)
+        {
+            SyncGrabAnchorLocal(anchorPV.transform);
+        }
+    }
+
+    void SyncGrabAnchorLocal(Transform anchor)
+    {
+        isAnchored = true;
+        currentAnchor = anchor;
+        if (isDashing) CancelDash();
+        rb.velocity = Vector2.zero;
+        rb.gravityScale = 0f;
+        canDoubleJump = true;
+    }
+
+    void ReleaseAnchor()
+    {
+        photonView.RPC("SyncReleaseAnchor", RpcTarget.All);
+    }
+
+    [PunRPC]
+    void SyncReleaseAnchor()
+    {
+        isAnchored = false;
+        currentAnchor = null;
+        rb.gravityScale = originalGravity;
+    }
 
     public void EnableCombo() { canCombo = true; }
     public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
@@ -404,5 +511,45 @@ public class PlayerController : MonoBehaviour
     }
 
     public void SetCheckpoint(Vector3 newPosition) { respawnPosition = newPosition; }
-    public void TeleportToSafePosition() { transform.position = respawnPosition; rb.velocity = Vector2.zero; isDashing = false; if (isAnchored) ReleaseAnchor(); }
+
+    // ⭐ 2. 순간이동 동기화 시스템 (강력 보강 버전)
+    public void TeleportToSafePosition()
+    {
+        // 주인 화면에서 먼저 이동 (반응 속도 향상)
+        transform.position = respawnPosition;
+        if (rb != null) rb.velocity = Vector2.zero;
+
+        // 다른 모든 사람에게도 나를 강제 소환하라고 명령함
+        photonView.RPC("SyncTeleport", RpcTarget.All, respawnPosition);
+    }
+
+    [PunRPC]
+    void SyncTeleport(Vector3 targetPos)
+    {
+        // 🚨 중요 1: 모든 화면에서 캐릭터와 관련 컴포넌트를 강제로 켭니다. (실종 방지 핵심)
+        gameObject.SetActive(true);
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr != null) sr.enabled = true;
+        if (anim != null) anim.enabled = true;
+
+        // 중요 2: 포톤 트랜스폼 뷰의 보간(Interpolation)을 무시하고 강제로 좌표에 박아버립니다.
+        transform.position = targetPos;
+
+        // 중요 3: 물리 초기화
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            if (!photonView.IsMine)
+            {
+                // 타인 화면에서는 물리 영향을 받지 않도록 고정
+                rb.bodyType = RigidbodyType2D.Kinematic;
+                rb.gravityScale = 0f;
+            }
+        }
+
+        if (isAnchored) ReleaseAnchor();
+        isDashing = false;
+
+        Debug.Log($"<color=green>[SyncTeleport] {photonView.Owner.NickName} 강제 소환 및 상태 초기화 완료!</color>");
+    }
 }

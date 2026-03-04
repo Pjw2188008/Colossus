@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
+using Photon.Pun;
 
-public class MovingAnchor : MonoBehaviour
+public class MovingAnchor : MonoBehaviourPun
 {
     [Header("이동 설정")]
     [Tooltip("시작 위치를 기준으로 도착할 위치(오프셋)를 정합니다.")]
@@ -37,6 +38,7 @@ public class MovingAnchor : MonoBehaviour
         }
     }
 
+    [PunRPC]
     // 플레이어의 빛(Z키)에 닿으면 PlayerController가 호출하는 함수
     public void ActivateAnchor()
     {
