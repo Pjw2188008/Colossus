@@ -41,3 +41,9 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
+  - name: LightPlayerLayer
+    uniqueID: 2614929975
+    locked: 0
+  - name: DarkPlayerLayer
+    uniqueID: 3948853725
+    locked: 0

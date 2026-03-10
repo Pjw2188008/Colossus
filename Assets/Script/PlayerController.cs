@@ -6,7 +6,12 @@ using Photon.Pun;
 
 public class PlayerController : MonoBehaviourPun
 {
-    // ... (기존 변수 선언부 생략 - 그대로 유지) ...
+    [Header("협동 플레이 역할 및 시각 효과")]
+    public bool canUseEnergyBurst = true;
+    public bool canUseAnchor = true;
+    public Light2D auraLight;
+    public SpriteRenderer auraSprite;     // ⭐ 추가: 빛이 겹쳐도 색이 유지되게 해주는 오라 이미지
+
     [Header("이동 및 점프 설정")]
     public float moveSpeed = 5f;
     public float jumpPower = 15f;
@@ -105,6 +110,37 @@ public class PlayerController : MonoBehaviourPun
         anim = GetComponent<Animator>();
         impulseSource = GetComponent<CinemachineImpulseSource>();
 
+        if (photonView.Owner != null)
+        {
+            bool isLightPlayer = photonView.Owner.IsMasterClient;
+
+            // ⭐ 1. 오라 빛 + 오라 이미지(Sprite) 색상 동시 적용
+            if (isLightPlayer)
+            {
+                if (auraLight != null) { auraLight.color = new Color(1f, 0.9f, 0.5f); auraLight.intensity = 1.2f; }
+                if (auraSprite != null) auraSprite.color = new Color(1f, 0.9f, 0.3f, 0.4f); // 반투명 노란색
+            }
+            else
+            {
+                if (auraLight != null) { auraLight.color = new Color(0.6f, 0f, 1f); auraLight.intensity = 1.0f; }
+                if (auraSprite != null) auraSprite.color = new Color(0.6f, 0f, 1f, 0.4f); // 반투명 보라색
+            }
+
+            if (photonView.IsMine)
+            {
+                if (isLightPlayer)
+                {
+                    canUseEnergyBurst = true;
+                    canUseAnchor = false;
+                }
+                else
+                {
+                    canUseEnergyBurst = false;
+                    canUseAnchor = true;
+                }
+            }
+        }
+
         if (photonView.IsMine)
         {
             if (vcam == null) vcam = FindObjectOfType<CinemachineVirtualCamera>();
@@ -128,6 +164,8 @@ public class PlayerController : MonoBehaviourPun
         originalGravity = rb.gravityScale;
         playerLayerIndex = LayerMask.NameToLayer(playerLayerName);
         wallLayerIndex = LayerMask.NameToLayer(wallLayerName);
+
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, playerLayerIndex, true);
 
         if (burstLight != null) burstLight.intensity = 0f;
         respawnPosition = transform.position;
@@ -154,18 +192,19 @@ public class PlayerController : MonoBehaviourPun
         {
             if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
             if (Input.GetAxisRaw("Vertical") < 0f) ReleaseAnchor();
-            if (Input.GetKeyDown(KeyCode.E) && canBurst) StartCoroutine(EnergyBurstRoutine());
+
+            if (canUseEnergyBurst && Input.GetKeyDown(KeyCode.E) && canBurst) StartCoroutine(EnergyBurstRoutine());
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded)
+        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded)
         {
             Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
             Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, grabBoxSize, 0f, anchorLayer);
             if (hitAnchors.Length > 0) GrabAnchor(hitAnchors[0].transform);
         }
 
-        if (Input.GetKeyDown(KeyCode.E) && canBurst)
+        if (canUseEnergyBurst && Input.GetKeyDown(KeyCode.E) && canBurst)
         {
             if (isAttacking) CancelAttack();
             StartCoroutine(EnergyBurstRoutine());
@@ -354,10 +393,13 @@ public class PlayerController : MonoBehaviourPun
     void CancelDash() { if (dashCoroutine != null) StopCoroutine(dashCoroutine); isDashing = false; rb.gravityScale = originalGravity; Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false); StartCoroutine(DashCooldownRoutine()); }
     IEnumerator DashCooldownRoutine() { yield return new WaitForSeconds(dashCooldown); canDash = true; }
 
+    // ⭐ 2. 빛의 파동 로직: 시각 효과를 모든 플레이어에게 뿌리도록 변경
     IEnumerator EnergyBurstRoutine()
     {
         canBurst = false;
-        if (burstLight != null) { burstLight.intensity = flashIntensity; burstLight.pointLightOuterRadius = flashRadius; }
+
+        // 내 화면에서만 켜지던 걸 지우고, 모두에게 불을 켜라고 무전(RPC)을 쏩니다!
+        photonView.RPC("SyncBurstVisual", RpcTarget.All);
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
 
@@ -385,10 +427,31 @@ public class PlayerController : MonoBehaviourPun
                 fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
-        yield return new WaitForSeconds(burstDuration);
-        if (burstLight != null) burstLight.intensity = 0f;
-        yield return new WaitForSeconds(burstCooldown - burstDuration);
+        yield return new WaitForSeconds(burstCooldown);
         canBurst = true;
+    }
+
+    // ⭐ 3. 모두의 화면에서 빛이 확산되도록 하는 RPC 코루틴
+    [PunRPC]
+    void SyncBurstVisual()
+    {
+        StartCoroutine(BurstVisualCoroutine());
+    }
+
+    IEnumerator BurstVisualCoroutine()
+    {
+        if (burstLight != null)
+        {
+            burstLight.intensity = flashIntensity;
+            burstLight.pointLightOuterRadius = flashRadius;
+        }
+
+        yield return new WaitForSeconds(burstDuration);
+
+        if (burstLight != null)
+        {
+            burstLight.intensity = 0f;
+        }
     }
 
     void GrabAnchor(Transform anchorTransform)
@@ -507,22 +570,18 @@ public class PlayerController : MonoBehaviourPun
         Gizmos.color = Color.red; Gizmos.DrawWireCube(attackBoxCenter, attackBoxSize);
     }
 
-    // ⭐ 1. 체크포인트 저장 시 Z값을 0으로 강제 고정합니다.
     public void SetCheckpoint(Vector3 newPosition)
     {
         respawnPosition = new Vector3(newPosition.x, newPosition.y, 0f);
     }
 
-    // ⭐ 2. 가장 가까운 체크포인트를 검색하여 이동하도록 업그레이드
     public void TeleportToSafePosition()
     {
-        // 맵에 있는 모든 'Checkpoint' 컴포넌트를 가진 오브젝트를 찾습니다.
         Checkpoint[] allCheckpoints = FindObjectsOfType<Checkpoint>();
 
         Vector3 targetPos = respawnPosition;
         float minDistance = Mathf.Infinity;
 
-        // 닿았던 곳이 있더라도, 물리적으로 현재 가장 가까운 곳을 다시 계산합니다.
         foreach (Checkpoint cp in allCheckpoints)
         {
             float distance = Vector2.Distance(transform.position, cp.transform.position);
@@ -533,37 +592,30 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
-        // Z축 안전장치 (카메라 시야 밖으로 나가는 현상 방지)
         respawnPosition = new Vector3(targetPos.x, targetPos.y, 0f);
 
-        // 내 화면에서 먼저 위치를 즉시 옮깁니다. (반응 속도 향상)
         transform.position = respawnPosition;
         if (rb != null) rb.velocity = Vector2.zero;
 
-        // 다른 모든 사람에게도 나를 강제 소환하라고 명령함 (RPC)
         photonView.RPC("SyncTeleport", RpcTarget.All, respawnPosition);
     }
 
     [PunRPC]
     void SyncTeleport(Vector3 targetPos)
     {
-        // 모든 화면에서 캐릭터 에셋 활성화
         gameObject.SetActive(true);
         var sr = GetComponent<SpriteRenderer>();
         if (sr != null) sr.enabled = true;
         if (anim != null) anim.enabled = true;
 
-        // 좌표 강제 박기 (Z=0 보정 포함)
         Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, 0f);
         transform.position = fixedPos;
 
-        // 시네머신 카메라 강제 이동 (카메라가 멍하게 이전 위치에 있는 것 방지)
         if (photonView.IsMine && vcam != null)
         {
             vcam.OnTargetObjectWarped(transform, fixedPos - transform.position);
         }
 
-        // 물리 상태 초기화
         if (rb != null)
         {
             rb.velocity = Vector2.zero;
@@ -576,7 +628,5 @@ public class PlayerController : MonoBehaviourPun
 
         if (isAnchored) ReleaseAnchor();
         isDashing = false;
-
-        Debug.Log($"<color=green>[완료] {photonView.Owner.NickName} 가장 가까운 체크포인트({fixedPos})로 이동.</color>");
     }
 }
