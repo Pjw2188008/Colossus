@@ -9,8 +9,7 @@ public class PlayerController : MonoBehaviourPun
     [Header("협동 플레이 역할 및 시각 효과")]
     public bool canUseEnergyBurst = true;
     public bool canUseAnchor = true;
-    public Light2D auraLight;
-    public SpriteRenderer auraSprite;     // ⭐ 추가: 빛이 겹쳐도 색이 유지되게 해주는 오라 이미지
+    public Light2D auraLight; // ⭐ 다시 오직 빛(Light)만 씁니다.
 
     [Header("이동 및 점프 설정")]
     public float moveSpeed = 5f;
@@ -114,16 +113,22 @@ public class PlayerController : MonoBehaviourPun
         {
             bool isLightPlayer = photonView.Owner.IsMasterClient;
 
-            // ⭐ 1. 오라 빛 + 오라 이미지(Sprite) 색상 동시 적용
-            if (isLightPlayer)
+            if (auraLight != null)
             {
-                if (auraLight != null) { auraLight.color = new Color(1f, 0.9f, 0.5f); auraLight.intensity = 1.2f; }
-                if (auraSprite != null) auraSprite.color = new Color(1f, 0.9f, 0.3f, 0.4f); // 반투명 노란색
-            }
-            else
-            {
-                if (auraLight != null) { auraLight.color = new Color(0.6f, 0f, 1f); auraLight.intensity = 1.0f; }
-                if (auraSprite != null) auraSprite.color = new Color(0.6f, 0f, 1f, 0.4f); // 반투명 보라색
+                if (isLightPlayer)
+                {
+                    // ✨ 빛 플레이어: 영롱하고 강력한 황금빛 복구
+                    auraLight.color = new Color(1f, 0.9f, 0.5f);
+                    auraLight.intensity = 2.5f;
+                    auraLight.pointLightOuterRadius = 5.0f;
+                }
+                else
+                {
+                    // 🌑 어둠 플레이어: 영롱하고 강력한 보라빛 복구
+                    auraLight.color = new Color(0.7f, 0f, 1f);
+                    auraLight.intensity = 2.5f;
+                    auraLight.pointLightOuterRadius = 5.0f;
+                }
             }
 
             if (photonView.IsMine)
@@ -393,12 +398,10 @@ public class PlayerController : MonoBehaviourPun
     void CancelDash() { if (dashCoroutine != null) StopCoroutine(dashCoroutine); isDashing = false; rb.gravityScale = originalGravity; Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false); StartCoroutine(DashCooldownRoutine()); }
     IEnumerator DashCooldownRoutine() { yield return new WaitForSeconds(dashCooldown); canDash = true; }
 
-    // ⭐ 2. 빛의 파동 로직: 시각 효과를 모든 플레이어에게 뿌리도록 변경
     IEnumerator EnergyBurstRoutine()
     {
         canBurst = false;
 
-        // 내 화면에서만 켜지던 걸 지우고, 모두에게 불을 켜라고 무전(RPC)을 쏩니다!
         photonView.RPC("SyncBurstVisual", RpcTarget.All);
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
@@ -431,7 +434,6 @@ public class PlayerController : MonoBehaviourPun
         canBurst = true;
     }
 
-    // ⭐ 3. 모두의 화면에서 빛이 확산되도록 하는 RPC 코루틴
     [PunRPC]
     void SyncBurstVisual()
     {
