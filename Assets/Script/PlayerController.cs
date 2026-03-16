@@ -1,5 +1,7 @@
 ﻿using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
+using UnityEngine.UI;
 using UnityEngine.Rendering.Universal;
 using Cinemachine;
 using Photon.Pun;
@@ -9,7 +11,13 @@ public class PlayerController : MonoBehaviourPun
     [Header("협동 플레이 역할 및 시각 효과")]
     public bool canUseEnergyBurst = true;
     public bool canUseAnchor = true;
-    public Light2D auraLight; // ⭐ 다시 오직 빛(Light)만 씁니다.
+
+    public Light2D auraLight;
+    public SpriteRenderer auraSprite;
+
+    [Header("UI 설정")]
+    public Text playerNameText;
+    private Vector3 originalTextScale;
 
     [Header("이동 및 점프 설정")]
     public float moveSpeed = 5f;
@@ -46,6 +54,19 @@ public class PlayerController : MonoBehaviourPun
     public Vector2 interactionOffset = new Vector2(0f, 0.5f);
     public Vector2 flashBoxSize = new Vector2(10f, 6f);
     public Vector2 grabBoxSize = new Vector2(2f, 3f);
+
+    [Header("그림자 구속(Q키) 설정")]
+    public float bindCooldown = 8.0f;
+    public float bindDuration = 2.5f;
+    public Vector2 bindBoxSize = new Vector2(5f, 3f);
+    public Vector2 bindOffset = new Vector2(2.5f, 0.5f);
+    private bool canBind = true;
+
+    // ⭐ 그림자 교환 스킬 설정 추가
+    [Header("그림자 교환(Q+W) 설정")]
+    public float swapCooldown = 15.0f; // 엄청난 사기 스킬이므로 쿨타임을 길게 줍니다.
+    private bool canSwap = true;
+    private bool isSwapUsed = false;   // Q를 누른 상태에서 교환을 썼는지 기억하는 변수
 
     [Header("유령 발판(Ghost) 탐지 설정")]
     public LayerMask ghostLayer;
@@ -113,21 +134,48 @@ public class PlayerController : MonoBehaviourPun
         {
             bool isLightPlayer = photonView.Owner.IsMasterClient;
 
-            if (auraLight != null)
+            if (playerNameText != null)
             {
+                originalTextScale = playerNameText.transform.localScale;
+
                 if (isLightPlayer)
                 {
-                    // ✨ 빛 플레이어: 영롱하고 강력한 황금빛 복구
-                    auraLight.color = new Color(1f, 0.9f, 0.5f);
-                    auraLight.intensity = 2.5f;
-                    auraLight.pointLightOuterRadius = 5.0f;
+                    playerNameText.text = "플레이어 1";
+                    playerNameText.color = Color.yellow;
                 }
                 else
                 {
-                    // 🌑 어둠 플레이어: 영롱하고 강력한 보라빛 복구
+                    playerNameText.text = "플레이어 2";
+                    playerNameText.color = new Color(0.8f, 0.4f, 1f);
+                }
+            }
+
+            if (isLightPlayer)
+            {
+                if (auraLight != null)
+                {
+                    auraLight.color = new Color(1f, 0.9f, 0.5f);
+                    auraLight.intensity = 0.6f;
+                    auraLight.pointLightOuterRadius = 3.5f;
+                }
+                if (auraSprite != null)
+                {
+                    auraSprite.color = new Color(1f, 0.85f, 0.2f, 0.6f);
+                    auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
+                }
+            }
+            else
+            {
+                if (auraLight != null)
+                {
                     auraLight.color = new Color(0.7f, 0f, 1f);
-                    auraLight.intensity = 2.5f;
-                    auraLight.pointLightOuterRadius = 5.0f;
+                    auraLight.intensity = 0.6f;
+                    auraLight.pointLightOuterRadius = 3.5f;
+                }
+                if (auraSprite != null)
+                {
+                    auraSprite.color = new Color(0.6f, 0.1f, 1f, 0.6f);
+                    auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
                 }
             }
 
@@ -136,7 +184,7 @@ public class PlayerController : MonoBehaviourPun
                 if (isLightPlayer)
                 {
                     canUseEnergyBurst = true;
-                    canUseAnchor = false;
+                    canUseAnchor = true;
                 }
                 else
                 {
@@ -178,6 +226,13 @@ public class PlayerController : MonoBehaviourPun
 
     void Update()
     {
+        if (playerNameText != null)
+        {
+            Vector3 textScale = originalTextScale;
+            textScale.x = transform.localScale.x > 0 ? Mathf.Abs(originalTextScale.x) : -Mathf.Abs(originalTextScale.x);
+            playerNameText.transform.localScale = textScale;
+        }
+
         if (!photonView.IsMine)
         {
             if (isAnchored && currentAnchor != null)
@@ -213,6 +268,33 @@ public class PlayerController : MonoBehaviourPun
         {
             if (isAttacking) CancelAttack();
             StartCoroutine(EnergyBurstRoutine());
+        }
+
+        // ⭐ 핵심 수정: 어둠 플레이어 전용 Q(구속)와 Q+W(교환) 로직
+        if (!canUseEnergyBurst && !isAttacking && !isDashing)
+        {
+            // 1. Q를 누르고 있는 상태에서 W를 눌렀을 때 (그림자 교환)
+            if (Input.GetKey(KeyCode.Q))
+            {
+                if (Input.GetKeyDown(KeyCode.W) && canSwap)
+                {
+                    isSwapUsed = true; // 스왑을 사용했다고 표시
+                    TryShadowSwap();
+                }
+            }
+
+            // 2. Q에서 손을 뗄 때 (그림자 구속)
+            if (Input.GetKeyUp(KeyCode.Q))
+            {
+                // Q+W를 눌러서 스왑을 한 적이 없다면, 원래대로 구속 스킬 발동!
+                if (!isSwapUsed && canBind)
+                {
+                    TryShadowBind();
+                }
+
+                // 다시 초기화
+                isSwapUsed = false;
+            }
         }
 
         if (isDashing && Input.GetButtonDown("Jump")) { CancelDash(); CheckSurroundings(); }
@@ -267,6 +349,154 @@ public class PlayerController : MonoBehaviourPun
         if (((1 << collision.gameObject.layer) & fogLayer) != 0)
         {
             TeleportToSafePosition();
+        }
+    }
+
+    // ⭐ 추가됨: 그림자 교환(Q+W) 시도 함수
+    void TryShadowSwap()
+    {
+        StartCoroutine(SwapCooldownRoutine());
+
+        // 1. 방에 있는 모든 플레이어 중 방장(빛 플레이어 1)을 찾습니다.
+        PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
+        PlayerController lightPlayer = null;
+
+        foreach (var p in allPlayers)
+        {
+            if (p.photonView.Owner.IsMasterClient)
+            {
+                lightPlayer = p;
+                break;
+            }
+        }
+
+        // 2. 빛 플레이어를 찾았다면 서로의 고유 번호(ViewID)를 담아서 무전을 쏩니다!
+        if (lightPlayer != null)
+        {
+            photonView.RPC("SyncShadowSwap", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
+        }
+    }
+
+    IEnumerator SwapCooldownRoutine()
+    {
+        canSwap = false;
+        yield return new WaitForSeconds(swapCooldown);
+        canSwap = true;
+    }
+
+    // ⭐ 추가됨: 모두의 화면에서 두 캐릭터의 위치를 순간이동 시키는 RPC
+    [PunRPC]
+    void SyncShadowSwap(int darkPlayerID, int lightPlayerID)
+    {
+        PhotonView darkPV = PhotonView.Find(darkPlayerID);
+        PhotonView lightPV = PhotonView.Find(lightPlayerID);
+
+        if (darkPV != null && lightPV != null)
+        {
+            // 각자의 현재 위치 저장
+            Vector3 darkPos = darkPV.transform.position;
+            Vector3 lightPos = lightPV.transform.position;
+
+            // 서로의 위치로 텔레포트!
+            darkPV.transform.position = lightPos;
+            lightPV.transform.position = darkPos;
+
+            // 카메라가 훅! 날아가지 않게 자연스럽게 화면 텔레포트 처리
+            if (darkPV.IsMine)
+            {
+                PlayerController pc = darkPV.GetComponent<PlayerController>();
+                if (pc.vcam != null) pc.vcam.OnTargetObjectWarped(darkPV.transform, lightPos - darkPos);
+            }
+            if (lightPV.IsMine)
+            {
+                PlayerController pc = lightPV.GetComponent<PlayerController>();
+                if (pc.vcam != null) pc.vcam.OnTargetObjectWarped(lightPV.transform, darkPos - lightPos);
+            }
+
+            Debug.Log("<color=magenta>그림자 교환 발동! 플레이어 1과 2의 위치가 바뀌었습니다.</color>");
+        }
+    }
+
+    void TryShadowBind()
+    {
+        StartCoroutine(BindCooldownRoutine());
+
+        photonView.RPC("SyncShadowBindVisual", RpcTarget.All);
+
+        float direction = isFacingRight ? 1f : -1f;
+        Vector2 boxCenter = (Vector2)transform.position + new Vector2(bindOffset.x * direction, bindOffset.y);
+
+        Collider2D hitEnemy = Physics2D.OverlapBox(boxCenter, bindBoxSize, 0f, enemyLayer);
+
+        if (hitEnemy != null)
+        {
+            PhotonView enemyPV = hitEnemy.GetComponent<PhotonView>();
+            if (enemyPV != null)
+            {
+                photonView.RPC("SyncShadowBind", RpcTarget.All, enemyPV.ViewID, bindDuration, hitEnemy.transform.position);
+            }
+        }
+    }
+
+    IEnumerator BindCooldownRoutine()
+    {
+        canBind = false;
+        yield return new WaitForSeconds(bindCooldown);
+        canBind = true;
+    }
+
+    [PunRPC]
+    void SyncShadowBindVisual()
+    {
+        StartCoroutine(ShadowBindVisualRoutine());
+    }
+
+    IEnumerator ShadowBindVisualRoutine()
+    {
+        float origLightRadius = auraLight != null ? auraLight.pointLightOuterRadius : 3.5f;
+        float origLightInt = auraLight != null ? auraLight.intensity : 0.6f;
+        Vector3 origSpriteScale = auraSprite != null ? auraSprite.transform.localScale : new Vector3(2.5f, 2.5f, 1f);
+
+        float burstRadius = flashRadius * 1.5f;
+
+        if (auraLight != null)
+        {
+            auraLight.pointLightOuterRadius = burstRadius;
+            auraLight.intensity = flashIntensity * 1.5f;
+        }
+
+        if (auraSprite != null)
+        {
+            auraSprite.transform.localScale = new Vector3(burstRadius, burstRadius, 1f);
+            auraSprite.color = new Color(0.1f, 0f, 0.2f, 0.95f);
+        }
+
+        yield return new WaitForSeconds(burstDuration);
+
+        if (auraLight != null)
+        {
+            auraLight.pointLightOuterRadius = origLightRadius;
+            auraLight.intensity = origLightInt;
+        }
+
+        if (auraSprite != null)
+        {
+            auraSprite.transform.localScale = origSpriteScale;
+            auraSprite.color = new Color(0.6f, 0.1f, 1f, 0.6f);
+        }
+    }
+
+    [PunRPC]
+    void SyncShadowBind(int enemyViewID, float duration, Vector3 exactPos)
+    {
+        PhotonView enemyPV = PhotonView.Find(enemyViewID);
+        if (enemyPV != null)
+        {
+            DummyEnemy dummy = enemyPV.GetComponent<DummyEnemy>();
+            if (dummy != null)
+            {
+                dummy.ApplyBind(duration, exactPos);
+            }
         }
     }
 
@@ -508,6 +738,8 @@ public class PlayerController : MonoBehaviourPun
 
     public void TriggerAttack()
     {
+        if (!photonView.IsMine) return;
+
         Vector2 boxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
         Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, attackBoxSize, 0f, enemyLayer);
 
@@ -520,12 +752,16 @@ public class PlayerController : MonoBehaviourPun
                 impulseSource.GenerateImpulse(new Vector3(direction * force, 0f, 0f));
             }
 
+            List<DummyEnemy> alreadyHitEnemies = new List<DummyEnemy>();
+
             foreach (Collider2D enemy in hitEnemies)
             {
                 DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
-                if (dummy != null)
+
+                if (dummy != null && !alreadyHitEnemies.Contains(dummy))
                 {
                     dummy.TakeDamage(5);
+                    alreadyHitEnemies.Add(dummy);
                 }
             }
             StartCoroutine(HitStopRoutine(0.15f));
@@ -565,11 +801,17 @@ public class PlayerController : MonoBehaviourPun
     private void OnDrawGizmos()
     {
         Gizmos.color = Color.green; Gizmos.DrawLine(transform.position, transform.position + Vector3.down * groundCheckDistance);
+
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
         Gizmos.color = Color.yellow; Gizmos.DrawWireCube(boxCenter, flashBoxSize);
         Gizmos.color = Color.cyan; Gizmos.DrawWireCube(boxCenter, grabBoxSize);
+
         Vector2 attackBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
         Gizmos.color = Color.red; Gizmos.DrawWireCube(attackBoxCenter, attackBoxSize);
+
+        Gizmos.color = Color.magenta;
+        Vector2 bindBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? bindOffset.x : -bindOffset.x, bindOffset.y);
+        Gizmos.DrawWireCube(bindBoxCenter, bindBoxSize);
     }
 
     public void SetCheckpoint(Vector3 newPosition)

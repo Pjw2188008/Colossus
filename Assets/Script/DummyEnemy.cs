@@ -1,39 +1,102 @@
-using UnityEngine;
+Ôªøusing UnityEngine;
 using System.Collections;
+using Photon.Pun;
 
-public class DummyEnemy : MonoBehaviour
+public class DummyEnemy : MonoBehaviourPun
 {
-    [Header("¥ıπÃ º≥¡§")]
+    [Header("ÎçîÎØ∏ ÏÑ§Ï†ï")]
     public int maxHealth = 100;
     private int currentHealth;
 
+    [Header("Ïù¥Îèô ÏÑ§Ï†ï")]
+    public float moveSpeed = 2f;
+    public float patrolDistance = 3f;
+
     private SpriteRenderer spriteRenderer;
     private Color originalColor;
+    private Rigidbody2D rb;
+
+    private float startX;
+    private int moveDirection = 1;
+
+    public bool isBound = false;
 
     void Start()
     {
         currentHealth = maxHealth;
         spriteRenderer = GetComponent<SpriteRenderer>();
+        rb = GetComponent<Rigidbody2D>();
+
+        startX = transform.position.x;
 
         if (spriteRenderer != null)
         {
-            originalColor = spriteRenderer.color; // ø¯∑° ªˆªÛ ±‚æÔ
+            originalColor = spriteRenderer.color;
         }
     }
 
-    // «√∑π¿ÃæÓ¿« ∞¯∞›¿ª πﬁ¿∏∏È Ω««‡µ«¥¬ «‘ºˆ
+    void Update()
+    {
+        if (isBound) return;
+
+        // ‚≠ê ÌïµÏã¨: Î™¨Ïä§ÌÑ∞ Ïù¥ÎèôÏùÄ 'Î∞©Ïû•(MasterClient)'Ïùò Ïª¥Ìì®ÌÑ∞ÏóêÏÑúÎßå Ïä§Ïä§Î°ú Ïó∞ÏÇ∞ÌïòÍ≤å ÎßåÎì≠ÎãàÎã§.
+        // Ï∞∏Í∞ÄÏûêÏùò Ïª¥Ìì®ÌÑ∞ÏóêÏÑúÎäî ÏúÑÏπòÎ•º Î∞õÏïÑÏò§Í∏∞Îßå Ìï† Í≤ÉÏûÖÎãàÎã§.
+        if (PhotonNetwork.IsMasterClient)
+        {
+            MovePatrol();
+        }
+    }
+
+    void MovePatrol()
+    {
+        if (rb == null) return;
+
+        float currentX = transform.position.x;
+
+        if (currentX >= startX + patrolDistance && moveDirection == 1)
+        {
+            moveDirection = -1;
+            Flip();
+        }
+        else if (currentX <= startX - patrolDistance && moveDirection == -1)
+        {
+            moveDirection = 1;
+            Flip();
+        }
+
+        rb.velocity = new Vector2(moveDirection * moveSpeed, rb.velocity.y);
+    }
+
+    void Flip()
+    {
+        Vector3 localScale = transform.localScale;
+        localScale.x *= -1f;
+        transform.localScale = localScale;
+    }
+
     public void TakeDamage(int damage)
     {
-        currentHealth -= damage;
-        Debug.Log($"?? {gameObject.name} ≈∏∞› πﬁ¿Ω! µ•πÃ¡ˆ: {damage} / ≥≤¿∫ √º∑¬: {currentHealth}");
+        if (photonView != null)
+        {
+            photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
+        }
+        else
+        {
+            SyncTakeDamage(damage);
+        }
+    }
 
-        // ∂ß∏± ∂ß∏∂¥Ÿ ª°∞£ªˆ¿∏∑Œ π¯¬Ω¿Ã¥¬ »ø∞˙ ø¨√‚
+    [PunRPC]
+    public void SyncTakeDamage(int damage)
+    {
+        currentHealth -= damage;
+        Debug.Log($"üí• {gameObject.name} ÌÉÄÍ≤© Î∞õÏùå! Îç∞ÎØ∏ÏßÄ: {damage} / ÎÇ®ÏùÄ Ï≤¥Î†•: {currentHealth}");
+
         if (spriteRenderer != null)
         {
             StartCoroutine(HitFlashRoutine());
         }
 
-        // √º∑¬¿Ã 0 ¿Ã«œ∞° µ«∏È?
         if (currentHealth <= 0)
         {
             Die();
@@ -42,22 +105,58 @@ public class DummyEnemy : MonoBehaviour
 
     IEnumerator HitFlashRoutine()
     {
-        spriteRenderer.color = Color.red; // ª°∞£ªˆ¿∏∑Œ ∫Ø∞Ê
-        yield return new WaitForSeconds(0.1f); // 0.1√  ¥Î±‚
+        spriteRenderer.color = Color.red;
+        yield return new WaitForSeconds(0.1f);
 
-        // ∏∏æ‡ ¿Ã 0.1√  ¬˚≥™ø° ∏ÛΩ∫≈Õ∞° ¡◊æÓº≠ ªÁ∂Û¡≥¥Ÿ∏È ªˆ¿ª ∫π±∏«“ « ø‰∞° æ¯¿∏π«∑Œ øπø‹ √≥∏Æ
         if (spriteRenderer != null)
         {
-            spriteRenderer.color = originalColor;  // ø¯∑° ªˆ¿∏∑Œ ∫π±∏
+            spriteRenderer.color = isBound ? new Color(0.5f, 0f, 0.8f) : originalColor;
         }
     }
 
-    // ? [ºˆ¡§µ ] ∏ÛΩ∫≈Õ∞° ¡◊æ˙¿ª ∂ß √≥∏Æ
+    // ‚≠ê ÌïµÏã¨: exactPos(QÌÇ§Î•º ÎßûÏïòÏùÑ ÎïåÏùò Ï†ïÌôïÌïú ÏúÑÏπò) Î≥ÄÏàòÍ∞Ä Ï∂îÍ∞ÄÎêòÏóàÏäµÎãàÎã§.
+    public void ApplyBind(float duration, Vector3 exactPos)
+    {
+        if (!isBound)
+        {
+            // Î¨¥Ï†ÑÏùÑ Î∞õÏùÄ Ï¶âÏãú, Î≥¥Ïä§Î•º Í∑∏ Ï¢åÌëúÎ°ú Í∞ïÏ†ú ÌÖîÎ†àÌè¨Ìä∏ÏãúÏºú Î©±ÏÇ¥ÏùÑ Ïû°ÏäµÎãàÎã§!
+            transform.position = exactPos;
+            StartCoroutine(BindRoutine(duration));
+        }
+    }
+
+    private IEnumerator BindRoutine(float duration)
+    {
+        isBound = true;
+
+        if (rb != null) rb.velocity = Vector2.zero;
+        if (spriteRenderer != null) spriteRenderer.color = new Color(0.5f, 0f, 0.8f);
+
+        yield return new WaitForSeconds(duration);
+
+        isBound = false;
+        if (spriteRenderer != null) spriteRenderer.color = originalColor;
+    }
+
     void Die()
     {
-        Debug.Log($"?? {gameObject.name} √≥ƒ° øœ∑·!");
-
-        // ø¿∫Í¡ß∆Æ∏¶ ∞‘¿” ººªÛø°º≠ øœ¿¸»˜ ∆ƒ±´(ªË¡¶)«’¥œ¥Ÿ!
+        Debug.Log($"üíÄ {gameObject.name} Ï≤òÏπò ÏôÑÎ£å!");
         Destroy(gameObject);
+    }
+
+    private void OnDrawGizmos()
+    {
+        float drawStartX = Application.isPlaying ? startX : transform.position.x;
+        Vector3 centerPos = new Vector3(drawStartX, transform.position.y, transform.position.z);
+
+        Vector3 leftBound = centerPos + Vector3.left * patrolDistance;
+        Vector3 rightBound = centerPos + Vector3.right * patrolDistance;
+
+        Gizmos.color = Color.green;
+        Gizmos.DrawLine(leftBound, rightBound);
+
+        Gizmos.color = Color.red;
+        Gizmos.DrawLine(leftBound + Vector3.up * 0.5f, leftBound + Vector3.down * 0.5f);
+        Gizmos.DrawLine(rightBound + Vector3.up * 0.5f, rightBound + Vector3.down * 0.5f);
     }
 }
