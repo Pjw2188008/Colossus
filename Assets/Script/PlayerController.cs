@@ -8,6 +8,12 @@ using Photon.Pun;
 
 public class PlayerController : MonoBehaviourPun
 {
+    [Header("체력 시스템")]
+    public int maxHealth = 100;
+    public int currentHealth;
+    public float hitCooldownTime = 1.0f;
+    private bool isHitCooldown = false;
+
     [Header("협동 플레이 역할 및 시각 효과")]
     public bool canUseEnergyBurst = true;
     public bool canUseAnchor = true;
@@ -18,6 +24,37 @@ public class PlayerController : MonoBehaviourPun
     [Header("UI 설정")]
     public Text playerNameText;
     private Vector3 originalTextScale;
+
+    // ==========================================
+    // 스킬 설정 모음
+    // ==========================================
+    [Header("빛의 보호막 / 그림자 잠행 (E/Q + 우클릭)")]
+    public float invincibleCooldown = 12.0f;
+    public float invincibleDuration = 2.0f;
+    public GameObject shieldEffect;
+    public bool isInvincible = false;
+    private bool canInvincible = true;
+
+    [Header("그림자 구속(Q키) 설정")]
+    public float bindCooldown = 8.0f;
+    public float bindDuration = 2.5f;
+    public Vector2 bindBoxSize = new Vector2(5f, 3f);
+    public Vector2 bindOffset = new Vector2(2.5f, 0.5f);
+    private bool canBind = true;
+    private bool isQSkillUsed = false;
+
+    [Header("에너지 폭발 기믹(E키) 설정")]
+    public Light2D burstLight;
+    public float burstCooldown = 3.0f;
+    public float burstDuration = 0.2f;
+    public float flashIntensity = 5.0f;
+    public float flashRadius = 6.0f;
+    private bool isESkillUsed = false;
+
+    [Header("그림자 교환(Q+W) 설정")]
+    public float swapCooldown = 15.0f;
+    private bool canSwap = true;
+    // ==========================================
 
     [Header("이동 및 점프 설정")]
     public float moveSpeed = 5f;
@@ -43,30 +80,10 @@ public class PlayerController : MonoBehaviourPun
     public GameObject afterImagePrefab;
     public float afterImageInterval = 0.05f;
 
-    [Header("에너지 폭발 기믹(E키) 설정")]
-    public Light2D burstLight;
-    public float burstCooldown = 3.0f;
-    public float flashIntensity = 5.0f;
-    public float flashRadius = 6.0f;
-    public float burstDuration = 0.2f;
-
     [Header("상호작용 판정 설정 (직사각형)")]
     public Vector2 interactionOffset = new Vector2(0f, 0.5f);
     public Vector2 flashBoxSize = new Vector2(10f, 6f);
     public Vector2 grabBoxSize = new Vector2(2f, 3f);
-
-    [Header("그림자 구속(Q키) 설정")]
-    public float bindCooldown = 8.0f;
-    public float bindDuration = 2.5f;
-    public Vector2 bindBoxSize = new Vector2(5f, 3f);
-    public Vector2 bindOffset = new Vector2(2.5f, 0.5f);
-    private bool canBind = true;
-
-    // ⭐ 그림자 교환 스킬 설정 추가
-    [Header("그림자 교환(Q+W) 설정")]
-    public float swapCooldown = 15.0f; // 엄청난 사기 스킬이므로 쿨타임을 길게 줍니다.
-    private bool canSwap = true;
-    private bool isSwapUsed = false;   // Q를 누른 상태에서 교환을 썼는지 기억하는 변수
 
     [Header("유령 발판(Ghost) 탐지 설정")]
     public LayerMask ghostLayer;
@@ -130,6 +147,8 @@ public class PlayerController : MonoBehaviourPun
         anim = GetComponent<Animator>();
         impulseSource = GetComponent<CinemachineImpulseSource>();
 
+        currentHealth = maxHealth;
+
         if (photonView.Owner != null)
         {
             bool isLightPlayer = photonView.Owner.IsMasterClient;
@@ -163,6 +182,13 @@ public class PlayerController : MonoBehaviourPun
                     auraSprite.color = new Color(1f, 0.85f, 0.2f, 0.6f);
                     auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
                 }
+
+                // ⭐ 수정됨: 빛 플레이어의 보호막 색상을 더 투명하게(0.3f) 설정!
+                if (shieldEffect != null)
+                {
+                    SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
+                    if (shieldSr != null) shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
+                }
             }
             else
             {
@@ -176,6 +202,13 @@ public class PlayerController : MonoBehaviourPun
                 {
                     auraSprite.color = new Color(0.6f, 0.1f, 1f, 0.6f);
                     auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
+                }
+
+                // ⭐ 수정됨: 어둠 플레이어의 보호막 색상을 더 투명하게(0.3f) 설정!
+                if (shieldEffect != null)
+                {
+                    SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
+                    if (shieldSr != null) shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
                 }
             }
 
@@ -192,6 +225,11 @@ public class PlayerController : MonoBehaviourPun
                     canUseAnchor = true;
                 }
             }
+        }
+
+        if (shieldEffect != null)
+        {
+            shieldEffect.SetActive(false);
         }
 
         if (photonView.IsMine)
@@ -264,36 +302,53 @@ public class PlayerController : MonoBehaviourPun
             if (hitAnchors.Length > 0) GrabAnchor(hitAnchors[0].transform);
         }
 
-        if (canUseEnergyBurst && Input.GetKeyDown(KeyCode.E) && canBurst)
-        {
-            if (isAttacking) CancelAttack();
-            StartCoroutine(EnergyBurstRoutine());
-        }
+        bool isHoldingE = (canUseEnergyBurst && Input.GetKey(KeyCode.E));
+        bool isHoldingQ = (!canUseEnergyBurst && Input.GetKey(KeyCode.Q));
 
-        // ⭐ 핵심 수정: 어둠 플레이어 전용 Q(구속)와 Q+W(교환) 로직
-        if (!canUseEnergyBurst && !isAttacking && !isDashing)
+        if (canUseEnergyBurst && !isAttacking && !isDashing)
         {
-            // 1. Q를 누르고 있는 상태에서 W를 눌렀을 때 (그림자 교환)
-            if (Input.GetKey(KeyCode.Q))
+            if (isHoldingE)
             {
-                if (Input.GetKeyDown(KeyCode.W) && canSwap)
+                if (Input.GetMouseButtonDown(1) && canInvincible)
                 {
-                    isSwapUsed = true; // 스왑을 사용했다고 표시
-                    TryShadowSwap();
+                    isESkillUsed = true;
+                    TryInvincibility();
                 }
             }
 
-            // 2. Q에서 손을 뗄 때 (그림자 구속)
+            if (Input.GetKeyUp(KeyCode.E))
+            {
+                if (!isESkillUsed && canBurst)
+                {
+                    TryEnergyBurst();
+                }
+                isESkillUsed = false;
+            }
+        }
+
+        if (!canUseEnergyBurst && !isAttacking && !isDashing)
+        {
+            if (isHoldingQ)
+            {
+                if (Input.GetKeyDown(KeyCode.W) && canSwap)
+                {
+                    isQSkillUsed = true;
+                    TryShadowSwap();
+                }
+                else if (Input.GetMouseButtonDown(1) && canInvincible)
+                {
+                    isQSkillUsed = true;
+                    TryInvincibility();
+                }
+            }
+
             if (Input.GetKeyUp(KeyCode.Q))
             {
-                // Q+W를 눌러서 스왑을 한 적이 없다면, 원래대로 구속 스킬 발동!
-                if (!isSwapUsed && canBind)
+                if (!isQSkillUsed && canBind)
                 {
                     TryShadowBind();
                 }
-
-                // 다시 초기화
-                isSwapUsed = false;
+                isQSkillUsed = false;
             }
         }
 
@@ -308,7 +363,7 @@ public class PlayerController : MonoBehaviourPun
             CancelAttack();
         }
 
-        if (Input.GetMouseButton(0) && !isAnchored)
+        if (Input.GetMouseButton(0) && !isAnchored && !isHoldingQ && !isHoldingE)
         {
             HandleAttackInput();
         }
@@ -352,12 +407,136 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ 추가됨: 그림자 교환(Q+W) 시도 함수
+    private void OnCollisionStay2D(Collision2D collision)
+    {
+        if (!photonView.IsMine) return;
+
+        DummyEnemy enemy = collision.gameObject.GetComponent<DummyEnemy>();
+        if (enemy != null)
+        {
+            TakeDamage(enemy.touchDamage);
+        }
+    }
+
+    // =======================================================
+    // 대쉬(Dash)
+    // =======================================================
+    IEnumerator Dash()
+    {
+        canDash = false;
+        isDashing = true;
+        rb.gravityScale = 0f;
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
+        float direction = isFacingRight ? 1f : -1f;
+        rb.velocity = new Vector2(direction * dashPower, 0f);
+
+        photonView.RPC("SyncDashVisual", RpcTarget.All);
+
+        yield return new WaitForSeconds(dashTime);
+
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
+        rb.gravityScale = originalGravity;
+        isDashing = false;
+        StartCoroutine(DashCooldownRoutine());
+    }
+
+    [PunRPC]
+    void SyncDashVisual()
+    {
+        anim.SetTrigger("doDash");
+        StartCoroutine(DashAfterImageRoutine());
+    }
+
+    IEnumerator DashAfterImageRoutine()
+    {
+        float dashTimer = dashTime;
+        while (dashTimer > 0)
+        {
+            if (afterImagePrefab != null)
+            {
+                GameObject ghost = Instantiate(afterImagePrefab);
+                ghost.GetComponent<DashAfterImage>().SetAfterImage(GetComponent<SpriteRenderer>().sprite, transform.position, transform.localScale);
+            }
+            dashTimer -= afterImageInterval;
+            yield return new WaitForSeconds(afterImageInterval);
+        }
+    }
+
+    void CancelDash()
+    {
+        if (dashCoroutine != null) StopCoroutine(dashCoroutine);
+        isDashing = false;
+        rb.gravityScale = originalGravity;
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
+        StartCoroutine(DashCooldownRoutine());
+    }
+
+    IEnumerator DashCooldownRoutine()
+    {
+        yield return new WaitForSeconds(dashCooldown);
+        canDash = true;
+    }
+
+    // =======================================================
+    // 스킬 1: 무적 (빛의 보호막 / 그림자 잠행)
+    // =======================================================
+    void TryInvincibility()
+    {
+        string skillName = canUseEnergyBurst ? "빛의 보호막" : "그림자 잠행";
+        Debug.Log($"<color=yellow>✨ [스킬 발동] {skillName}(무적)이 {invincibleDuration}초 동안 활성화되었습니다!</color>");
+
+        StartCoroutine(InvincibleCooldownRoutine());
+        StartCoroutine(InvincibleRoutine(invincibleDuration));
+
+        if (PhotonNetwork.IsConnected)
+        {
+            photonView.RPC("SyncInvincibleVisual", RpcTarget.Others, invincibleDuration);
+        }
+    }
+
+    IEnumerator InvincibleCooldownRoutine()
+    {
+        canInvincible = false;
+        yield return new WaitForSeconds(invincibleCooldown);
+        canInvincible = true;
+    }
+
+    [PunRPC]
+    void SyncInvincibleVisual(float duration)
+    {
+        StartCoroutine(InvincibleRoutine(duration));
+    }
+
+    IEnumerator InvincibleRoutine(float duration)
+    {
+        isInvincible = true;
+
+        if (shieldEffect != null)
+        {
+            shieldEffect.SetActive(true);
+        }
+
+        float origIntensity = auraLight != null ? auraLight.intensity : 0.6f;
+        if (auraLight != null) auraLight.intensity = 2.0f;
+
+        yield return new WaitForSeconds(duration);
+
+        isInvincible = false;
+
+        if (shieldEffect != null)
+        {
+            shieldEffect.SetActive(false);
+        }
+        if (auraLight != null) auraLight.intensity = origIntensity;
+    }
+
+    // =======================================================
+    // 스킬 2: 그림자 교환 (위치 스왑) - 어둠 플레이어 전용
+    // =======================================================
     void TryShadowSwap()
     {
         StartCoroutine(SwapCooldownRoutine());
 
-        // 1. 방에 있는 모든 플레이어 중 방장(빛 플레이어 1)을 찾습니다.
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         PlayerController lightPlayer = null;
 
@@ -370,7 +549,6 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
-        // 2. 빛 플레이어를 찾았다면 서로의 고유 번호(ViewID)를 담아서 무전을 쏩니다!
         if (lightPlayer != null)
         {
             photonView.RPC("SyncShadowSwap", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
@@ -384,7 +562,6 @@ public class PlayerController : MonoBehaviourPun
         canSwap = true;
     }
 
-    // ⭐ 추가됨: 모두의 화면에서 두 캐릭터의 위치를 순간이동 시키는 RPC
     [PunRPC]
     void SyncShadowSwap(int darkPlayerID, int lightPlayerID)
     {
@@ -393,15 +570,12 @@ public class PlayerController : MonoBehaviourPun
 
         if (darkPV != null && lightPV != null)
         {
-            // 각자의 현재 위치 저장
             Vector3 darkPos = darkPV.transform.position;
             Vector3 lightPos = lightPV.transform.position;
 
-            // 서로의 위치로 텔레포트!
             darkPV.transform.position = lightPos;
             lightPV.transform.position = darkPos;
 
-            // 카메라가 훅! 날아가지 않게 자연스럽게 화면 텔레포트 처리
             if (darkPV.IsMine)
             {
                 PlayerController pc = darkPV.GetComponent<PlayerController>();
@@ -412,20 +586,19 @@ public class PlayerController : MonoBehaviourPun
                 PlayerController pc = lightPV.GetComponent<PlayerController>();
                 if (pc.vcam != null) pc.vcam.OnTargetObjectWarped(lightPV.transform, darkPos - lightPos);
             }
-
-            Debug.Log("<color=magenta>그림자 교환 발동! 플레이어 1과 2의 위치가 바뀌었습니다.</color>");
         }
     }
 
+    // =======================================================
+    // 스킬 3: 그림자 구속 - 어둠 플레이어 전용
+    // =======================================================
     void TryShadowBind()
     {
         StartCoroutine(BindCooldownRoutine());
-
-        photonView.RPC("SyncShadowBindVisual", RpcTarget.All);
+        photonView.RPC("SyncShadowBindVisual", RpcTarget.All, bindDuration);
 
         float direction = isFacingRight ? 1f : -1f;
         Vector2 boxCenter = (Vector2)transform.position + new Vector2(bindOffset.x * direction, bindOffset.y);
-
         Collider2D hitEnemy = Physics2D.OverlapBox(boxCenter, bindBoxSize, 0f, enemyLayer);
 
         if (hitEnemy != null)
@@ -446,12 +619,12 @@ public class PlayerController : MonoBehaviourPun
     }
 
     [PunRPC]
-    void SyncShadowBindVisual()
+    void SyncShadowBindVisual(float duration)
     {
-        StartCoroutine(ShadowBindVisualRoutine());
+        StartCoroutine(ShadowBindVisualRoutine(duration));
     }
 
-    IEnumerator ShadowBindVisualRoutine()
+    IEnumerator ShadowBindVisualRoutine(float duration)
     {
         float origLightRadius = auraLight != null ? auraLight.pointLightOuterRadius : 3.5f;
         float origLightInt = auraLight != null ? auraLight.intensity : 0.6f;
@@ -471,7 +644,7 @@ public class PlayerController : MonoBehaviourPun
             auraSprite.color = new Color(0.1f, 0f, 0.2f, 0.95f);
         }
 
-        yield return new WaitForSeconds(burstDuration);
+        yield return new WaitForSeconds(duration);
 
         if (auraLight != null)
         {
@@ -499,6 +672,223 @@ public class PlayerController : MonoBehaviourPun
             }
         }
     }
+
+    // =======================================================
+    // 스킬 4: 에너지 폭발 - 빛 플레이어 전용
+    // =======================================================
+    void TryEnergyBurst()
+    {
+        if (isAttacking) CancelAttack();
+        StartCoroutine(EnergyBurstRoutine());
+    }
+
+    IEnumerator EnergyBurstRoutine()
+    {
+        canBurst = false;
+        photonView.RPC("SyncBurstVisual", RpcTarget.All, burstDuration);
+
+        Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
+
+        Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
+        foreach (Collider2D hit in hitAnchors)
+        {
+            MovingAnchor anchor = hit.GetComponent<MovingAnchor>();
+            if (anchor != null && anchor.photonView != null)
+                anchor.photonView.RPC("ActivateAnchor", RpcTarget.All);
+        }
+
+        Collider2D[] hitGhosts = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, ghostLayer);
+        foreach (Collider2D hit in hitGhosts)
+        {
+            GhostPlatform ghost = hit.GetComponent<GhostPlatform>();
+            if (ghost != null && ghost.photonView != null)
+                ghost.photonView.RPC("ActivatePlatform", RpcTarget.All);
+        }
+
+        Collider2D[] hitFogs = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, fogLayer);
+        foreach (Collider2D hit in hitFogs)
+        {
+            BlackFog fog = hit.GetComponent<BlackFog>();
+            if (fog != null && fog.photonView != null)
+                fog.photonView.RPC("ClearFog", RpcTarget.All);
+        }
+
+        yield return new WaitForSeconds(burstCooldown);
+        canBurst = true;
+    }
+
+    [PunRPC]
+    void SyncBurstVisual(float duration)
+    {
+        StartCoroutine(BurstVisualCoroutine(duration));
+    }
+
+    IEnumerator BurstVisualCoroutine(float duration)
+    {
+        if (burstLight != null)
+        {
+            burstLight.intensity = flashIntensity;
+            burstLight.pointLightOuterRadius = flashRadius;
+        }
+
+        yield return new WaitForSeconds(duration);
+
+        if (burstLight != null)
+        {
+            burstLight.intensity = 0f;
+        }
+    }
+
+    // =======================================================
+    // 플레이어 체력 시스템 및 피격 로직 
+    // =======================================================
+    public void TakeDamage(int damage)
+    {
+        if (!photonView.IsMine) return;
+
+        if (isInvincible)
+        {
+            Debug.Log($"<color=cyan>🛡️ [방어 성공] 무적 상태이므로 몬스터의 데미지({damage})를 무시합니다!</color>");
+            return;
+        }
+
+        if (isHitCooldown) return;
+
+        currentHealth -= damage;
+
+        Debug.Log($"<color=red>🩸 [피격] {damage} 데미지를 입었습니다! (남은 체력: {currentHealth}/{maxHealth})</color>");
+
+        photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
+
+        if (currentHealth <= 0)
+        {
+            Die();
+        }
+        else
+        {
+            StartCoroutine(HitCooldownRoutine());
+        }
+    }
+
+    IEnumerator HitCooldownRoutine()
+    {
+        isHitCooldown = true;
+        yield return new WaitForSeconds(hitCooldownTime);
+        isHitCooldown = false;
+    }
+
+    [PunRPC]
+    void SyncPlayerHitVisual()
+    {
+        StartCoroutine(PlayerHitVisualRoutine());
+    }
+
+    IEnumerator PlayerHitVisualRoutine()
+    {
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
+        if (sr != null)
+        {
+            Color origColor = sr.color;
+            sr.color = new Color(1f, 0.5f, 0.5f, 0.5f);
+            yield return new WaitForSeconds(0.2f);
+            sr.color = origColor;
+        }
+    }
+
+    void Die()
+    {
+        Debug.Log("<color=red>💀 체력이 0이 되어 사망했습니다! 안전한 곳으로 이동합니다.</color>");
+
+        currentHealth = maxHealth;
+        TeleportToSafePosition();
+    }
+
+    // =======================================================
+    // 기본 조작 및 시스템 로직
+    // =======================================================
+    void GrabAnchor(Transform anchorTransform)
+    {
+        PhotonView anchorPV = anchorTransform.GetComponent<PhotonView>();
+
+        if (anchorPV != null)
+        {
+            photonView.RPC("SyncGrabAnchor", RpcTarget.All, anchorPV.ViewID);
+        }
+        else
+        {
+            SyncGrabAnchorLocal(anchorTransform);
+        }
+    }
+
+    [PunRPC]
+    void SyncGrabAnchor(int anchorViewID)
+    {
+        PhotonView anchorPV = PhotonView.Find(anchorViewID);
+        if (anchorPV != null)
+        {
+            SyncGrabAnchorLocal(anchorPV.transform);
+        }
+    }
+
+    void SyncGrabAnchorLocal(Transform anchor)
+    {
+        isAnchored = true;
+        currentAnchor = anchor;
+        if (isDashing) CancelDash();
+        rb.velocity = Vector2.zero;
+        rb.gravityScale = 0f;
+        canDoubleJump = true;
+    }
+
+    void ReleaseAnchor()
+    {
+        photonView.RPC("SyncReleaseAnchor", RpcTarget.All);
+    }
+
+    [PunRPC]
+    void SyncReleaseAnchor()
+    {
+        isAnchored = false;
+        currentAnchor = null;
+        rb.gravityScale = originalGravity;
+    }
+
+    public void EnableCombo() { canCombo = true; }
+    public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
+
+    public void TriggerAttack()
+    {
+        if (!photonView.IsMine) return;
+
+        Vector2 boxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
+        Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, attackBoxSize, 0f, enemyLayer);
+
+        if (hitEnemies.Length > 0)
+        {
+            if (impulseSource != null)
+            {
+                float force = (comboStep == 3) ? finishHitShakeForce : hitShakeForce;
+                float direction = isFacingRight ? 1f : -1f;
+                impulseSource.GenerateImpulse(new Vector3(direction * force, 0f, 0f));
+            }
+
+            List<DummyEnemy> alreadyHitEnemies = new List<DummyEnemy>();
+
+            foreach (Collider2D enemy in hitEnemies)
+            {
+                DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
+
+                if (dummy != null && !alreadyHitEnemies.Contains(dummy))
+                {
+                    dummy.TakeDamage(5);
+                    alreadyHitEnemies.Add(dummy);
+                }
+            }
+            StartCoroutine(HitStopRoutine(0.15f));
+        }
+    }
+
+    IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
     void HandleAttackInput()
     {
@@ -597,178 +987,6 @@ public class PlayerController : MonoBehaviourPun
     }
 
     IEnumerator DisableGroundCheck() { isDoubleJumpingAction = true; yield return new WaitForSeconds(0.25f); isDoubleJumpingAction = false; }
-
-    IEnumerator Dash()
-    {
-        canDash = false;
-        isDashing = true;
-        rb.gravityScale = 0f;
-        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
-        float direction = isFacingRight ? 1f : -1f;
-        rb.velocity = new Vector2(direction * dashPower, 0f);
-        anim.SetTrigger("doDash");
-
-        float dashTimer = dashTime;
-        while (dashTimer > 0)
-        {
-            if (afterImagePrefab != null)
-            {
-                GameObject ghost = Instantiate(afterImagePrefab);
-                ghost.GetComponent<DashAfterImage>().SetAfterImage(GetComponent<SpriteRenderer>().sprite, transform.position, transform.localScale);
-            }
-            dashTimer -= afterImageInterval;
-            yield return new WaitForSeconds(afterImageInterval);
-        }
-        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
-        rb.gravityScale = originalGravity;
-        isDashing = false;
-        StartCoroutine(DashCooldownRoutine());
-    }
-
-    void CancelDash() { if (dashCoroutine != null) StopCoroutine(dashCoroutine); isDashing = false; rb.gravityScale = originalGravity; Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false); StartCoroutine(DashCooldownRoutine()); }
-    IEnumerator DashCooldownRoutine() { yield return new WaitForSeconds(dashCooldown); canDash = true; }
-
-    IEnumerator EnergyBurstRoutine()
-    {
-        canBurst = false;
-
-        photonView.RPC("SyncBurstVisual", RpcTarget.All);
-
-        Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
-
-        Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
-        foreach (Collider2D hit in hitAnchors)
-        {
-            MovingAnchor anchor = hit.GetComponent<MovingAnchor>();
-            if (anchor != null && anchor.photonView != null)
-                anchor.photonView.RPC("ActivateAnchor", RpcTarget.All);
-        }
-
-        Collider2D[] hitGhosts = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, ghostLayer);
-        foreach (Collider2D hit in hitGhosts)
-        {
-            GhostPlatform ghost = hit.GetComponent<GhostPlatform>();
-            if (ghost != null && ghost.photonView != null)
-                ghost.photonView.RPC("ActivatePlatform", RpcTarget.All);
-        }
-
-        Collider2D[] hitFogs = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, fogLayer);
-        foreach (Collider2D hit in hitFogs)
-        {
-            BlackFog fog = hit.GetComponent<BlackFog>();
-            if (fog != null && fog.photonView != null)
-                fog.photonView.RPC("ClearFog", RpcTarget.All);
-        }
-
-        yield return new WaitForSeconds(burstCooldown);
-        canBurst = true;
-    }
-
-    [PunRPC]
-    void SyncBurstVisual()
-    {
-        StartCoroutine(BurstVisualCoroutine());
-    }
-
-    IEnumerator BurstVisualCoroutine()
-    {
-        if (burstLight != null)
-        {
-            burstLight.intensity = flashIntensity;
-            burstLight.pointLightOuterRadius = flashRadius;
-        }
-
-        yield return new WaitForSeconds(burstDuration);
-
-        if (burstLight != null)
-        {
-            burstLight.intensity = 0f;
-        }
-    }
-
-    void GrabAnchor(Transform anchorTransform)
-    {
-        PhotonView anchorPV = anchorTransform.GetComponent<PhotonView>();
-
-        if (anchorPV != null)
-        {
-            photonView.RPC("SyncGrabAnchor", RpcTarget.All, anchorPV.ViewID);
-        }
-        else
-        {
-            SyncGrabAnchorLocal(anchorTransform);
-        }
-    }
-
-    [PunRPC]
-    void SyncGrabAnchor(int anchorViewID)
-    {
-        PhotonView anchorPV = PhotonView.Find(anchorViewID);
-        if (anchorPV != null)
-        {
-            SyncGrabAnchorLocal(anchorPV.transform);
-        }
-    }
-
-    void SyncGrabAnchorLocal(Transform anchor)
-    {
-        isAnchored = true;
-        currentAnchor = anchor;
-        if (isDashing) CancelDash();
-        rb.velocity = Vector2.zero;
-        rb.gravityScale = 0f;
-        canDoubleJump = true;
-    }
-
-    void ReleaseAnchor()
-    {
-        photonView.RPC("SyncReleaseAnchor", RpcTarget.All);
-    }
-
-    [PunRPC]
-    void SyncReleaseAnchor()
-    {
-        isAnchored = false;
-        currentAnchor = null;
-        rb.gravityScale = originalGravity;
-    }
-
-    public void EnableCombo() { canCombo = true; }
-    public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
-
-    public void TriggerAttack()
-    {
-        if (!photonView.IsMine) return;
-
-        Vector2 boxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
-        Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, attackBoxSize, 0f, enemyLayer);
-
-        if (hitEnemies.Length > 0)
-        {
-            if (impulseSource != null)
-            {
-                float force = (comboStep == 3) ? finishHitShakeForce : hitShakeForce;
-                float direction = isFacingRight ? 1f : -1f;
-                impulseSource.GenerateImpulse(new Vector3(direction * force, 0f, 0f));
-            }
-
-            List<DummyEnemy> alreadyHitEnemies = new List<DummyEnemy>();
-
-            foreach (Collider2D enemy in hitEnemies)
-            {
-                DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
-
-                if (dummy != null && !alreadyHitEnemies.Contains(dummy))
-                {
-                    dummy.TakeDamage(5);
-                    alreadyHitEnemies.Add(dummy);
-                }
-            }
-            StartCoroutine(HitStopRoutine(0.15f));
-        }
-    }
-
-    IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
     void CheckSurroundings()
     {

@@ -305,6 +305,7 @@ Transform:
   - {fileID: 1846051976712401174}
   - {fileID: 4433499600826871204}
   - {fileID: 5928193620384653973}
+  - {fileID: 2678073298124866758}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &9053380244059351939
@@ -392,11 +393,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 071771497ae3d45478580a3f4f528792, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  maxHealth: 100
+  currentHealth: 0
+  hitCooldownTime: 1
   canUseEnergyBurst: 1
   canUseAnchor: 1
   auraLight: {fileID: 588764113298328359}
   auraSprite: {fileID: 0}
   playerNameText: {fileID: 5728301472759894357}
+  invincibleCooldown: 12
+  invincibleDuration: 10
+  shieldEffect: {fileID: 8339096587636948593}
+  isInvincible: 0
+  bindCooldown: 8
+  bindDuration: 2.5
+  bindBoxSize: {x: 3.89, y: 2.9}
+  bindOffset: {x: -0.01, y: 0.47}
+  burstLight: {fileID: 1626277967666415799}
+  burstCooldown: 3
+  burstDuration: 0.2
+  flashIntensity: 5
+  flashRadius: 2
+  swapCooldown: 15
   moveSpeed: 5
   jumpPower: 12
   groundCheckDistance: 1
@@ -411,19 +429,9 @@ MonoBehaviour:
   dashCooldown: 0.5
   afterImagePrefab: {fileID: 2340097832873178271, guid: 5b16847c478d4424886881dc3d33d0cd, type: 3}
   afterImageInterval: 0.05
-  burstLight: {fileID: 1626277967666415799}
-  burstCooldown: 3
-  flashIntensity: 5
-  flashRadius: 2
-  burstDuration: 0.2
   interactionOffset: {x: 0, y: 0.5}
   flashBoxSize: {x: 3.84, y: 3.41}
   grabBoxSize: {x: 1.37, y: 7.65}
-  bindCooldown: 8
-  bindDuration: 2.5
-  bindBoxSize: {x: 3.89, y: 2.9}
-  bindOffset: {x: -0.01, y: 0.47}
-  swapCooldown: 15
   ghostLayer:
     serializedVersion: 2
     m_Bits: 512
@@ -765,3 +773,87 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6188913813957398275}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &8339096587636948593
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2678073298124866758}
+  - component: {fileID: 7010666379983253379}
+  m_Layer: 8
+  m_Name: ShieldEffect
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2678073298124866758
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8339096587636948593}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.3, y: 8.02, z: 0}
+  m_LocalScale: {x: 13, y: 20, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6188913813957398275}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &7010666379983253379
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8339096587636948593}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 10
+  m_Sprite: {fileID: -2413806693520163455, guid: a86470a33a6bf42c4b3595704624658b, type: 3}
+  m_Color: {r: 0.5882353, g: 0, b: 1, a: 0.11764706}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 1, y: 1}
+  m_AdaptiveModeThreshold: 0.5
+  m_SpriteTileMode: 0
+  m_WasSpriteAssigned: 1
+  m_MaskInteraction: 0
+  m_SpriteSortPoint: 0

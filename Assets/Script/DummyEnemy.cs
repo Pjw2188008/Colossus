@@ -12,6 +12,10 @@ public class DummyEnemy : MonoBehaviourPun
     public float moveSpeed = 2f;
     public float patrolDistance = 3f;
 
+    // ⭐ 플레이어에게 줄 데미지 설정 추가
+    [Header("공격 설정")]
+    public int touchDamage = 15;
+
     private SpriteRenderer spriteRenderer;
     private Color originalColor;
     private Rigidbody2D rb;
@@ -39,8 +43,6 @@ public class DummyEnemy : MonoBehaviourPun
     {
         if (isBound) return;
 
-        // ⭐ 핵심: 몬스터 이동은 '방장(MasterClient)'의 컴퓨터에서만 스스로 연산하게 만듭니다.
-        // 참가자의 컴퓨터에서는 위치를 받아오기만 할 것입니다.
         if (PhotonNetwork.IsMasterClient)
         {
             MovePatrol();
@@ -72,6 +74,21 @@ public class DummyEnemy : MonoBehaviourPun
         Vector3 localScale = transform.localScale;
         localScale.x *= -1f;
         transform.localScale = localScale;
+    }
+
+    // ⭐ 핵심: 몬스터의 몸체(Collider)에 무언가가 닿았을 때 계속 실행되는 함수
+    private void OnCollisionStay2D(Collision2D collision)
+    {
+        // 닿은 물체의 태그가 "Player"인지 확인합니다.
+        if (collision.gameObject.CompareTag("Player"))
+        {
+            PlayerController player = collision.gameObject.GetComponent<PlayerController>();
+            if (player != null)
+            {
+                // 플레이어의 데미지 입는 함수 호출 (내부에서 무적/쿨타임 체크함)
+                player.TakeDamage(touchDamage);
+            }
+        }
     }
 
     public void TakeDamage(int damage)
@@ -114,12 +131,10 @@ public class DummyEnemy : MonoBehaviourPun
         }
     }
 
-    // ⭐ 핵심: exactPos(Q키를 맞았을 때의 정확한 위치) 변수가 추가되었습니다.
     public void ApplyBind(float duration, Vector3 exactPos)
     {
         if (!isBound)
         {
-            // 무전을 받은 즉시, 보스를 그 좌표로 강제 텔레포트시켜 멱살을 잡습니다!
             transform.position = exactPos;
             StartCoroutine(BindRoutine(duration));
         }

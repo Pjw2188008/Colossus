@@ -50,6 +50,9 @@ MonoBehaviour:
   - SyncShadowBindVisual
   - SyncTakeDamage
   - SyncShadowSwap
+  - SyncInvincibleVisual
+  - SyncDashVisual
+  - SyncPlayerHitVisual
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
