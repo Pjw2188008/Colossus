@@ -149,6 +149,11 @@ public class PlayerController : MonoBehaviourPun
 
         currentHealth = maxHealth;
 
+        SpriteRenderer mySr = GetComponent<SpriteRenderer>();
+        if (mySr != null) mySr.sortingOrder = 5;
+
+        if (auraSprite != null) auraSprite.sortingOrder = 4;
+
         if (photonView.Owner != null)
         {
             bool isLightPlayer = photonView.Owner.IsMasterClient;
@@ -183,11 +188,15 @@ public class PlayerController : MonoBehaviourPun
                     auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
                 }
 
-                // ⭐ 수정됨: 빛 플레이어의 보호막 색상을 더 투명하게(0.3f) 설정!
                 if (shieldEffect != null)
                 {
                     SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
-                    if (shieldSr != null) shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
+                    if (shieldSr != null)
+                    {
+                        // ⭐ 수정됨: 빛 플레이어 보호막 투명도 0.2 적용
+                        shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
+                        shieldSr.sortingOrder = 10;
+                    }
                 }
             }
             else
@@ -204,11 +213,15 @@ public class PlayerController : MonoBehaviourPun
                     auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
                 }
 
-                // ⭐ 수정됨: 어둠 플레이어의 보호막 색상을 더 투명하게(0.3f) 설정!
                 if (shieldEffect != null)
                 {
                     SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
-                    if (shieldSr != null) shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
+                    if (shieldSr != null)
+                    {
+                        // ⭐ 수정됨: 어둠 플레이어 보호막 투명도 0.2 적용
+                        shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
+                        shieldSr.sortingOrder = 10;
+                    }
                 }
             }
 
