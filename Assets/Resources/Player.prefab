@@ -409,6 +409,9 @@ MonoBehaviour:
   bindDuration: 2.5
   bindBoxSize: {x: 3.89, y: 2.9}
   bindOffset: {x: -0.01, y: 0.47}
+  bindableLayer:
+    serializedVersion: 2
+    m_Bits: 6144
   burstLight: {fileID: 1626277967666415799}
   burstCooldown: 3
   burstDuration: 0.2
@@ -442,8 +445,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 2048
   anchorYOffset: -2
-  attackBoxSize: {x: 0.59, y: 0.8}
-  attackOffset: {x: 0.65, y: 0.81}
+  isAnchored: 0
+  attackBoxSize: {x: 0.9, y: 1.08}
+  attackOffset: {x: 0.83, y: 0.81}
   enemyLayer:
     serializedVersion: 2
     m_Bits: 4096

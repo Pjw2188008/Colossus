@@ -40,6 +40,7 @@ public class PlayerController : MonoBehaviourPun
     public float bindDuration = 2.5f;
     public Vector2 bindBoxSize = new Vector2(5f, 3f);
     public Vector2 bindOffset = new Vector2(2.5f, 0.5f);
+    public LayerMask bindableLayer;
     private bool canBind = true;
     private bool isQSkillUsed = false;
 
@@ -51,7 +52,7 @@ public class PlayerController : MonoBehaviourPun
     public float flashRadius = 6.0f;
     private bool isESkillUsed = false;
 
-    [Header("그림자 교환(Q+W) 설정")]
+    [Header("그림자 교환(Q+R) 설정")]
     public float swapCooldown = 15.0f;
     private bool canSwap = true;
     // ==========================================
@@ -62,7 +63,7 @@ public class PlayerController : MonoBehaviourPun
     public float groundCheckDistance = 0.8f;
     public LayerMask groundLayer;
 
-    [Header("더블점프(플래시 점프) 설정")]
+    [Header("특수 점프 설정 (플래시 / 수직 점프)")]
     public float doubleJumpPower = 12f;
     public float flashJumpSpeed = 20f;
     public float upJumpPower = 22f;
@@ -95,7 +96,7 @@ public class PlayerController : MonoBehaviourPun
     [Header("닻(Anchor) 설정 - F키")]
     public LayerMask anchorLayer;
     public float anchorYOffset = -1.0f;
-    private bool isAnchored = false;
+    public bool isAnchored = false;
     private Transform currentAnchor;
 
     [Header("검 공격(Attack) 설정 - 좌클릭")]
@@ -193,7 +194,6 @@ public class PlayerController : MonoBehaviourPun
                     SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
                     if (shieldSr != null)
                     {
-                        // ⭐ 수정됨: 빛 플레이어 보호막 투명도 0.2 적용
                         shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
                         shieldSr.sortingOrder = 10;
                     }
@@ -218,7 +218,6 @@ public class PlayerController : MonoBehaviourPun
                     SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
                     if (shieldSr != null)
                     {
-                        // ⭐ 수정됨: 어둠 플레이어 보호막 투명도 0.2 적용
                         shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
                         shieldSr.sortingOrder = 10;
                     }
@@ -299,22 +298,6 @@ public class PlayerController : MonoBehaviourPun
             framingTransposer.m_TrackedObjectOffset.y = Mathf.Lerp(framingTransposer.m_TrackedObjectOffset.y, targetY, Time.deltaTime * cameraMoveSpeed);
         }
 
-        if (isAnchored)
-        {
-            if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
-            if (Input.GetAxisRaw("Vertical") < 0f) ReleaseAnchor();
-
-            if (canUseEnergyBurst && Input.GetKeyDown(KeyCode.E) && canBurst) StartCoroutine(EnergyBurstRoutine());
-            return;
-        }
-
-        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded)
-        {
-            Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
-            Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, grabBoxSize, 0f, anchorLayer);
-            if (hitAnchors.Length > 0) GrabAnchor(hitAnchors[0].transform);
-        }
-
         bool isHoldingE = (canUseEnergyBurst && Input.GetKey(KeyCode.E));
         bool isHoldingQ = (!canUseEnergyBurst && Input.GetKey(KeyCode.Q));
 
@@ -343,7 +326,7 @@ public class PlayerController : MonoBehaviourPun
         {
             if (isHoldingQ)
             {
-                if (Input.GetKeyDown(KeyCode.W) && canSwap)
+                if (Input.GetKeyDown(KeyCode.R) && canSwap)
                 {
                     isQSkillUsed = true;
                     TryShadowSwap();
@@ -365,6 +348,24 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
+        if (isAnchored)
+        {
+            if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
+
+            if (Input.GetAxisRaw("Vertical") < 0f || Input.GetButtonDown("Jump"))
+            {
+                ReleaseAnchor();
+            }
+            return;
+        }
+
+        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded)
+        {
+            Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
+            Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, grabBoxSize, 0f, anchorLayer);
+            if (hitAnchors.Length > 0) GrabAnchor(hitAnchors[0].transform);
+        }
+
         if (isDashing && Input.GetButtonDown("Jump")) { CancelDash(); CheckSurroundings(); }
         if (isDashing) return;
 
@@ -381,19 +382,46 @@ public class PlayerController : MonoBehaviourPun
             HandleAttackInput();
         }
 
+        // =======================================================
+        // ⭐ 점프 및 수직 점프 로직 완벽 제어
+        // =======================================================
         if (Input.GetButtonDown("Jump"))
         {
+            bool isHoldingW = Input.GetKey(KeyCode.W) || Input.GetAxisRaw("Vertical") > 0.1f;
+
             if (isGrounded)
             {
                 if (isAttacking) CancelAttack();
-                rb.velocity = new Vector2(rb.velocity.x, jumpPower);
-                anim.SetTrigger("doJump");
-                canDoubleJump = true;
+
+                if (isHoldingW)
+                {
+                    // 1. 수직 점프 (W + 스페이스바) : 땅에서만 딱 1번 발동
+                    rb.velocity = new Vector2(rb.velocity.x, upJumpPower);
+                    anim.SetTrigger("doJump");
+
+                    // ⭐ 수직 점프 이후에는 공중 더블점프를 락(Lock) 걸어버림
+                    canDoubleJump = false;
+                }
+                else
+                {
+                    // 2. 일반 점프
+                    rb.velocity = new Vector2(rb.velocity.x, jumpPower);
+                    anim.SetTrigger("doJump");
+
+                    // ⭐ 일반 점프를 뛰었을 때만 공중 더블점프(플래시 점프)를 허용
+                    canDoubleJump = true;
+                }
             }
             else if (canDoubleJump)
             {
                 if (isAttacking) CancelAttack();
-                PerformDoubleJump();
+
+                // 3. 공중 더블점프 (플래시 점프)
+                // W를 누르고 있을 때는 아무것도 발동하지 않고, 안 누르고 있을 때만 나감
+                if (!isHoldingW)
+                {
+                    PerformDoubleJump();
+                }
             }
         }
 
@@ -583,6 +611,12 @@ public class PlayerController : MonoBehaviourPun
 
         if (darkPV != null && lightPV != null)
         {
+            PlayerController darkPc = darkPV.GetComponent<PlayerController>();
+            if (darkPc != null && darkPc.isAnchored) darkPc.ReleaseAnchor();
+
+            PlayerController lightPc = lightPV.GetComponent<PlayerController>();
+            if (lightPc != null && lightPc.isAnchored) lightPc.ReleaseAnchor();
+
             Vector3 darkPos = darkPV.transform.position;
             Vector3 lightPos = lightPV.transform.position;
 
@@ -591,13 +625,11 @@ public class PlayerController : MonoBehaviourPun
 
             if (darkPV.IsMine)
             {
-                PlayerController pc = darkPV.GetComponent<PlayerController>();
-                if (pc.vcam != null) pc.vcam.OnTargetObjectWarped(darkPV.transform, lightPos - darkPos);
+                if (darkPc.vcam != null) darkPc.vcam.OnTargetObjectWarped(darkPV.transform, lightPos - darkPos);
             }
             if (lightPV.IsMine)
             {
-                PlayerController pc = lightPV.GetComponent<PlayerController>();
-                if (pc.vcam != null) pc.vcam.OnTargetObjectWarped(lightPV.transform, darkPos - lightPos);
+                if (lightPc.vcam != null) lightPc.vcam.OnTargetObjectWarped(lightPV.transform, darkPos - lightPos);
             }
         }
     }
@@ -612,14 +644,14 @@ public class PlayerController : MonoBehaviourPun
 
         float direction = isFacingRight ? 1f : -1f;
         Vector2 boxCenter = (Vector2)transform.position + new Vector2(bindOffset.x * direction, bindOffset.y);
-        Collider2D hitEnemy = Physics2D.OverlapBox(boxCenter, bindBoxSize, 0f, enemyLayer);
+        Collider2D[] hitObjects = Physics2D.OverlapBoxAll(boxCenter, bindBoxSize, 0f, bindableLayer);
 
-        if (hitEnemy != null)
+        foreach (Collider2D hit in hitObjects)
         {
-            PhotonView enemyPV = hitEnemy.GetComponent<PhotonView>();
-            if (enemyPV != null)
+            PhotonView objPV = hit.GetComponent<PhotonView>();
+            if (objPV != null)
             {
-                photonView.RPC("SyncShadowBind", RpcTarget.All, enemyPV.ViewID, bindDuration, hitEnemy.transform.position);
+                photonView.RPC("SyncShadowBind", RpcTarget.All, objPV.ViewID, bindDuration, hit.transform.position);
             }
         }
     }
@@ -673,15 +705,21 @@ public class PlayerController : MonoBehaviourPun
     }
 
     [PunRPC]
-    void SyncShadowBind(int enemyViewID, float duration, Vector3 exactPos)
+    void SyncShadowBind(int targetViewID, float duration, Vector3 exactPos)
     {
-        PhotonView enemyPV = PhotonView.Find(enemyViewID);
-        if (enemyPV != null)
+        PhotonView targetPV = PhotonView.Find(targetViewID);
+        if (targetPV != null)
         {
-            DummyEnemy dummy = enemyPV.GetComponent<DummyEnemy>();
+            DummyEnemy dummy = targetPV.GetComponent<DummyEnemy>();
             if (dummy != null)
             {
                 dummy.ApplyBind(duration, exactPos);
+            }
+
+            BindableObject bindable = targetPV.GetComponent<BindableObject>();
+            if (bindable != null)
+            {
+                bindable.ApplyBind(duration, exactPos);
             }
         }
     }
@@ -853,7 +891,7 @@ public class PlayerController : MonoBehaviourPun
         canDoubleJump = true;
     }
 
-    void ReleaseAnchor()
+    public void ReleaseAnchor()
     {
         photonView.RPC("SyncReleaseAnchor", RpcTarget.All);
     }

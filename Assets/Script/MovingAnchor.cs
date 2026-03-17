@@ -6,24 +6,33 @@ public class MovingAnchor : MonoBehaviourPun
     [Header("이동 설정")]
     [Tooltip("시작 위치를 기준으로 도착할 위치(오프셋)를 정합니다.")]
     public Vector3 targetOffset = new Vector3(5f, 0f, 0f); // X축으로 5만큼 이동이 기본값
-    public float moveSpeed = 3f;     // 이동 속도 (일정한 속도)
+    public float moveSpeed = 3f;      // 이동 속도 (일정한 속도)
     public bool isActivated = false; // 빛을 받으면 true가 되어 움직임 시작
 
     private Vector3 startPos;
     private Vector3 endPos;
     private bool movingToEnd = true; // 지금 도착점을 향해 가고 있는가?
 
+    // ⭐ 바인드(정지) 상태를 확인하기 위한 변수 추가
+    private BindableObject bindableObj;
+
     void Start()
     {
         // 게임 시작 시, 현재 위치를 시작점(A)으로, 오프셋을 더한 위치를 도착점(B)으로 저장
         startPos = transform.position;
         endPos = startPos + targetOffset;
+
+        // ⭐ 시작할 때 BindableObject 컴포넌트를 미리 찾아둡니다.
+        bindableObj = GetComponent<BindableObject>();
     }
 
     void Update()
     {
-        // 빛(Z키)을 받아 활성화되었을 때만 움직입니다.
+        // 빛(E키)을 받아 활성화되었을 때만 움직입니다.
         if (!isActivated) return;
+
+        // ⭐ 핵심 추가: 어둠 플레이어의 구속(Bind) 스킬에 맞아 정지 상태라면, 이동 코드를 무시하고 가만히 있습니다!
+        if (bindableObj != null && bindableObj.isBound) return;
 
         // 현재 가야 할 목적지 설정 (A -> B, B -> A)
         Vector3 target = movingToEnd ? endPos : startPos;
@@ -39,13 +48,13 @@ public class MovingAnchor : MonoBehaviourPun
     }
 
     [PunRPC]
-    // 플레이어의 빛(Z키)에 닿으면 PlayerController가 호출하는 함수
+    // 플레이어의 빛(E키)에 닿으면 PlayerController가 호출하는 함수
     public void ActivateAnchor()
     {
         isActivated = true;
     }
 
-    // ⭐ [추가됨] 에디터에서 이동 경로를 미리 보여주는 기능
+    // 에디터에서 이동 경로를 미리 보여주는 기능
     private void OnDrawGizmos()
     {
         // 게임 실행 중일 때와 아닐 때를 구분해서 선을 그립니다.
