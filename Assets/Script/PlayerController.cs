@@ -30,15 +30,23 @@ public class PlayerController : MonoBehaviourPun
     // ==========================================
     [Header("빛의 궁극기 (E + 좌클릭)")]
     public GameObject ultimateSwordPrefab;
-    public int ultimateSwordCount = 5;     // 날아갈 총 검의 개수 (5개)
+    public int ultimateSwordCount = 5;
     public float ultimateCooldown = 20.0f;
-
-    [Tooltip("검 1개가 떠있을 위치. 배열의 첫 번째(Element 0)만 사용합니다.")]
     public Transform[] swordSpawnPoints;
-
     private bool canUltimate = true;
     private bool isUltimateSummoned = false;
     private List<GameObject> summonedSwords = new List<GameObject>();
+
+    [Header("그림자 발도 (Q + 좌클릭)")]
+    public float iaijutsuCooldown = 5.0f;
+    public float iaijutsuDashPower = 40f;
+    public float iaijutsuDuration = 0.15f;
+    public int iaijutsuDamage = 40;
+    public GameObject iaijutsuEffectPrefab;
+    [Tooltip("숫자를 올리면 이펙트가 위에서, 내리면 아래에서 터집니다.")]
+    public float iaijutsuYOffset = 1.0f;
+    private bool canIaijutsu = true;
+    private bool isIaijutsu = false;
 
     [Header("빛의 보호막 / 그림자 잠행 (E/Q + 우클릭)")]
     public float invincibleCooldown = 12.0f;
@@ -307,7 +315,7 @@ public class PlayerController : MonoBehaviourPun
         bool isHoldingE = (canUseEnergyBurst && Input.GetKey(KeyCode.E));
         bool isHoldingQ = (!canUseEnergyBurst && Input.GetKey(KeyCode.Q));
 
-        if (canUseEnergyBurst && !isAttacking && !isDashing)
+        if (canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu)
         {
             if (isHoldingE)
             {
@@ -334,7 +342,7 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
-        if (canUseEnergyBurst && !isGrounded && !isAnchored && !isDashing)
+        if (canUseEnergyBurst && !isGrounded && !isAnchored && !isDashing && !isIaijutsu)
         {
             if (Input.GetKey(KeyCode.G) && currentHoverTime > 0)
             {
@@ -347,7 +355,7 @@ public class PlayerController : MonoBehaviourPun
         else
             isHovering = false;
 
-        if (!canUseEnergyBurst && !isAttacking && !isDashing)
+        if (!canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu)
         {
             if (isHoldingQ)
             {
@@ -360,6 +368,11 @@ public class PlayerController : MonoBehaviourPun
                 {
                     isQSkillUsed = true;
                     TryInvincibility();
+                }
+                else if (Input.GetMouseButtonDown(0) && canIaijutsu)
+                {
+                    isQSkillUsed = true;
+                    TryIaijutsu();
                 }
             }
 
@@ -380,7 +393,7 @@ public class PlayerController : MonoBehaviourPun
             return;
         }
 
-        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded)
+        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded && !isIaijutsu)
         {
             Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
             Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, grabBoxSize, 0f, anchorLayer);
@@ -388,7 +401,8 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (isDashing && Input.GetButtonDown("Jump")) { CancelDash(); CheckSurroundings(); }
-        if (isDashing) return;
+
+        if (isDashing || isIaijutsu) return;
 
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
@@ -442,8 +456,123 @@ public class PlayerController : MonoBehaviourPun
         UpdateAnimations();
     }
 
+    // ⭐ NEW: 적과 플레이어의 충돌을 무시하게 만드는 헬퍼 함수
+    private void SetIgnoreEnemyLayer(bool ignore)
+    {
+        // enemyLayer에 포함된 모든 레이어를 찾아서 충돌을 켜거나 끕니다.
+        for (int i = 0; i < 32; i++)
+        {
+            if (enemyLayer == (enemyLayer | (1 << i)))
+            {
+                Physics2D.IgnoreLayerCollision(playerLayerIndex, i, ignore);
+            }
+        }
+    }
+
     // ==========================================
-    // ⭐ 스킬 5: 궁극기 (검 소환 & 일제 사격)
+    // ⭐ 스킬: 그림자 발도 (Q + 좌클릭) 
+    // ==========================================
+    void TryIaijutsu()
+    {
+        if (isAttacking) CancelAttack();
+
+        StartCoroutine(IaijutsuCooldownRoutine());
+        StartCoroutine(IaijutsuRoutine());
+    }
+
+    IEnumerator IaijutsuCooldownRoutine()
+    {
+        canIaijutsu = false;
+        yield return new WaitForSeconds(iaijutsuCooldown);
+        canIaijutsu = true;
+    }
+
+    IEnumerator IaijutsuRoutine()
+    {
+        isIaijutsu = true;
+        isInvincible = true;
+
+        float direction = isFacingRight ? 1f : -1f;
+        Vector3 startPos = transform.position;
+
+        Vector3 expectedEndPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
+
+        Vector3 midPoint = (startPos + expectedEndPos) / 2f + new Vector3(0f, iaijutsuYOffset, 0f);
+
+        photonView.RPC("SyncIaijutsuVisual", RpcTarget.All, iaijutsuDuration, midPoint);
+
+        rb.gravityScale = 0f;
+
+        // ⭐ 핵심: 벽 통과 불가 방지는 유지하되, 적 레이어는 통과(무시)하게 만듭니다!
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
+        SetIgnoreEnemyLayer(true); // 몬스터 통과 켜기!
+
+        rb.velocity = new Vector2(direction * iaijutsuDashPower, 0f);
+
+        yield return new WaitForSeconds(iaijutsuDuration);
+
+        rb.velocity = Vector2.zero;
+        rb.gravityScale = originalGravity;
+
+        // ⭐ 끝났으니 다시 충돌 켜기
+        Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
+        SetIgnoreEnemyLayer(false); // 몬스터 통과 끄기!
+
+        isIaijutsu = false;
+        isInvincible = false;
+
+        Vector3 endPos = transform.position;
+        Vector2 boxCenter = (startPos + endPos) / 2f;
+        Vector2 boxSize = new Vector2(Mathf.Abs(endPos.x - startPos.x) + 2f, 3f);
+
+        Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, boxSize, 0f, enemyLayer);
+
+        if (hitEnemies.Length > 0 && impulseSource != null)
+        {
+            impulseSource.GenerateImpulse(new Vector3(direction * finishHitShakeForce, 0f, 0f));
+        }
+
+        foreach (Collider2D enemy in hitEnemies)
+        {
+            DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
+            if (dummy != null)
+            {
+                dummy.TakeDamage(iaijutsuDamage);
+            }
+        }
+    }
+
+    [PunRPC]
+    void SyncIaijutsuVisual(float duration, Vector3 midPoint)
+    {
+        StartCoroutine(HidePlayerRoutine(duration));
+
+        if (iaijutsuEffectPrefab != null)
+        {
+            GameObject fx = Instantiate(iaijutsuEffectPrefab, midPoint, Quaternion.identity);
+
+            float randomAngle = Random.Range(-10f, 10f);
+            fx.transform.rotation = Quaternion.Euler(0, 0, randomAngle);
+        }
+    }
+
+    IEnumerator HidePlayerRoutine(float duration)
+    {
+        SpriteRenderer mySr = GetComponent<SpriteRenderer>();
+
+        if (mySr != null) mySr.enabled = false;
+        if (auraSprite != null) auraSprite.enabled = false;
+        if (playerNameText != null) playerNameText.enabled = false;
+
+        yield return new WaitForSeconds(duration);
+
+        if (mySr != null) mySr.enabled = true;
+        if (auraSprite != null) auraSprite.enabled = true;
+        if (playerNameText != null) playerNameText.enabled = true;
+    }
+
+    // ==========================================
+    // ⭐ 스킬: 궁극기 (E + 좌클릭)
     // ==========================================
     void TrySummonUltimate()
     {
@@ -461,7 +590,6 @@ public class PlayerController : MonoBehaviourPun
     {
         summonedSwords.Clear();
 
-        // ⭐ 수정됨: 처음에는 딱 1개의 검만 소환합니다!
         if (ultimateSwordPrefab != null)
         {
             GameObject sword = Instantiate(ultimateSwordPrefab, transform.position, Quaternion.identity);
@@ -469,7 +597,6 @@ public class PlayerController : MonoBehaviourPun
 
             if (ls != null)
             {
-                // 배열에 등록된 첫 번째(0번) 마커 위치를 사용합니다. 안 해놨으면 플레이어 머리 위.
                 Transform spawnPoint = transform;
                 if (swordSpawnPoints != null && swordSpawnPoints.Length > 0 && swordSpawnPoints[0] != null)
                 {
@@ -499,10 +626,9 @@ public class PlayerController : MonoBehaviourPun
         Vector3 spawnPos = transform.position;
         Transform baseSpawnPoint = transform;
 
-        // 1. 이미 떠 있던 1개의 검을 먼저 발사합니다.
         if (summonedSwords.Count > 0 && summonedSwords[0] != null)
         {
-            spawnPos = summonedSwords[0].transform.position; // 나머지 검들이 태어날 위치(분열 위치)를 저장!
+            spawnPos = summonedSwords[0].transform.position;
 
             if (swordSpawnPoints != null && swordSpawnPoints.Length > 0 && swordSpawnPoints[0] != null)
             {
@@ -516,18 +642,15 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
-        // 2. ⭐ 수정됨: 나머지 4개의 검을 '떠 있던 그 검의 위치'에서 펑! 하고 소환하며 연사합니다.
         for (int i = 1; i < ultimateSwordCount; i++)
         {
             if (ultimateSwordPrefab != null)
             {
-                // 이미 떠있던 1번 검의 위치에서 복제되듯 튀어나옵니다.
                 GameObject extraSword = Instantiate(ultimateSwordPrefab, spawnPos, Quaternion.identity);
                 LightSword ls = extraSword.GetComponent<LightSword>();
                 if (ls != null)
                 {
                     ls.Setup(this, baseSpawnPoint, photonView.IsMine);
-                    // 0.08초 간격으로 다다다닥 발사!
                     ls.StartCoroutine(ls.ShootRoutine(targetPos, i * 0.08f));
                 }
             }
@@ -568,6 +691,10 @@ public class PlayerController : MonoBehaviourPun
         isDashing = true;
         rb.gravityScale = 0f;
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
+
+        // ⭐ 덤으로 일반 대쉬를 쓸 때도 적에게 안 막히고 통과하게 해줍니다!
+        SetIgnoreEnemyLayer(true);
+
         float direction = isFacingRight ? 1f : -1f;
         rb.velocity = new Vector2(direction * dashPower, 0f);
 
@@ -576,6 +703,8 @@ public class PlayerController : MonoBehaviourPun
         yield return new WaitForSeconds(dashTime);
 
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
+        SetIgnoreEnemyLayer(false);
+
         rb.gravityScale = originalGravity;
         isDashing = false;
         StartCoroutine(DashCooldownRoutine());
@@ -609,6 +738,7 @@ public class PlayerController : MonoBehaviourPun
         isDashing = false;
         rb.gravityScale = originalGravity;
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
+        SetIgnoreEnemyLayer(false); // 캔슬될 때도 안전장치로 꺼줌
         StartCoroutine(DashCooldownRoutine());
     }
 
@@ -953,7 +1083,6 @@ public class PlayerController : MonoBehaviourPun
 
     public void EnableCombo() { canCombo = true; }
     public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
-
     public void TriggerAttack()
     {
         if (!photonView.IsMine) return;
@@ -1041,7 +1170,7 @@ public class PlayerController : MonoBehaviourPun
         if (isAnchored) { rb.velocity = Vector2.zero; return; }
         if (isAttacking && !isLunging) return;
         if (isLunging) return;
-        if (isDashing) return;
+        if (isDashing || isIaijutsu) return;
 
         if (isHovering)
         {
@@ -1111,7 +1240,7 @@ public class PlayerController : MonoBehaviourPun
 
     void Flip()
     {
-        if (!isDashing && !isAnchored && !isAttacking)
+        if (!isDashing && !isAnchored && !isAttacking && !isIaijutsu)
         {
             if (isFacingRight && horizontalInput < 0f || !isFacingRight && horizontalInput > 0f)
             {
@@ -1137,6 +1266,28 @@ public class PlayerController : MonoBehaviourPun
         Gizmos.color = Color.magenta;
         Vector2 bindBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? bindOffset.x : -bindOffset.x, bindOffset.y);
         Gizmos.DrawWireCube(bindBoxCenter, bindBoxSize);
+
+        // =======================================================
+        // ⭐ NEW: 그림자 발도 (Iaijutsu) 궤적 및 이펙트 위치 미리보기
+        // =======================================================
+        Gizmos.color = new Color(0.6f, 0f, 1f); // 보라색 선으로 표시
+
+        float direction = isFacingRight ? 1f : -1f;
+
+        // 시작점 (플레이어 위치 + Y 오프셋)
+        Vector3 startPos = transform.position + new Vector3(0f, iaijutsuYOffset, 0f);
+
+        // 끝나는 점 (대쉬 파워 * 시간만큼 이동한 위치)
+        Vector3 endPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
+
+        // 화면 가르기 이펙트가 터지는 정확한 정중앙 위치
+        Vector3 midPoint = (startPos + endPos) / 2f;
+
+        // 1. 발도가 쫙! 그어지는 전체 궤적 선 그리기
+        Gizmos.DrawLine(startPos, endPos);
+
+        // 2. 화면 가르기 이펙트가 생성되는 위치에 동그라미 그리기
+        Gizmos.DrawWireSphere(midPoint, 0.3f);
     }
 
     public void SetCheckpoint(Vector3 newPosition)

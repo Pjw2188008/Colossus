@@ -75,7 +75,7 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 21300000, guid: d636ae1db027ecc4eae77f4550ff6c09, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b62dce36c75cca9468f4158b11964e19, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -118,18 +118,18 @@ BoxCollider2D:
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: -0.005203843, y: 0.027551293}
+  m_Offset: {x: 0.0042824745, y: -0.012713432}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 1.8707865, y: 2.8764045}
+    oldSize: {x: 2.3370786, y: 3.5926967}
     newSize: {x: 1, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 0.7241347, y: 2.5387003}
+  m_Size: {x: 0.7218485, y: 3.0979595}
   m_EdgeRadius: 0
 --- !u!114 &2385919658761825470
 MonoBehaviour:
@@ -146,3 +146,9 @@ MonoBehaviour:
   smoothTime: 0.08
   flySpeed: 25
   damage: 15
+  swordAfterImagePrefab: {fileID: 7960532886957407601, guid: 83f15e4f78e6fba448f966068fe6a449, type: 3}
+  afterImageInterval: 0.03
+  fadeSpeed: 2.5
+  trail: {fileID: 0}
+  shootEffectPrefab: {fileID: 2583930793460431337, guid: effdbbb50309d5b468e83f9813cc5885, type: 3}
+  impactEffectPrefab: {fileID: 2583930793460431337, guid: 6bbcdaabfcf93934f94100f86e35e5c8, type: 3}

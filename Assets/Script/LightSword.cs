@@ -3,11 +3,24 @@ using System.Collections;
 
 public class LightSword : MonoBehaviour
 {
-    [Header("추적 설정")]
+    [Header("추적 및 속도 설정")]
     [Tooltip("숫자가 클수록 더 늦게/부드럽게 따라옵니다. (기본 0.08)")]
     public float smoothTime = 0.08f;
-    public float flySpeed = 45f; // 목적지에 딱 꽂히는 타격감을 위해 날아가는 속도를 살짝 올렸습니다!
+    public float flySpeed = 50f;
     public int damage = 15;
+
+    [Header("이펙트 설정")]
+    [Tooltip("플레이어 대쉬 잔상처럼 쓰일 빈 오브젝트 (Sorting Order만 Player 뒤로 설정)")]
+    public GameObject swordAfterImagePrefab;
+    [Tooltip("잔상이 생성되는 간격 (초). 낮을수록 잔상이 촘촘하게 생깁니다. (기본 0.03)")]
+    public float afterImageInterval = 0.03f;
+    [Tooltip("잔상이 사라지는 속도. (기본 2.5)")]
+    public float fadeSpeed = 2.5f;
+
+    // 기존 이펙트 변수들 (그대로 유지)
+    public TrailRenderer trail; // 선 잔상은 이제 사용 안 하셔도 됩니다.
+    public GameObject shootEffectPrefab;
+    public GameObject impactEffectPrefab;
 
     private PlayerController ownerPC;
     private Transform targetPoint;
@@ -16,9 +29,10 @@ public class LightSword : MonoBehaviour
     private float floatTimer;
     private Vector3 originalScale;
     private Vector3 currentVelocity = Vector3.zero;
-
-    // ⭐ NEW: 마우스로 클릭했던 정확한 목표 지점을 기억할 변수
     private Vector3 exactTargetPos;
+
+    // ⭐ NEW: 잔상 생성을 제어할 타이머
+    private float afterImageTimer;
 
     public void Setup(PlayerController player, Transform target, bool ownerIsMine)
     {
@@ -35,16 +49,21 @@ public class LightSword : MonoBehaviour
         {
             sr.sortingOrder = 3;
         }
+
+        if (trail != null)
+        {
+            trail.enabled = false;
+        }
     }
 
     void LateUpdate()
     {
         if (!isFired)
         {
+            // (기존 SmoothDamp 따라오기 로직 그대로 유지)
             if (targetPoint != null && ownerPC != null)
             {
                 Vector3 hoverPos = targetPoint.position;
-
                 floatTimer += Time.deltaTime * 3f;
                 hoverPos.y += Mathf.Sin(floatTimer) * 0.15f;
 
@@ -57,24 +76,56 @@ public class LightSword : MonoBehaviour
         }
         else
         {
-            // ⭐ 핵심 수정: 우주 끝까지 날아가는 대신, 클릭했던 정확한 목표 좌표로 이동합니다!
+            // ⭐ 클릭한 위치로 이동
             transform.position = Vector3.MoveTowards(transform.position, exactTargetPos, flySpeed * Time.deltaTime);
 
-            // 목표 지점에 정확히 도착했다면 스스로를 파괴합니다.
+            // ⭐ NEW: 날아가는 도중 실시간으로 분신 잔상을 생성합니다.
+            if (swordAfterImagePrefab != null)
+            {
+                afterImageTimer += Time.deltaTime;
+                if (afterImageTimer >= afterImageInterval)
+                {
+                    afterImageTimer = 0f;
+                    CreateAfterImage();
+                }
+            }
+
+            // ⭐ 목표 지점에 도착 시
             if (Vector3.Distance(transform.position, exactTargetPos) < 0.01f)
             {
-                // 나중에 여기에 "땅에 꽂히는 이펙트"나 "폭발 효과"를 넣으셔도 아주 멋질 겁니다!
+                CreateImpactEffect(transform.position);
                 Destroy(gameObject);
             }
         }
     }
 
+    // ⭐ NEW: 분신 잔상을 생성하는 함수
+    void CreateAfterImage()
+    {
+        if (swordAfterImagePrefab != null)
+        {
+            GameObject ghost = Instantiate(swordAfterImagePrefab, transform.position, transform.rotation);
+            // 방향 뒤집힌 걸 원상복구 시키고 원래 크기를 유지합니다.
+            ghost.transform.localScale = originalScale;
+
+            // 잔상 스크립트에 정보를 전달합니다.
+            SwordAfterImage script = ghost.GetComponent<SwordAfterImage>();
+            if (script != null)
+            {
+                // 검의 이미지(SpriteRenderer), 생성된 위치, 사라지는 속도를 전달합니다.
+                SpriteRenderer mySR = GetComponent<SpriteRenderer>();
+                script.SetAfterImage(mySR.sprite, fadeSpeed);
+            }
+        }
+    }
+
+    // (기존 발사 및 타격 이펙트 로직 그대로 유지)
     public IEnumerator ShootRoutine(Vector3 targetPos, float delay)
     {
         yield return new WaitForSeconds(delay);
 
         isFired = true;
-        exactTargetPos = targetPos; // ⭐ 발사될 때 전달받은 마우스 위치를 저장해둡니다.
+        exactTargetPos = targetPos;
 
         Vector3 targetDirection = (targetPos - transform.position).normalized;
         float angle = Mathf.Atan2(targetDirection.y, targetDirection.x) * Mathf.Rad2Deg;
@@ -82,7 +133,18 @@ public class LightSword : MonoBehaviour
         transform.localScale = originalScale;
         transform.rotation = Quaternion.Euler(0, 0, angle - 90f);
 
-        // 혹시라도 목표에 도달하지 못하고 버그로 허공에 멈출 것을 대비한 3초 후 안전 강제 삭제
+        if (shootEffectPrefab != null)
+        {
+            GameObject fx = Instantiate(shootEffectPrefab, transform.position, Quaternion.identity);
+            Destroy(fx, 2f);
+        }
+
+        if (trail != null)
+        {
+            trail.enabled = true;
+        }
+
+        // 안전 장치 삭제 (3초 뒤)
         Destroy(gameObject, 3f);
     }
 
@@ -92,11 +154,11 @@ public class LightSword : MonoBehaviour
 
         if (isMine)
         {
-            // 날아가는 도중이나 목적지에서 적을 맞추면 데미지를 주고 사라집니다.
             DummyEnemy enemy = collision.GetComponent<DummyEnemy>();
             if (enemy != null)
             {
                 enemy.TakeDamage(damage);
+                CreateImpactEffect(transform.position);
                 Destroy(gameObject);
             }
         }
@@ -104,6 +166,15 @@ public class LightSword : MonoBehaviour
         {
             DummyEnemy enemy = collision.GetComponent<DummyEnemy>();
             if (enemy != null) Destroy(gameObject);
+        }
+    }
+
+    void CreateImpactEffect(Vector3 pos)
+    {
+        if (impactEffectPrefab != null)
+        {
+            GameObject fx = Instantiate(impactEffectPrefab, pos, Quaternion.identity);
+            Destroy(fx, 2f);
         }
     }
 }
