@@ -35,6 +35,12 @@ public class PlayerController : MonoBehaviourPun
     public bool isInvincible = false;
     private bool canInvincible = true;
 
+    // ⭐ G키로 설명 변경
+    [Header("빛의 체공 (G키 꾹 유지)")]
+    public float hoverMaxTime = 2.0f;
+    public bool isHovering = false;
+    private float currentHoverTime;
+
     [Header("그림자 구속(Q키) 설정")]
     public float bindCooldown = 8.0f;
     public float bindDuration = 2.5f;
@@ -149,6 +155,7 @@ public class PlayerController : MonoBehaviourPun
         impulseSource = GetComponent<CinemachineImpulseSource>();
 
         currentHealth = maxHealth;
+        currentHoverTime = hoverMaxTime;
 
         SpriteRenderer mySr = GetComponent<SpriteRenderer>();
         if (mySr != null) mySr.sortingOrder = 5;
@@ -322,6 +329,25 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
+        // ⭐ 빛 플레이어 전용: 공중 체공 로직 (G키 꾹 유지)
+        if (canUseEnergyBurst && !isGrounded && !isAnchored && !isDashing)
+        {
+            // G키를 누르고 있고 체공 시간이 남아있다면
+            if (Input.GetKey(KeyCode.G) && currentHoverTime > 0)
+            {
+                isHovering = true;
+                currentHoverTime -= Time.deltaTime;
+            }
+            else
+            {
+                isHovering = false;
+            }
+        }
+        else
+        {
+            isHovering = false;
+        }
+
         if (!canUseEnergyBurst && !isAttacking && !isDashing)
         {
             if (isHoldingQ)
@@ -383,7 +409,7 @@ public class PlayerController : MonoBehaviourPun
         }
 
         // =======================================================
-        // ⭐ 점프 및 수직 점프 로직 완벽 제어
+        // ⭐ 점프 제어 (G키를 누르고 있으면 더블점프 방지)
         // =======================================================
         if (Input.GetButtonDown("Jump"))
         {
@@ -395,29 +421,22 @@ public class PlayerController : MonoBehaviourPun
 
                 if (isHoldingW)
                 {
-                    // 1. 수직 점프 (W + 스페이스바) : 땅에서만 딱 1번 발동
                     rb.velocity = new Vector2(rb.velocity.x, upJumpPower);
                     anim.SetTrigger("doJump");
-
-                    // ⭐ 수직 점프 이후에는 공중 더블점프를 락(Lock) 걸어버림
                     canDoubleJump = false;
                 }
                 else
                 {
-                    // 2. 일반 점프
                     rb.velocity = new Vector2(rb.velocity.x, jumpPower);
                     anim.SetTrigger("doJump");
-
-                    // ⭐ 일반 점프를 뛰었을 때만 공중 더블점프(플래시 점프)를 허용
                     canDoubleJump = true;
                 }
             }
-            else if (canDoubleJump)
+            // ⭐ 변경됨: G키를 누르지 않고 있을 때만 더블점프 허용
+            else if (canDoubleJump && !Input.GetKey(KeyCode.G))
             {
                 if (isAttacking) CancelAttack();
 
-                // 3. 공중 더블점프 (플래시 점프)
-                // W를 누르고 있을 때는 아무것도 발동하지 않고, 안 누르고 있을 때만 나감
                 if (!isHoldingW)
                 {
                     PerformDoubleJump();
@@ -996,12 +1015,20 @@ public class PlayerController : MonoBehaviourPun
         if (isLunging) return;
         if (isDashing) return;
 
-        if (!isDoubleJumpingAction)
+        if (isHovering)
+        {
+            rb.gravityScale = 0f;
+            rb.velocity = new Vector2(horizontalInput * moveSpeed, 0f);
+        }
+        else if (!isDoubleJumpingAction)
         {
             rb.gravityScale = originalGravity;
             rb.velocity = new Vector2(horizontalInput * moveSpeed, rb.velocity.y);
         }
-        else rb.gravityScale = originalGravity;
+        else
+        {
+            rb.gravityScale = originalGravity;
+        }
     }
 
     IEnumerator AttackLungeRoutine(float direction)
@@ -1044,6 +1071,11 @@ public class PlayerController : MonoBehaviourPun
         if (isDoubleJumpingAction || isAnchored) { isGrounded = false; return; }
         RaycastHit2D hit = Physics2D.Raycast(transform.position, Vector2.down, groundCheckDistance, groundLayer);
         isGrounded = hit.collider != null && rb.velocity.y <= 0.1f;
+
+        if (isGrounded)
+        {
+            currentHoverTime = hoverMaxTime;
+        }
     }
 
     void UpdateAnimations()

@@ -405,6 +405,8 @@ MonoBehaviour:
   invincibleDuration: 10
   shieldEffect: {fileID: 8339096587636948593}
   isInvincible: 0
+  hoverMaxTime: 2
+  isHovering: 0
   bindCooldown: 8
   bindDuration: 2.5
   bindBoxSize: {x: 3.89, y: 2.9}
