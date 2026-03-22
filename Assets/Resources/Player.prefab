@@ -306,6 +306,7 @@ Transform:
   - {fileID: 4433499600826871204}
   - {fileID: 5928193620384653973}
   - {fileID: 2678073298124866758}
+  - {fileID: 2921715680743518211}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &9053380244059351939
@@ -401,6 +402,11 @@ MonoBehaviour:
   auraLight: {fileID: 588764113298328359}
   auraSprite: {fileID: 0}
   playerNameText: {fileID: 5728301472759894357}
+  ultimateSwordPrefab: {fileID: 6409181378707068424, guid: 7e0dbe56aead03b46b13ec6929be545a, type: 3}
+  ultimateSwordCount: 5
+  ultimateCooldown: 5
+  swordSpawnPoints:
+  - {fileID: 2921715680743518211}
   invincibleCooldown: 12
   invincibleDuration: 10
   shieldEffect: {fileID: 8339096587636948593}
@@ -463,6 +469,7 @@ MonoBehaviour:
   vcam: {fileID: 0}
   lookDownOffset: -4
   cameraMoveSpeed: 3
+  isFacingRight: 1
 --- !u!50 &491174204838059024
 Rigidbody2D:
   serializedVersion: 4
@@ -486,7 +493,7 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 4
@@ -863,3 +870,34 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+--- !u!1 &8812856014533684509
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2921715680743518211}
+  m_Layer: 0
+  m_Name: Sword Spawners
+  m_TagString: Untagged
+  m_Icon: {fileID: 5132851093641282708, guid: 0000000000000000d000000000000000, type: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2921715680743518211
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8812856014533684509}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -6.5, y: 13.31, z: 0.037354372}
+  m_LocalScale: {x: 11.11111, y: 11.11111, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6188913813957398275}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

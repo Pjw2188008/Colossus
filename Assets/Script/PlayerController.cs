@@ -28,6 +28,18 @@ public class PlayerController : MonoBehaviourPun
     // ==========================================
     // 스킬 설정 모음
     // ==========================================
+    [Header("빛의 궁극기 (E + 좌클릭)")]
+    public GameObject ultimateSwordPrefab;
+    public int ultimateSwordCount = 5;     // 날아갈 총 검의 개수 (5개)
+    public float ultimateCooldown = 20.0f;
+
+    [Tooltip("검 1개가 떠있을 위치. 배열의 첫 번째(Element 0)만 사용합니다.")]
+    public Transform[] swordSpawnPoints;
+
+    private bool canUltimate = true;
+    private bool isUltimateSummoned = false;
+    private List<GameObject> summonedSwords = new List<GameObject>();
+
     [Header("빛의 보호막 / 그림자 잠행 (E/Q + 우클릭)")]
     public float invincibleCooldown = 12.0f;
     public float invincibleDuration = 2.0f;
@@ -35,7 +47,6 @@ public class PlayerController : MonoBehaviourPun
     public bool isInvincible = false;
     private bool canInvincible = true;
 
-    // ⭐ G키로 설명 변경
     [Header("빛의 체공 (G키 꾹 유지)")]
     public float hoverMaxTime = 2.0f;
     public bool isHovering = false;
@@ -139,7 +150,7 @@ public class PlayerController : MonoBehaviourPun
     private float verticalInput;
 
     private bool isGrounded;
-    private bool isFacingRight = true;
+    public bool isFacingRight = true;
     private float originalGravity;
     private bool isDoubleJumpingAction = false;
 
@@ -167,19 +178,17 @@ public class PlayerController : MonoBehaviourPun
             bool isLightPlayer = photonView.Owner.IsMasterClient;
 
             if (playerNameText != null)
-            {
                 originalTextScale = playerNameText.transform.localScale;
 
-                if (isLightPlayer)
-                {
-                    playerNameText.text = "플레이어 1";
-                    playerNameText.color = Color.yellow;
-                }
-                else
-                {
-                    playerNameText.text = "플레이어 2";
-                    playerNameText.color = new Color(0.8f, 0.4f, 1f);
-                }
+            if (isLightPlayer)
+            {
+                playerNameText.text = "플레이어 1";
+                playerNameText.color = Color.yellow;
+            }
+            else
+            {
+                playerNameText.text = "플레이어 2";
+                playerNameText.color = new Color(0.8f, 0.4f, 1f);
             }
 
             if (isLightPlayer)
@@ -199,11 +208,8 @@ public class PlayerController : MonoBehaviourPun
                 if (shieldEffect != null)
                 {
                     SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
-                    if (shieldSr != null)
-                    {
-                        shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
-                        shieldSr.sortingOrder = 10;
-                    }
+                    shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
+                    shieldSr.sortingOrder = 10;
                 }
             }
             else
@@ -223,11 +229,8 @@ public class PlayerController : MonoBehaviourPun
                 if (shieldEffect != null)
                 {
                     SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
-                    if (shieldSr != null)
-                    {
-                        shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
-                        shieldSr.sortingOrder = 10;
-                    }
+                    shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
+                    shieldSr.sortingOrder = 10;
                 }
             }
 
@@ -247,9 +250,7 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (shieldEffect != null)
-        {
             shieldEffect.SetActive(false);
-        }
 
         if (photonView.IsMine)
         {
@@ -293,9 +294,7 @@ public class PlayerController : MonoBehaviourPun
         if (!photonView.IsMine)
         {
             if (isAnchored && currentAnchor != null)
-            {
                 transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
-            }
             return;
         }
 
@@ -317,36 +316,36 @@ public class PlayerController : MonoBehaviourPun
                     isESkillUsed = true;
                     TryInvincibility();
                 }
+                else if (Input.GetMouseButtonDown(0))
+                {
+                    isESkillUsed = true;
+                    if (!isUltimateSummoned && canUltimate)
+                        TrySummonUltimate();
+                    else if (isUltimateSummoned)
+                        TryShootUltimate();
+                }
             }
 
             if (Input.GetKeyUp(KeyCode.E))
             {
                 if (!isESkillUsed && canBurst)
-                {
                     TryEnergyBurst();
-                }
                 isESkillUsed = false;
             }
         }
 
-        // ⭐ 빛 플레이어 전용: 공중 체공 로직 (G키 꾹 유지)
         if (canUseEnergyBurst && !isGrounded && !isAnchored && !isDashing)
         {
-            // G키를 누르고 있고 체공 시간이 남아있다면
             if (Input.GetKey(KeyCode.G) && currentHoverTime > 0)
             {
                 isHovering = true;
                 currentHoverTime -= Time.deltaTime;
             }
             else
-            {
                 isHovering = false;
-            }
         }
         else
-        {
             isHovering = false;
-        }
 
         if (!canUseEnergyBurst && !isAttacking && !isDashing)
         {
@@ -367,9 +366,7 @@ public class PlayerController : MonoBehaviourPun
             if (Input.GetKeyUp(KeyCode.Q))
             {
                 if (!isQSkillUsed && canBind)
-                {
                     TryShadowBind();
-                }
                 isQSkillUsed = false;
             }
         }
@@ -379,9 +376,7 @@ public class PlayerController : MonoBehaviourPun
             if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
 
             if (Input.GetAxisRaw("Vertical") < 0f || Input.GetButtonDown("Jump"))
-            {
                 ReleaseAnchor();
-            }
             return;
         }
 
@@ -399,18 +394,11 @@ public class PlayerController : MonoBehaviourPun
         verticalInput = Input.GetAxisRaw("Vertical");
 
         if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && !Input.GetMouseButton(0))
-        {
             CancelAttack();
-        }
 
         if (Input.GetMouseButton(0) && !isAnchored && !isHoldingQ && !isHoldingE)
-        {
             HandleAttackInput();
-        }
 
-        // =======================================================
-        // ⭐ 점프 제어 (G키를 누르고 있으면 더블점프 방지)
-        // =======================================================
         if (Input.GetButtonDown("Jump"))
         {
             bool isHoldingW = Input.GetKey(KeyCode.W) || Input.GetAxisRaw("Vertical") > 0.1f;
@@ -432,15 +420,12 @@ public class PlayerController : MonoBehaviourPun
                     canDoubleJump = true;
                 }
             }
-            // ⭐ 변경됨: G키를 누르지 않고 있을 때만 더블점프 허용
             else if (canDoubleJump && !Input.GetKey(KeyCode.G))
             {
                 if (isAttacking) CancelAttack();
 
                 if (!isHoldingW)
-                {
                     PerformDoubleJump();
-                }
             }
         }
 
@@ -457,14 +442,115 @@ public class PlayerController : MonoBehaviourPun
         UpdateAnimations();
     }
 
+    // ==========================================
+    // ⭐ 스킬 5: 궁극기 (검 소환 & 일제 사격)
+    // ==========================================
+    void TrySummonUltimate()
+    {
+        isUltimateSummoned = true;
+        photonView.RPC("SyncSummonUltimate", RpcTarget.All);
+    }
+
+    [PunRPC]
+    void SyncSummonUltimate()
+    {
+        StartCoroutine(SummonSwordsRoutine());
+    }
+
+    IEnumerator SummonSwordsRoutine()
+    {
+        summonedSwords.Clear();
+
+        // ⭐ 수정됨: 처음에는 딱 1개의 검만 소환합니다!
+        if (ultimateSwordPrefab != null)
+        {
+            GameObject sword = Instantiate(ultimateSwordPrefab, transform.position, Quaternion.identity);
+            LightSword ls = sword.GetComponent<LightSword>();
+
+            if (ls != null)
+            {
+                // 배열에 등록된 첫 번째(0번) 마커 위치를 사용합니다. 안 해놨으면 플레이어 머리 위.
+                Transform spawnPoint = transform;
+                if (swordSpawnPoints != null && swordSpawnPoints.Length > 0 && swordSpawnPoints[0] != null)
+                {
+                    spawnPoint = swordSpawnPoints[0];
+                }
+                ls.Setup(this, spawnPoint, photonView.IsMine);
+            }
+            summonedSwords.Add(sword);
+        }
+        yield return null;
+    }
+
+    void TryShootUltimate()
+    {
+        isUltimateSummoned = false;
+        StartCoroutine(UltimateCooldownRoutine());
+
+        Vector3 mousePos = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+        mousePos.z = 0f;
+
+        photonView.RPC("SyncShootUltimate", RpcTarget.All, mousePos);
+    }
+
+    [PunRPC]
+    void SyncShootUltimate(Vector3 targetPos)
+    {
+        Vector3 spawnPos = transform.position;
+        Transform baseSpawnPoint = transform;
+
+        // 1. 이미 떠 있던 1개의 검을 먼저 발사합니다.
+        if (summonedSwords.Count > 0 && summonedSwords[0] != null)
+        {
+            spawnPos = summonedSwords[0].transform.position; // 나머지 검들이 태어날 위치(분열 위치)를 저장!
+
+            if (swordSpawnPoints != null && swordSpawnPoints.Length > 0 && swordSpawnPoints[0] != null)
+            {
+                baseSpawnPoint = swordSpawnPoints[0];
+            }
+
+            LightSword firstSword = summonedSwords[0].GetComponent<LightSword>();
+            if (firstSword != null)
+            {
+                firstSword.StartCoroutine(firstSword.ShootRoutine(targetPos, 0f));
+            }
+        }
+
+        // 2. ⭐ 수정됨: 나머지 4개의 검을 '떠 있던 그 검의 위치'에서 펑! 하고 소환하며 연사합니다.
+        for (int i = 1; i < ultimateSwordCount; i++)
+        {
+            if (ultimateSwordPrefab != null)
+            {
+                // 이미 떠있던 1번 검의 위치에서 복제되듯 튀어나옵니다.
+                GameObject extraSword = Instantiate(ultimateSwordPrefab, spawnPos, Quaternion.identity);
+                LightSword ls = extraSword.GetComponent<LightSword>();
+                if (ls != null)
+                {
+                    ls.Setup(this, baseSpawnPoint, photonView.IsMine);
+                    // 0.08초 간격으로 다다다닥 발사!
+                    ls.StartCoroutine(ls.ShootRoutine(targetPos, i * 0.08f));
+                }
+            }
+        }
+        summonedSwords.Clear();
+    }
+
+    IEnumerator UltimateCooldownRoutine()
+    {
+        canUltimate = false;
+        yield return new WaitForSeconds(ultimateCooldown);
+        canUltimate = true;
+    }
+
+    // ==========================================
+    // 아래는 기존 기타 충돌 및 물리 로직
+    // ==========================================
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (!photonView.IsMine) return;
 
         if (((1 << collision.gameObject.layer) & fogLayer) != 0)
-        {
             TeleportToSafePosition();
-        }
     }
 
     private void OnCollisionStay2D(Collision2D collision)
@@ -473,14 +559,9 @@ public class PlayerController : MonoBehaviourPun
 
         DummyEnemy enemy = collision.gameObject.GetComponent<DummyEnemy>();
         if (enemy != null)
-        {
             TakeDamage(enemy.touchDamage);
-        }
     }
 
-    // =======================================================
-    // 대쉬(Dash)
-    // =======================================================
     IEnumerator Dash()
     {
         canDash = false;
@@ -537,21 +618,14 @@ public class PlayerController : MonoBehaviourPun
         canDash = true;
     }
 
-    // =======================================================
-    // 스킬 1: 무적 (빛의 보호막 / 그림자 잠행)
-    // =======================================================
     void TryInvincibility()
     {
         string skillName = canUseEnergyBurst ? "빛의 보호막" : "그림자 잠행";
-        Debug.Log($"<color=yellow>✨ [스킬 발동] {skillName}(무적)이 {invincibleDuration}초 동안 활성화되었습니다!</color>");
-
         StartCoroutine(InvincibleCooldownRoutine());
         StartCoroutine(InvincibleRoutine(invincibleDuration));
 
         if (PhotonNetwork.IsConnected)
-        {
             photonView.RPC("SyncInvincibleVisual", RpcTarget.Others, invincibleDuration);
-        }
     }
 
     IEnumerator InvincibleCooldownRoutine()
@@ -572,9 +646,7 @@ public class PlayerController : MonoBehaviourPun
         isInvincible = true;
 
         if (shieldEffect != null)
-        {
             shieldEffect.SetActive(true);
-        }
 
         float origIntensity = auraLight != null ? auraLight.intensity : 0.6f;
         if (auraLight != null) auraLight.intensity = 2.0f;
@@ -584,15 +656,10 @@ public class PlayerController : MonoBehaviourPun
         isInvincible = false;
 
         if (shieldEffect != null)
-        {
             shieldEffect.SetActive(false);
-        }
         if (auraLight != null) auraLight.intensity = origIntensity;
     }
 
-    // =======================================================
-    // 스킬 2: 그림자 교환 (위치 스왑) - 어둠 플레이어 전용
-    // =======================================================
     void TryShadowSwap()
     {
         StartCoroutine(SwapCooldownRoutine());
@@ -610,9 +677,7 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (lightPlayer != null)
-        {
             photonView.RPC("SyncShadowSwap", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
-        }
     }
 
     IEnumerator SwapCooldownRoutine()
@@ -653,9 +718,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // =======================================================
-    // 스킬 3: 그림자 구속 - 어둠 플레이어 전용
-    // =======================================================
     void TryShadowBind()
     {
         StartCoroutine(BindCooldownRoutine());
@@ -669,9 +731,7 @@ public class PlayerController : MonoBehaviourPun
         {
             PhotonView objPV = hit.GetComponent<PhotonView>();
             if (objPV != null)
-            {
                 photonView.RPC("SyncShadowBind", RpcTarget.All, objPV.ViewID, bindDuration, hit.transform.position);
-            }
         }
     }
 
@@ -731,21 +791,14 @@ public class PlayerController : MonoBehaviourPun
         {
             DummyEnemy dummy = targetPV.GetComponent<DummyEnemy>();
             if (dummy != null)
-            {
                 dummy.ApplyBind(duration, exactPos);
-            }
 
             BindableObject bindable = targetPV.GetComponent<BindableObject>();
             if (bindable != null)
-            {
                 bindable.ApplyBind(duration, exactPos);
-            }
         }
     }
 
-    // =======================================================
-    // 스킬 4: 에너지 폭발 - 빛 플레이어 전용
-    // =======================================================
     void TryEnergyBurst()
     {
         if (isAttacking) CancelAttack();
@@ -804,40 +857,26 @@ public class PlayerController : MonoBehaviourPun
         yield return new WaitForSeconds(duration);
 
         if (burstLight != null)
-        {
             burstLight.intensity = 0f;
-        }
     }
 
-    // =======================================================
-    // 플레이어 체력 시스템 및 피격 로직 
-    // =======================================================
     public void TakeDamage(int damage)
     {
         if (!photonView.IsMine) return;
 
         if (isInvincible)
-        {
-            Debug.Log($"<color=cyan>🛡️ [방어 성공] 무적 상태이므로 몬스터의 데미지({damage})를 무시합니다!</color>");
             return;
-        }
 
         if (isHitCooldown) return;
 
         currentHealth -= damage;
 
-        Debug.Log($"<color=red>🩸 [피격] {damage} 데미지를 입었습니다! (남은 체력: {currentHealth}/{maxHealth})</color>");
-
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
 
         if (currentHealth <= 0)
-        {
             Die();
-        }
         else
-        {
             StartCoroutine(HitCooldownRoutine());
-        }
     }
 
     IEnumerator HitCooldownRoutine()
@@ -867,27 +906,18 @@ public class PlayerController : MonoBehaviourPun
 
     void Die()
     {
-        Debug.Log("<color=red>💀 체력이 0이 되어 사망했습니다! 안전한 곳으로 이동합니다.</color>");
-
         currentHealth = maxHealth;
         TeleportToSafePosition();
     }
 
-    // =======================================================
-    // 기본 조작 및 시스템 로직
-    // =======================================================
     void GrabAnchor(Transform anchorTransform)
     {
         PhotonView anchorPV = anchorTransform.GetComponent<PhotonView>();
 
         if (anchorPV != null)
-        {
             photonView.RPC("SyncGrabAnchor", RpcTarget.All, anchorPV.ViewID);
-        }
         else
-        {
             SyncGrabAnchorLocal(anchorTransform);
-        }
     }
 
     [PunRPC]
@@ -895,9 +925,7 @@ public class PlayerController : MonoBehaviourPun
     {
         PhotonView anchorPV = PhotonView.Find(anchorViewID);
         if (anchorPV != null)
-        {
             SyncGrabAnchorLocal(anchorPV.transform);
-        }
     }
 
     void SyncGrabAnchorLocal(Transform anchor)
@@ -1026,9 +1054,7 @@ public class PlayerController : MonoBehaviourPun
             rb.velocity = new Vector2(horizontalInput * moveSpeed, rb.velocity.y);
         }
         else
-        {
             rb.gravityScale = originalGravity;
-        }
     }
 
     IEnumerator AttackLungeRoutine(float direction)
@@ -1073,9 +1099,7 @@ public class PlayerController : MonoBehaviourPun
         isGrounded = hit.collider != null && rb.velocity.y <= 0.1f;
 
         if (isGrounded)
-        {
             currentHoverTime = hoverMaxTime;
-        }
     }
 
     void UpdateAnimations()
@@ -1157,9 +1181,7 @@ public class PlayerController : MonoBehaviourPun
         transform.position = fixedPos;
 
         if (photonView.IsMine && vcam != null)
-        {
             vcam.OnTargetObjectWarped(transform, fixedPos - transform.position);
-        }
 
         if (rb != null)
         {
