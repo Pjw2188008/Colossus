@@ -2,18 +2,20 @@ using UnityEngine;
 using Photon.Pun;
 using Photon.Realtime;
 using TMPro; // UI 텍스트용
+using UnityEngine.UI; // UI 버튼 제어용
 
 public class LobbyManager : MonoBehaviourPunCallbacks
 {
-    [Header("UI 패널 연결")]
-    public GameObject mainMenuPanel;    // 메인 화면
-    public GameObject multiplayerPanel; // 방 만들기/입장 화면
-    public GameObject inRoomPanel;      // 대기실 화면
+    [Header("빛의 인도자 (방 만들기)")]
+    public Button createRoomBtn;         // 왼쪽: 방 생성 버튼
+    public TextMeshProUGUI roomCodeText; // 왼쪽: 생성된 방 코드를 보여줄 텍스트
 
-    [Header("UI 텍스트/입력칸 연결")]
-    public TMP_InputField joinCodeInput; // 코드 입력칸
-    public TextMeshProUGUI roomCodeText; // 내 방 코드 보여줄 텍스트
-    public TextMeshProUGUI statusText;   // 현재 상태 안내 텍스트
+    [Header("어둠의 추적자 (방 접속하기)")]
+    public Button joinRoomBtn;           // 오른쪽: 접속 버튼
+    public TMP_InputField joinCodeInput; // 오른쪽: 코드 입력칸
+
+    [Header("공용 UI")]
+    public TextMeshProUGUI statusText;   // 중앙/하단: 현재 상태 안내 텍스트
 
     [Header("협동 모드 설정")]
     public byte maxPlayers = 2; // 최대 인원수
@@ -22,98 +24,82 @@ public class LobbyManager : MonoBehaviourPunCallbacks
     {
         PhotonNetwork.AutomaticallySyncScene = true;
         PhotonNetwork.ConnectUsingSettings();
-        statusText.text = "서버에 접속 중...";
+        statusText.text = "포톤 서버에 접속 중...";
 
-        // 처음엔 버튼이 있는 패널을 모두 꺼둡니다!
-        mainMenuPanel.SetActive(false);
-        multiplayerPanel.SetActive(false);
-        inRoomPanel.SetActive(false);
+        // 서버에 접속되기 전까지는 아무 버튼도 못 누르게 막아둡니다. (오류 방지)
+        createRoomBtn.interactable = false;
+        joinRoomBtn.interactable = false;
+
+        roomCodeText.text = "방 코드: 대기중";
     }
 
     public override void OnConnectedToMaster()
     {
-        // 접속이 완료되면 그때 메인 화면(버튼들)을 짠! 하고 보여줍니다.
-        statusText.text = "서버 접속 완료! 모드를 선택하세요.";
-        mainMenuPanel.SetActive(true);
+        // 서버 접속이 완료되면 버튼을 활성화합니다.
+        statusText.text = "서버 접속 완료! 방을 만들거나 접속하세요.";
+        createRoomBtn.interactable = true;
+        joinRoomBtn.interactable = true;
     }
 
     // =====================================
-    // 버튼 기능 1: 싱글 / 멀티 화면 전환
-    // =====================================
-    public void OnClickSinglePlayer()
-    {
-        // 싱글 모드는 포톤 연결을 끊고 바로 씬을 넘기거나 오프라인 모드를 켭니다.
-        PhotonNetwork.OfflineMode = true;
-        PhotonNetwork.CreateRoom("SingleRoom");
-        PhotonNetwork.LoadLevel("GameScene"); // 싱글 게임 씬으로 이동
-    }
-
-    public void OnClickMultiplayer()
-    {
-        // ? 안전장치: 서버 접속이 완벽히 안 끝났으면 멀티 버튼이 안 눌리게 막기!
-        if (!PhotonNetwork.IsConnectedAndReady)
-        {
-            statusText.text = "아직 서버에 연결 중입니다. 잠시만 기다려주세요!";
-            return;
-        }
-
-        mainMenuPanel.SetActive(false);
-        multiplayerPanel.SetActive(true);
-        statusText.text = "방을 만들거나 코드를 입력하세요.";
-    }
-
-    // =====================================
-    // 버튼 기능 2: 방 만들기 / 입장하기
+    // 왼쪽 패널: 방 만들기 (빛의 인도자)
     // =====================================
     public void OnClickCreateRoom()
     {
-        // ? 방 만들기 전에도 한 번 더 확인!
         if (!PhotonNetwork.IsConnectedAndReady) return;
+
+        // 중복 클릭을 막기 위해 버튼들을 잠급니다.
+        createRoomBtn.interactable = false;
+        joinRoomBtn.interactable = false;
 
         string randomCode = GenerateRoomCode(); // 5자리 랜덤 코드 생성
 
         RoomOptions roomOptions = new RoomOptions();
-        roomOptions.MaxPlayers = maxPlayers; // 최대 인원 설정
-        roomOptions.IsVisible = false;       // 리스트에 안 보이게 숨김
+        roomOptions.MaxPlayers = maxPlayers;
+        roomOptions.IsVisible = false;       // 랜덤 매칭 방지 (코드로만 접속 가능)
 
         PhotonNetwork.CreateRoom(randomCode, roomOptions);
-        statusText.text = "방 생성 중...";
+        statusText.text = "방을 생성하는 중...";
     }
 
+    // =====================================
+    // 오른쪽 패널: 방 접속 (어둠의 추적자)
+    // =====================================
     public void OnClickJoinRoom()
     {
-        // ? 방 입장 전에도 확인!
         if (!PhotonNetwork.IsConnectedAndReady) return;
 
-        string code = joinCodeInput.text.ToUpper();
+        // Trim()을 써서 유저가 실수로 스페이스바(공백)를 넣어도 무시하고 대문자로 변환합니다.
+        string code = joinCodeInput.text.ToUpper().Trim();
+
         if (string.IsNullOrEmpty(code))
         {
-            statusText.text = "방 코드를 입력해주세요!";
+            statusText.text = "방 코드를 먼저 입력해주세요!";
             return;
         }
 
+        createRoomBtn.interactable = false;
+        joinRoomBtn.interactable = false;
+
         PhotonNetwork.JoinRoom(code);
-        statusText.text = "방에 입장하는 중...";
+        statusText.text = "방에 접속하는 중...";
     }
 
     // =====================================
-    // 포톤 콜백: 방 입장 성공 시
+    // 포톤 네트워크 콜백 (방 입장/생성 결과)
     // =====================================
     public override void OnJoinedRoom()
     {
-        statusText.text = "방 입장 완료!";
-
-        // 대기실 화면 켜기
-        multiplayerPanel.SetActive(false);
-        inRoomPanel.SetActive(true);
-
         if (PhotonNetwork.IsMasterClient)
         {
-            roomCodeText.text = "내 방 코드: " + PhotonNetwork.CurrentRoom.Name;
+            // 방을 판 사람(빛)의 화면: 코드를 화면에 띄워줍니다.
+            roomCodeText.text = "방 코드: " + PhotonNetwork.CurrentRoom.Name;
+            statusText.text = "방 생성 완료! 어둠 플레이어의 접속을 기다립니다...";
         }
         else
         {
-            roomCodeText.text = "방장 대기 중... (방 코드: " + PhotonNetwork.CurrentRoom.Name + ")";
+            // 방에 접속한 사람(어둠)의 화면
+            statusText.text = "방 접속 완료! 게임을 준비합니다...";
         }
 
         CheckAndStartGame();
@@ -121,29 +107,62 @@ public class LobbyManager : MonoBehaviourPunCallbacks
 
     public override void OnPlayerEnteredRoom(Player newPlayer)
     {
+        // 누군가 방에 들어오면 인원이 다 찼는지 체크합니다.
         CheckAndStartGame();
     }
 
     private void CheckAndStartGame()
     {
-        // 인원이 꽉 차면 게임 시작!
+        // 2명이 꽉 찼다면 게임 씬으로 이동!
         if (PhotonNetwork.CurrentRoom.PlayerCount == maxPlayers && PhotonNetwork.IsMasterClient)
         {
             statusText.text = "동료 접속 완료! 게임을 시작합니다...";
-            PhotonNetwork.LoadLevel("GameScene");
+            PhotonNetwork.LoadLevel("GameScene"); // 씬 이름이 맞는지 확인하세요!
         }
     }
 
     // 에러 처리
-    public override void OnCreateRoomFailed(short returnCode, string message) { statusText.text = "방 만들기 실패: " + message; }
-    public override void OnJoinRoomFailed(short returnCode, string message) { statusText.text = "방 입장 실패! 코드를 확인해주세요."; }
+    public override void OnCreateRoomFailed(short returnCode, string message)
+    {
+        statusText.text = "방 만들기 실패: " + message;
+        ResetButtons();
+    }
 
-    // 랜덤 방 코드 생성 함수
+    public override void OnJoinRoomFailed(short returnCode, string message)
+    {
+        statusText.text = "방 입장 실패! 코드가 틀렸거나 없는 방입니다.";
+        ResetButtons();
+    }
+
+    private void ResetButtons()
+    {
+        // 실패했을 경우 다시 누를 수 있게 버튼 잠금 해제
+        createRoomBtn.interactable = true;
+        joinRoomBtn.interactable = true;
+    }
+
+    // 랜덤 방 코드 생성 (5자리)
     private string GenerateRoomCode()
     {
         const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         string code = "";
         for (int i = 0; i < 5; i++) code += chars[Random.Range(0, chars.Length)];
         return code;
+    }
+
+    // =====================================
+    // 중앙 패널: 공용 버튼 (설정 / 나가기)
+    // =====================================
+    public void OnClickSettings()
+    {
+        // 나중에 설정창 팝업을 띄우는 로직을 여기에 추가하세요.
+        Debug.Log("설정창 열기 버튼 클릭됨!");
+    }
+
+    public void OnClickExitGame()
+    {
+        // 게임 완전 종료
+        Debug.Log("게임 종료!");
+        Application.Quit();
     }
 }
