@@ -2708,6 +2708,10 @@ PrefabInstance:
       value: 0.61
       objectReference: {fileID: 0}
     - target: {fileID: 944834945495075633, guid: b434d2dbf97bd924d9e75513632da22c, type: 3}
+      propertyPath: m_Size.y
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 944834945495075633, guid: b434d2dbf97bd924d9e75513632da22c, type: 3}
       propertyPath: m_Offset.y
       value: 0.47
       objectReference: {fileID: 0}
