@@ -123,7 +123,7 @@ BoxCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: -0.008785248, y: 0.052710295}
+  m_Offset: {x: -0.008785248, y: 0.4871738}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0}
@@ -134,7 +134,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 1.0878487, y: 1.1054206}
+  m_Size: {x: 0.57018995, y: 1.0006566}
   m_EdgeRadius: 0
 --- !u!114 &622319945133827825
 MonoBehaviour:
@@ -172,6 +172,7 @@ MonoBehaviour:
   OwnershipTransfer: 0
   observableSearch: 2
   ObservedComponents:
+  - {fileID: 622319945133827825}
   - {fileID: -7084806049839907226}
   - {fileID: 1991953261806582079}
   sceneViewId: 0
