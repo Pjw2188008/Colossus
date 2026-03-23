@@ -456,10 +456,8 @@ public class PlayerController : MonoBehaviourPun
         UpdateAnimations();
     }
 
-    // ⭐ NEW: 적과 플레이어의 충돌을 무시하게 만드는 헬퍼 함수
     private void SetIgnoreEnemyLayer(bool ignore)
     {
-        // enemyLayer에 포함된 모든 레이어를 찾아서 충돌을 켜거나 끕니다.
         for (int i = 0; i < 32; i++)
         {
             if (enemyLayer == (enemyLayer | (1 << i)))
@@ -503,9 +501,8 @@ public class PlayerController : MonoBehaviourPun
 
         rb.gravityScale = 0f;
 
-        // ⭐ 핵심: 벽 통과 불가 방지는 유지하되, 적 레이어는 통과(무시)하게 만듭니다!
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
-        SetIgnoreEnemyLayer(true); // 몬스터 통과 켜기!
+        SetIgnoreEnemyLayer(true);
 
         rb.velocity = new Vector2(direction * iaijutsuDashPower, 0f);
 
@@ -514,9 +511,8 @@ public class PlayerController : MonoBehaviourPun
         rb.velocity = Vector2.zero;
         rb.gravityScale = originalGravity;
 
-        // ⭐ 끝났으니 다시 충돌 켜기
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
-        SetIgnoreEnemyLayer(false); // 몬스터 통과 끄기!
+        SetIgnoreEnemyLayer(false);
 
         isIaijutsu = false;
         isInvincible = false;
@@ -537,7 +533,15 @@ public class PlayerController : MonoBehaviourPun
             DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
             if (dummy != null)
             {
+                Debug.Log($"🗡️ [그림자 발도] {enemy.gameObject.name} 일섬! (데미지: {iaijutsuDamage})");
                 dummy.TakeDamage(iaijutsuDamage);
+            }
+
+            SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
+            if (simpleMonster != null)
+            {
+                Debug.Log($"🗡️ [그림자 발도] {enemy.gameObject.name} 일섬! (데미지: {iaijutsuDamage})");
+                simpleMonster.TakeDamage(iaijutsuDamage);
             }
         }
     }
@@ -683,6 +687,10 @@ public class PlayerController : MonoBehaviourPun
         DummyEnemy enemy = collision.gameObject.GetComponent<DummyEnemy>();
         if (enemy != null)
             TakeDamage(enemy.touchDamage);
+
+        SimpleMonster simpleMonster = collision.gameObject.GetComponent<SimpleMonster>();
+        if (simpleMonster != null)
+            TakeDamage(simpleMonster.touchDamage);
     }
 
     IEnumerator Dash()
@@ -692,7 +700,6 @@ public class PlayerController : MonoBehaviourPun
         rb.gravityScale = 0f;
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
 
-        // ⭐ 덤으로 일반 대쉬를 쓸 때도 적에게 안 막히고 통과하게 해줍니다!
         SetIgnoreEnemyLayer(true);
 
         float direction = isFacingRight ? 1f : -1f;
@@ -738,7 +745,7 @@ public class PlayerController : MonoBehaviourPun
         isDashing = false;
         rb.gravityScale = originalGravity;
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
-        SetIgnoreEnemyLayer(false); // 캔슬될 때도 안전장치로 꺼줌
+        SetIgnoreEnemyLayer(false);
         StartCoroutine(DashCooldownRoutine());
     }
 
@@ -748,9 +755,14 @@ public class PlayerController : MonoBehaviourPun
         canDash = true;
     }
 
+    // ⭐ 무적 스킬 시전 시 로그 추가 구역
     void TryInvincibility()
     {
         string skillName = canUseEnergyBurst ? "빛의 보호막" : "그림자 잠행";
+
+        // 콘솔에 어떤 무적 스킬을 사용했는지 띄웁니다.
+        Debug.Log($"🛡️ [무적기 발동] {skillName} 활성화! ({invincibleDuration}초)");
+
         StartCoroutine(InvincibleCooldownRoutine());
         StartCoroutine(InvincibleRoutine(invincibleDuration));
 
@@ -921,11 +933,24 @@ public class PlayerController : MonoBehaviourPun
         {
             DummyEnemy dummy = targetPV.GetComponent<DummyEnemy>();
             if (dummy != null)
+            {
+                Debug.Log($"⛓️ [그림자 구속] {targetPV.gameObject.name} 속박! (시간: {duration}초)");
                 dummy.ApplyBind(duration, exactPos);
+            }
+
+            SimpleMonster simpleMonster = targetPV.GetComponent<SimpleMonster>();
+            if (simpleMonster != null)
+            {
+                Debug.Log($"⛓️ [그림자 구속] {targetPV.gameObject.name} 속박! (시간: {duration}초)");
+                simpleMonster.ApplyBind(duration, exactPos);
+            }
 
             BindableObject bindable = targetPV.GetComponent<BindableObject>();
             if (bindable != null)
+            {
+                Debug.Log($"⛓️ [그림자 구속] {targetPV.gameObject.name} 속박! (오브젝트)");
                 bindable.ApplyBind(duration, exactPos);
+            }
         }
     }
 
@@ -990,16 +1015,24 @@ public class PlayerController : MonoBehaviourPun
             burstLight.intensity = 0f;
     }
 
+    // ⭐ 플레이어 피격 시 로그 출력 구역
     public void TakeDamage(int damage)
     {
         if (!photonView.IsMine) return;
 
+        // 무적일 때 데미지를 무시했다는 로그 출력
         if (isInvincible)
+        {
+            Debug.Log("🛡️ [플레이어 무적] 적의 공격을 회피/방어했습니다!");
             return;
+        }
 
         if (isHitCooldown) return;
 
         currentHealth -= damage;
+
+        // 실제로 데미지를 입었을 때의 로그 출력
+        Debug.Log($"🩸 [플레이어 피격] 데미지: {damage} / 남은 체력: {currentHealth}/{maxHealth}");
 
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
 
@@ -1083,6 +1116,7 @@ public class PlayerController : MonoBehaviourPun
 
     public void EnableCombo() { canCombo = true; }
     public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
+
     public void TriggerAttack()
     {
         if (!photonView.IsMine) return;
@@ -1099,16 +1133,27 @@ public class PlayerController : MonoBehaviourPun
                 impulseSource.GenerateImpulse(new Vector3(direction * force, 0f, 0f));
             }
 
-            List<DummyEnemy> alreadyHitEnemies = new List<DummyEnemy>();
+            List<GameObject> alreadyHitEnemies = new List<GameObject>();
 
             foreach (Collider2D enemy in hitEnemies)
             {
-                DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
-
-                if (dummy != null && !alreadyHitEnemies.Contains(dummy))
+                if (!alreadyHitEnemies.Contains(enemy.gameObject))
                 {
-                    dummy.TakeDamage(5);
-                    alreadyHitEnemies.Add(dummy);
+                    DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
+                    if (dummy != null)
+                    {
+                        Debug.Log($"⚔️ [일반 공격] {enemy.gameObject.name} 명중! (데미지: 5)");
+                        dummy.TakeDamage(5);
+                    }
+
+                    SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
+                    if (simpleMonster != null)
+                    {
+                        Debug.Log($"⚔️ [일반 공격] {enemy.gameObject.name} 명중! (데미지: 5)");
+                        simpleMonster.TakeDamage(5);
+                    }
+
+                    alreadyHitEnemies.Add(enemy.gameObject);
                 }
             }
             StartCoroutine(HitStopRoutine(0.15f));
@@ -1267,26 +1312,18 @@ public class PlayerController : MonoBehaviourPun
         Vector2 bindBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? bindOffset.x : -bindOffset.x, bindOffset.y);
         Gizmos.DrawWireCube(bindBoxCenter, bindBoxSize);
 
-        // =======================================================
-        // ⭐ NEW: 그림자 발도 (Iaijutsu) 궤적 및 이펙트 위치 미리보기
-        // =======================================================
-        Gizmos.color = new Color(0.6f, 0f, 1f); // 보라색 선으로 표시
+        Gizmos.color = new Color(0.6f, 0f, 1f);
 
         float direction = isFacingRight ? 1f : -1f;
 
-        // 시작점 (플레이어 위치 + Y 오프셋)
         Vector3 startPos = transform.position + new Vector3(0f, iaijutsuYOffset, 0f);
 
-        // 끝나는 점 (대쉬 파워 * 시간만큼 이동한 위치)
         Vector3 endPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
 
-        // 화면 가르기 이펙트가 터지는 정확한 정중앙 위치
         Vector3 midPoint = (startPos + endPos) / 2f;
 
-        // 1. 발도가 쫙! 그어지는 전체 궤적 선 그리기
         Gizmos.DrawLine(startPos, endPos);
 
-        // 2. 화면 가르기 이펙트가 생성되는 위치에 동그라미 그리기
         Gizmos.DrawWireSphere(midPoint, 0.3f);
     }
 

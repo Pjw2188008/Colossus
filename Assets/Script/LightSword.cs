@@ -31,7 +31,7 @@ public class LightSword : MonoBehaviour
     private Vector3 currentVelocity = Vector3.zero;
     private Vector3 exactTargetPos;
 
-    // ⭐ NEW: 잔상 생성을 제어할 타이머
+    // 잔상 생성을 제어할 타이머
     private float afterImageTimer;
 
     public void Setup(PlayerController player, Transform target, bool ownerIsMine)
@@ -60,7 +60,6 @@ public class LightSword : MonoBehaviour
     {
         if (!isFired)
         {
-            // (기존 SmoothDamp 따라오기 로직 그대로 유지)
             if (targetPoint != null && ownerPC != null)
             {
                 Vector3 hoverPos = targetPoint.position;
@@ -76,10 +75,8 @@ public class LightSword : MonoBehaviour
         }
         else
         {
-            // ⭐ 클릭한 위치로 이동
             transform.position = Vector3.MoveTowards(transform.position, exactTargetPos, flySpeed * Time.deltaTime);
 
-            // ⭐ NEW: 날아가는 도중 실시간으로 분신 잔상을 생성합니다.
             if (swordAfterImagePrefab != null)
             {
                 afterImageTimer += Time.deltaTime;
@@ -90,7 +87,6 @@ public class LightSword : MonoBehaviour
                 }
             }
 
-            // ⭐ 목표 지점에 도착 시
             if (Vector3.Distance(transform.position, exactTargetPos) < 0.01f)
             {
                 CreateImpactEffect(transform.position);
@@ -99,27 +95,22 @@ public class LightSword : MonoBehaviour
         }
     }
 
-    // ⭐ NEW: 분신 잔상을 생성하는 함수
     void CreateAfterImage()
     {
         if (swordAfterImagePrefab != null)
         {
             GameObject ghost = Instantiate(swordAfterImagePrefab, transform.position, transform.rotation);
-            // 방향 뒤집힌 걸 원상복구 시키고 원래 크기를 유지합니다.
             ghost.transform.localScale = originalScale;
 
-            // 잔상 스크립트에 정보를 전달합니다.
             SwordAfterImage script = ghost.GetComponent<SwordAfterImage>();
             if (script != null)
             {
-                // 검의 이미지(SpriteRenderer), 생성된 위치, 사라지는 속도를 전달합니다.
                 SpriteRenderer mySR = GetComponent<SpriteRenderer>();
                 script.SetAfterImage(mySR.sprite, fadeSpeed);
             }
         }
     }
 
-    // (기존 발사 및 타격 이펙트 로직 그대로 유지)
     public IEnumerator ShootRoutine(Vector3 targetPos, float delay)
     {
         yield return new WaitForSeconds(delay);
@@ -144,28 +135,52 @@ public class LightSword : MonoBehaviour
             trail.enabled = true;
         }
 
-        // 안전 장치 삭제 (3초 뒤)
         Destroy(gameObject, 3f);
     }
 
+    // ⭐ 핵심 변경 구역: 적에게 데미지를 주고 로그 출력
     void OnTriggerEnter2D(Collider2D collision)
     {
         if (!isFired) return;
 
         if (isMine)
         {
-            DummyEnemy enemy = collision.GetComponent<DummyEnemy>();
-            if (enemy != null)
+            // 1. DummyEnemy가 맞았을 때
+            DummyEnemy dummy = collision.GetComponent<DummyEnemy>();
+            if (dummy != null)
             {
-                enemy.TakeDamage(damage);
+                // ⭐ 콘솔창 로그 출력 추가
+                Debug.Log($"⚔️ [빛의 검] {collision.gameObject.name} 명중! (데미지: {damage})");
+
+                dummy.TakeDamage(damage);
                 CreateImpactEffect(transform.position);
                 Destroy(gameObject);
+                return; // 맞췄으면 함수 종료
+            }
+
+            // 2. SimpleMonster가 맞았을 때
+            SimpleMonster simpleMonster = collision.GetComponent<SimpleMonster>();
+            if (simpleMonster != null)
+            {
+                // ⭐ 콘솔창 로그 출력 추가
+                Debug.Log($"⚔️ [빛의 검] {collision.gameObject.name} 명중! (데미지: {damage})");
+
+                simpleMonster.TakeDamage(damage);
+                CreateImpactEffect(transform.position);
+                Destroy(gameObject);
+                return;
             }
         }
         else
         {
-            DummyEnemy enemy = collision.GetComponent<DummyEnemy>();
-            if (enemy != null) Destroy(gameObject);
+            // 내가 쏜 검이 아니더라도, 다른 플레이어 화면에서 적에게 맞으면 시각적으로 파괴되게 함
+            DummyEnemy dummy = collision.GetComponent<DummyEnemy>();
+            SimpleMonster simpleMonster = collision.GetComponent<SimpleMonster>();
+
+            if (dummy != null || simpleMonster != null)
+            {
+                Destroy(gameObject);
+            }
         }
     }
 
