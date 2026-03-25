@@ -28,6 +28,10 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     private bool isStunned = false;
     private bool isMoving = false; // ⭐ 이 변수를 통해 애니메이션을 동기화합니다.
 
+    [Header("그림자 구속 연출")]
+    public GameObject bindChainsVFXPrefab; // 유니티 에디터에서 사슬 애니메이션 프리팹을 넣을 곳!
+    private GameObject currentChainsInstance; // 현재 생성된 사슬을 추적하는 변수
+
     void Start()
     {
         currentHealth = maxHealth;
@@ -137,11 +141,12 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         isStunned = false;
     }
 
+    // ⭐ 사슬 연출이 추가된 그림자 구속 함수
     public void ApplyBind(float duration, Vector3 exactPos)
     {
         if (!isBound)
         {
-            transform.position = exactPos;
+            transform.position = exactPos; // 위치를 플레이어가 스킬을 쓴 위치로 싹 맞춰줌
             StartCoroutine(BindRoutine(duration));
         }
     }
@@ -152,10 +157,28 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         if (rb != null) rb.velocity = Vector2.zero;
         if (spriteRenderer != null) spriteRenderer.color = new Color(0.5f, 0f, 0.8f);
 
+        // 1. 혹시 기존에 사슬이 덜 지워졌다면 삭제 (안전장치)
+        if (currentChainsInstance != null) Destroy(currentChainsInstance);
+
+        // 2. 사슬 프리팹 생성! (몬스터의 자식으로 쏙 들어갑니다)
+        if (bindChainsVFXPrefab != null)
+        {
+            currentChainsInstance = Instantiate(bindChainsVFXPrefab, transform.position, Quaternion.identity);
+            currentChainsInstance.transform.SetParent(this.transform);
+        }
+
+        // 구속 시간(2.5초)만큼 대기
         yield return new WaitForSeconds(duration);
 
         isBound = false;
         if (spriteRenderer != null) spriteRenderer.color = originalColor;
+
+        // 3. 구속이 끝나면 사슬 파괴!
+        if (currentChainsInstance != null)
+        {
+            Destroy(currentChainsInstance);
+            currentChainsInstance = null;
+        }
     }
 
     void Die()
@@ -164,24 +187,22 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         if (photonView.IsMine) PhotonNetwork.Destroy(gameObject);
     }
 
-    // ⭐ 핵심 동기화 구간: 방장의 상태를 Player 2에게 실시간으로 쏴줍니다!
+    // ⭐ 핵심 동기화 구간
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // 방장 -> 손님으로 데이터 전송
             stream.SendNext(transform.localScale.x);
             stream.SendNext(isBound);
             stream.SendNext(isStunned);
-            stream.SendNext(isMoving); // 걷기 애니메이션 상태 전송
+            stream.SendNext(isMoving);
         }
         else
         {
-            // 손님 -> 방장 데이터 수신
             float scaleX = (float)stream.ReceiveNext();
             isBound = (bool)stream.ReceiveNext();
             isStunned = (bool)stream.ReceiveNext();
-            isMoving = (bool)stream.ReceiveNext(); // 걷기 애니메이션 상태 수신
+            isMoving = (bool)stream.ReceiveNext();
 
             transform.localScale = new Vector3(scaleX, transform.localScale.y, transform.localScale.z);
         }

@@ -421,8 +421,8 @@ MonoBehaviour:
   isHovering: 0
   bindCooldown: 8
   bindDuration: 2.5
-  bindBoxSize: {x: 3.89, y: 2.9}
-  bindOffset: {x: -0.01, y: 0.47}
+  bindBoxSize: {x: 3.71, y: 2.9}
+  bindOffset: {x: 1.2, y: 0.47}
   bindableLayer:
     serializedVersion: 2
     m_Bits: 6144
@@ -535,8 +535,8 @@ CapsuleCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0.2906905, y: 8.373475}
-  m_Size: {x: 9.12626, y: 17.224434}
+  m_Offset: {x: 0.2906905, y: 8.459004}
+  m_Size: {x: 9.12626, y: 17.05338}
   m_Direction: 0
 --- !u!114 &8973716450291637644
 MonoBehaviour:
@@ -676,6 +676,12 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 1
     Name: doAttack3
+  - Type: 9
+    SynchronizeType: 0
+    Name: doBindCast
+  - Type: 9
+    SynchronizeType: 0
+    Name: doTeleport
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0

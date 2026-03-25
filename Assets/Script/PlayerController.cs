@@ -802,6 +802,9 @@ public class PlayerController : MonoBehaviourPun
         if (auraLight != null) auraLight.intensity = origIntensity;
     }
 
+    // ==========================================
+    // ⭐ 스킬: 그림자 교환 (Q+R) 
+    // ==========================================
     void TryShadowSwap()
     {
         StartCoroutine(SwapCooldownRoutine());
@@ -819,7 +822,13 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (lightPlayer != null)
-            photonView.RPC("SyncShadowSwap", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
+        {
+            // 1. 애니메이션 먼저 실행 (모든 클라이언트 화면에 동기화)
+            photonView.RPC("SyncShadowSwapVisual", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
+
+            // 2. 딜레이(0.4초) 후 실제 위치 교환 코루틴 실행
+            StartCoroutine(ExecuteSwapAfterDelay(0.4f, lightPlayer));
+        }
     }
 
     IEnumerator SwapCooldownRoutine()
@@ -829,6 +838,39 @@ public class PlayerController : MonoBehaviourPun
         canSwap = true;
     }
 
+    // ⭐ 수정됨: 두 플레이어 모두 애니메이션이 실행되도록 변경
+    [PunRPC]
+    void SyncShadowSwapVisual(int darkPlayerID, int lightPlayerID)
+    {
+        PhotonView darkPV = PhotonView.Find(darkPlayerID);
+        PhotonView lightPV = PhotonView.Find(lightPlayerID);
+
+        // 어둠 플레이어의 텔레포트 애니메이션 트리거 실행
+        if (darkPV != null)
+        {
+            Animator darkAnim = darkPV.GetComponent<Animator>();
+            if (darkAnim != null) darkAnim.SetTrigger("doTeleport");
+        }
+
+        // 빛의 플레이어도 텔레포트 애니메이션 트리거 실행!
+        if (lightPV != null)
+        {
+            Animator lightAnim = lightPV.GetComponent<Animator>();
+            if (lightAnim != null) lightAnim.SetTrigger("doTeleport");
+        }
+    }
+
+    // 애니메이션 재생 후 딜레이를 주는 코루틴
+    IEnumerator ExecuteSwapAfterDelay(float delay, PlayerController lightPlayer)
+    {
+        // 지정된 시간(0.4초)만큼 기다립니다.
+        yield return new WaitForSeconds(delay);
+
+        // 대기가 끝나면 실제로 위치를 교환하는 기존 RPC를 호출합니다.
+        photonView.RPC("SyncShadowSwap", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
+    }
+
+    // 기존의 실제 위치 교환 로직 (그대로 유지)
     [PunRPC]
     void SyncShadowSwap(int darkPlayerID, int lightPlayerID)
     {
@@ -887,6 +929,7 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncShadowBindVisual(float duration)
     {
+        anim.SetTrigger("doBindCast");
         StartCoroutine(ShadowBindVisualRoutine(duration));
     }
 
