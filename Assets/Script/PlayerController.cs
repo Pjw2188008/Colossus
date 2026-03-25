@@ -63,6 +63,7 @@ public class PlayerController : MonoBehaviourPun
     [Header("그림자 구속(Q키) 설정")]
     public float bindCooldown = 8.0f;
     public float bindDuration = 2.5f;
+    public float bindCastDelay = 0.5f; // ⭐ 새로 추가됨: 캐스팅 애니메이션(Dark_BindCast) 길이!
     public Vector2 bindBoxSize = new Vector2(5f, 3f);
     public Vector2 bindOffset = new Vector2(2.5f, 0.5f);
     public LayerMask bindableLayer;
@@ -823,10 +824,7 @@ public class PlayerController : MonoBehaviourPun
 
         if (lightPlayer != null)
         {
-            // 1. 애니메이션 먼저 실행 (모든 클라이언트 화면에 동기화)
             photonView.RPC("SyncShadowSwapVisual", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
-
-            // 2. 딜레이(0.4초) 후 실제 위치 교환 코루틴 실행
             StartCoroutine(ExecuteSwapAfterDelay(0.4f, lightPlayer));
         }
     }
@@ -838,21 +836,18 @@ public class PlayerController : MonoBehaviourPun
         canSwap = true;
     }
 
-    // ⭐ 수정됨: 두 플레이어 모두 애니메이션이 실행되도록 변경
     [PunRPC]
     void SyncShadowSwapVisual(int darkPlayerID, int lightPlayerID)
     {
         PhotonView darkPV = PhotonView.Find(darkPlayerID);
         PhotonView lightPV = PhotonView.Find(lightPlayerID);
 
-        // 어둠 플레이어의 텔레포트 애니메이션 트리거 실행
         if (darkPV != null)
         {
             Animator darkAnim = darkPV.GetComponent<Animator>();
             if (darkAnim != null) darkAnim.SetTrigger("doTeleport");
         }
 
-        // 빛의 플레이어도 텔레포트 애니메이션 트리거 실행!
         if (lightPV != null)
         {
             Animator lightAnim = lightPV.GetComponent<Animator>();
@@ -860,17 +855,12 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // 애니메이션 재생 후 딜레이를 주는 코루틴
     IEnumerator ExecuteSwapAfterDelay(float delay, PlayerController lightPlayer)
     {
-        // 지정된 시간(0.4초)만큼 기다립니다.
         yield return new WaitForSeconds(delay);
-
-        // 대기가 끝나면 실제로 위치를 교환하는 기존 RPC를 호출합니다.
         photonView.RPC("SyncShadowSwap", RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
     }
 
-    // 기존의 실제 위치 교환 로직 (그대로 유지)
     [PunRPC]
     void SyncShadowSwap(int darkPlayerID, int lightPlayerID)
     {
@@ -902,10 +892,25 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ==========================================
+    // ⭐ 스킬: 그림자 구속 (Q) 수정됨
+    // ==========================================
     void TryShadowBind()
     {
         StartCoroutine(BindCooldownRoutine());
+
+        // 1. 플레이어 애니메이션(Dark_BindCast)을 즉시 실행하라고 모든 유저에게 명령합니다.
         photonView.RPC("SyncShadowBindVisual", RpcTarget.All, bindDuration);
+
+        // 2. 애니메이션 길이만큼 대기한 뒤에 몬스터를 묶는 로직을 실행합니다.
+        StartCoroutine(ExecuteBindAfterCast(bindCastDelay));
+    }
+
+    // ⭐ 새로 추가된 구속 대기 코루틴
+    IEnumerator ExecuteBindAfterCast(float delay)
+    {
+        // 캐스팅 애니메이션 길이(예: 0.5초)만큼 기다립니다.
+        yield return new WaitForSeconds(delay);
 
         float direction = isFacingRight ? 1f : -1f;
         Vector2 boxCenter = (Vector2)transform.position + new Vector2(bindOffset.x * direction, bindOffset.y);
@@ -915,7 +920,10 @@ public class PlayerController : MonoBehaviourPun
         {
             PhotonView objPV = hit.GetComponent<PhotonView>();
             if (objPV != null)
+            {
+                // 여기서 몬스터의 ApplyBind가 실행되며, 이동 정지와 Chains_Appear가 동시에 발생합니다!
                 photonView.RPC("SyncShadowBind", RpcTarget.All, objPV.ViewID, bindDuration, hit.transform.position);
+            }
         }
     }
 
