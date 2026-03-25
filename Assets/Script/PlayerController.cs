@@ -51,7 +51,12 @@ public class PlayerController : MonoBehaviourPun
     [Header("빛의 보호막 / 그림자 잠행 (E/Q + 우클릭)")]
     public float invincibleCooldown = 12.0f;
     public float invincibleDuration = 2.0f;
-    public GameObject shieldEffect;
+
+    // ⭐ 기존 shieldEffect 삭제 및 새 이펙트 변수 추가!
+    public GameObject lightInvincibleVFX; // 빛 캐릭터 전용 무적 이펙트
+    public GameObject darkInvincibleVFX;  // 어둠 캐릭터 전용 무적 이펙트
+    private GameObject currentInvincibleVFX; // 현재 활성화된 무적 이펙트
+
     public bool isInvincible = false;
     private bool canInvincible = true;
 
@@ -63,7 +68,7 @@ public class PlayerController : MonoBehaviourPun
     [Header("그림자 구속(Q키) 설정")]
     public float bindCooldown = 8.0f;
     public float bindDuration = 2.5f;
-    public float bindCastDelay = 0.5f; // ⭐ 새로 추가됨: 캐스팅 애니메이션(Dark_BindCast) 길이!
+    public float bindCastDelay = 0.5f;
     public Vector2 bindBoxSize = new Vector2(5f, 3f);
     public Vector2 bindOffset = new Vector2(2.5f, 0.5f);
     public LayerMask bindableLayer;
@@ -213,13 +218,6 @@ public class PlayerController : MonoBehaviourPun
                     auraSprite.color = new Color(1f, 0.85f, 0.2f, 0.6f);
                     auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
                 }
-
-                if (shieldEffect != null)
-                {
-                    SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
-                    shieldSr.color = new Color(1f, 0.9f, 0.2f, 0.2f);
-                    shieldSr.sortingOrder = 10;
-                }
             }
             else
             {
@@ -233,13 +231,6 @@ public class PlayerController : MonoBehaviourPun
                 {
                     auraSprite.color = new Color(0.6f, 0.1f, 1f, 0.6f);
                     auraSprite.transform.localScale = new Vector3(2.5f, 2.5f, 1f);
-                }
-
-                if (shieldEffect != null)
-                {
-                    SpriteRenderer shieldSr = shieldEffect.GetComponent<SpriteRenderer>();
-                    shieldSr.color = new Color(0.6f, 0f, 1f, 0.2f);
-                    shieldSr.sortingOrder = 10;
                 }
             }
 
@@ -256,10 +247,25 @@ public class PlayerController : MonoBehaviourPun
                     canUseAnchor = true;
                 }
             }
+
+            // ⭐⭐⭐ 무적 이펙트 자동 세팅 로직 ⭐⭐⭐
+            if (isLightPlayer)
+            {
+                // 빛 캐릭터일 때
+                if (darkInvincibleVFX != null) darkInvincibleVFX.SetActive(false);
+                currentInvincibleVFX = lightInvincibleVFX;
+            }
+            else
+            {
+                // 어둠 캐릭터일 때
+                if (lightInvincibleVFX != null) lightInvincibleVFX.SetActive(false);
+                currentInvincibleVFX = darkInvincibleVFX;
+            }
         }
 
-        if (shieldEffect != null)
-            shieldEffect.SetActive(false);
+        // 시작할 때는 이펙트가 꺼져있도록 설정
+        if (currentInvincibleVFX != null)
+            currentInvincibleVFX.SetActive(false);
 
         if (photonView.IsMine)
         {
@@ -761,7 +767,6 @@ public class PlayerController : MonoBehaviourPun
     {
         string skillName = canUseEnergyBurst ? "빛의 보호막" : "그림자 잠행";
 
-        // 콘솔에 어떤 무적 스킬을 사용했는지 띄웁니다.
         Debug.Log($"🛡️ [무적기 발동] {skillName} 활성화! ({invincibleDuration}초)");
 
         StartCoroutine(InvincibleCooldownRoutine());
@@ -784,12 +789,13 @@ public class PlayerController : MonoBehaviourPun
         StartCoroutine(InvincibleRoutine(duration));
     }
 
+    // ⭐ 수정됨: 새롭게 설정된 구체 이펙트를 켜고 끕니다.
     IEnumerator InvincibleRoutine(float duration)
     {
         isInvincible = true;
 
-        if (shieldEffect != null)
-            shieldEffect.SetActive(true);
+        if (currentInvincibleVFX != null)
+            currentInvincibleVFX.SetActive(true);
 
         float origIntensity = auraLight != null ? auraLight.intensity : 0.6f;
         if (auraLight != null) auraLight.intensity = 2.0f;
@@ -798,8 +804,9 @@ public class PlayerController : MonoBehaviourPun
 
         isInvincible = false;
 
-        if (shieldEffect != null)
-            shieldEffect.SetActive(false);
+        if (currentInvincibleVFX != null)
+            currentInvincibleVFX.SetActive(false);
+
         if (auraLight != null) auraLight.intensity = origIntensity;
     }
 
@@ -893,23 +900,17 @@ public class PlayerController : MonoBehaviourPun
     }
 
     // ==========================================
-    // ⭐ 스킬: 그림자 구속 (Q) 수정됨
+    // ⭐ 스킬: 그림자 구속 (Q)
     // ==========================================
     void TryShadowBind()
     {
         StartCoroutine(BindCooldownRoutine());
-
-        // 1. 플레이어 애니메이션(Dark_BindCast)을 즉시 실행하라고 모든 유저에게 명령합니다.
         photonView.RPC("SyncShadowBindVisual", RpcTarget.All, bindDuration);
-
-        // 2. 애니메이션 길이만큼 대기한 뒤에 몬스터를 묶는 로직을 실행합니다.
         StartCoroutine(ExecuteBindAfterCast(bindCastDelay));
     }
 
-    // ⭐ 새로 추가된 구속 대기 코루틴
     IEnumerator ExecuteBindAfterCast(float delay)
     {
-        // 캐스팅 애니메이션 길이(예: 0.5초)만큼 기다립니다.
         yield return new WaitForSeconds(delay);
 
         float direction = isFacingRight ? 1f : -1f;
@@ -921,7 +922,6 @@ public class PlayerController : MonoBehaviourPun
             PhotonView objPV = hit.GetComponent<PhotonView>();
             if (objPV != null)
             {
-                // 여기서 몬스터의 ApplyBind가 실행되며, 이동 정지와 Chains_Appear가 동시에 발생합니다!
                 photonView.RPC("SyncShadowBind", RpcTarget.All, objPV.ViewID, bindDuration, hit.transform.position);
             }
         }
@@ -1071,7 +1071,6 @@ public class PlayerController : MonoBehaviourPun
     {
         if (!photonView.IsMine) return;
 
-        // 무적일 때 데미지를 무시했다는 로그 출력
         if (isInvincible)
         {
             Debug.Log("🛡️ [플레이어 무적] 적의 공격을 회피/방어했습니다!");
@@ -1082,7 +1081,6 @@ public class PlayerController : MonoBehaviourPun
 
         currentHealth -= damage;
 
-        // 실제로 데미지를 입었을 때의 로그 출력
         Debug.Log($"🩸 [플레이어 피격] 데미지: {damage} / 남은 체력: {currentHealth}/{maxHealth}");
 
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
