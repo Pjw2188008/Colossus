@@ -46,6 +46,12 @@ public class PlayerController : MonoBehaviourPun
     public GameObject iaijutsuEffectPrefab;
     [Tooltip("숫자를 올리면 이펙트가 위에서, 내리면 아래에서 터집니다.")]
     public float iaijutsuYOffset = 1.0f;
+
+    [Tooltip("발도 타격 박스(보라색 네모)의 위아래 높이입니다.")]
+    public float iaijutsuHitboxHeight = 3.0f;
+    [Tooltip("돌진한 거리 앞뒤로 추가할 넉넉한 타격 너비입니다.")]
+    public float iaijutsuExtraWidth = 2.0f;
+
     private bool canIaijutsu = true;
     private bool isIaijutsu = false;
 
@@ -493,21 +499,23 @@ public class PlayerController : MonoBehaviourPun
         isIaijutsu = true;
         isInvincible = true;
 
-        // 1. 발도 준비 단계 (정지 상태로 대기)
         rb.velocity = Vector2.zero;
-        anim.SetTrigger("doIaijutsuPrep");
 
-        yield return new WaitForSeconds(iaijutsuPrepTime);
+        // ⭐ 핵심 수정 1: 나 자신뿐만 아니라 다른 플레이어 화면에서도 준비 애니메이션이 나오도록 RPC 호출!
+        photonView.RPC("SyncIaijutsuPrep", RpcTarget.All);
 
-        // 2. 플레이어 숨기기 RPC (투명화)
+        yield return null;
+
+        float actualPrepTime = anim.GetCurrentAnimatorStateInfo(0).length;
+
+        yield return new WaitForSeconds(actualPrepTime);
+
         photonView.RPC("SyncPlayerVisibility", RpcTarget.All, false);
 
-        // 3. 물리 및 레이어 설정 (무적 회피)
         rb.gravityScale = 0f;
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
         SetIgnoreEnemyLayer(true);
 
-        // 4. 돌진 경로 및 이펙트 계산
         float direction = isFacingRight ? 1f : -1f;
         Vector3 startPos = transform.position;
         Vector3 expectedEndPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
@@ -515,31 +523,29 @@ public class PlayerController : MonoBehaviourPun
 
         float angle = isFacingRight ? 0f : 180f;
 
-        // ⭐ 핵심 수정: 이펙트 지속시간(iaijutsuDuration)을 함께 전달합니다.
         photonView.RPC("SyncIaijutsuSlashVFX", RpcTarget.All, midPoint, angle, iaijutsuDuration);
 
-        // 5. 실제 돌진 실행
         rb.velocity = new Vector2(direction * iaijutsuDashPower, 0f);
 
-        yield return new WaitForSeconds(iaijutsuDuration); // 돌진 완료까지 대기
+        yield return new WaitForSeconds(iaijutsuDuration);
 
-        // 6. 돌진 제동 및 물리 원복
         rb.velocity = Vector2.zero;
         rb.gravityScale = originalGravity;
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
         SetIgnoreEnemyLayer(false);
 
-        // 7. 플레이어 다시 보이기 및 납도 애니메이션 재생
         photonView.RPC("SyncPlayerVisibility", RpcTarget.All, true);
-        anim.SetTrigger("doIaijutsuEnd");
+
+        // ⭐ 핵심 수정 2: 납도 애니메이션도 모두에게 보이도록 RPC 호출!
+        photonView.RPC("SyncIaijutsuEnd", RpcTarget.All);
 
         isIaijutsu = false;
         isInvincible = false;
 
-        // 8. 일섬 데미지 판정 폭발!
         Vector3 endPos = transform.position;
         Vector2 boxCenter = (startPos + endPos) / 2f;
-        Vector2 boxSize = new Vector2(Mathf.Abs(endPos.x - startPos.x) + 2f, 3f);
+        Vector2 boxSize = new Vector2(Mathf.Abs(endPos.x - startPos.x) + iaijutsuExtraWidth, iaijutsuHitboxHeight);
+
         Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, boxSize, 0f, enemyLayer);
 
         if (hitEnemies.Length > 0 && impulseSource != null)
@@ -563,7 +569,6 @@ public class PlayerController : MonoBehaviourPun
         if (playerNameText != null) playerNameText.enabled = isVisible;
     }
 
-    // ⭐ 핵심 수정: 파라미터에 duration이 추가되었고, 생성 즉시 파괴 타이머가 돕니다. ⭐
     [PunRPC]
     void SyncIaijutsuSlashVFX(Vector3 midPoint, float zRotation, float duration)
     {
@@ -571,10 +576,21 @@ public class PlayerController : MonoBehaviourPun
         {
             GameObject fx = Instantiate(iaijutsuEffectPrefab, midPoint, Quaternion.identity);
             fx.transform.rotation = Quaternion.Euler(0, 0, zRotation);
-
-            // 발도 돌진 시간이 끝나는 즉시 이펙트를 화면에서 깔끔하게 삭제합니다!
             Destroy(fx, duration);
         }
+    }
+
+    // ⭐ 핵심 수정 3: 애니메이션 동기화를 위한 새로운 RPC 함수들 ⭐
+    [PunRPC]
+    void SyncIaijutsuPrep()
+    {
+        if (anim != null) anim.SetTrigger("doIaijutsuPrep");
+    }
+
+    [PunRPC]
+    void SyncIaijutsuEnd()
+    {
+        if (anim != null) anim.SetTrigger("doIaijutsuEnd");
     }
 
     // ==========================================
@@ -1334,32 +1350,45 @@ public class PlayerController : MonoBehaviourPun
 
     private void OnDrawGizmos()
     {
-        Gizmos.color = Color.green; Gizmos.DrawLine(transform.position, transform.position + Vector3.down * groundCheckDistance);
+        // 1. 바닥 체크 (초록색)
+        Gizmos.color = Color.green;
+        Gizmos.DrawLine(transform.position, transform.position + Vector3.down * groundCheckDistance);
 
+        // 2. 상호작용 및 에너지 폭발 범위 (노란색, 청록색)
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
         Gizmos.color = Color.yellow; Gizmos.DrawWireCube(boxCenter, flashBoxSize);
         Gizmos.color = Color.cyan; Gizmos.DrawWireCube(boxCenter, grabBoxSize);
 
+        // 3. 일반 공격 범위 (빨간색)
         Vector2 attackBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
         Gizmos.color = Color.red; Gizmos.DrawWireCube(attackBoxCenter, attackBoxSize);
 
+        // 4. 그림자 구속 범위 (자홍색)
         Gizmos.color = Color.magenta;
         Vector2 bindBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? bindOffset.x : -bindOffset.x, bindOffset.y);
         Gizmos.DrawWireCube(bindBoxCenter, bindBoxSize);
 
-        Gizmos.color = new Color(0.6f, 0f, 1f);
+        // ==========================================
+        // ⭐ 5. 그림자 발도 타격 범위 (보라색 박스) ⭐
+        // ==========================================
+        Gizmos.color = new Color(0.6f, 0f, 1f, 0.8f); // 진한 보라색
 
         float direction = isFacingRight ? 1f : -1f;
 
-        Vector3 startPos = transform.position + new Vector3(0f, iaijutsuYOffset, 0f);
+        // 돌진 시작 위치와 예상 도착 위치 계산
+        Vector3 iaijutsuStartPos = transform.position;
+        Vector3 iaijutsuEndPos = iaijutsuStartPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
 
-        Vector3 endPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
+        // 실제 데미지가 들어가는 거대한 타격 박스 (Hitbox) 계산
+        Vector2 iaiBoxCenter = (iaijutsuStartPos + iaijutsuEndPos) / 2f;
+        Vector2 iaiBoxSize = new Vector2(Mathf.Abs(iaijutsuEndPos.x - iaijutsuStartPos.x) + iaijutsuExtraWidth, iaijutsuHitboxHeight);
 
-        Vector3 midPoint = (startPos + endPos) / 2f;
+        // 씬(Scene) 창에 보라색 네모 박스 그리기!
+        Gizmos.DrawWireCube(iaiBoxCenter, iaiBoxSize);
 
-        Gizmos.DrawLine(startPos, endPos);
-
-        Gizmos.DrawWireSphere(midPoint, 0.3f);
+        // 돌진 경로 중앙점(이펙트가 뜨는 위치)에 작은 구슬 그리기
+        Vector3 midPoint = (iaijutsuStartPos + iaijutsuEndPos) / 2f + new Vector3(0f, iaijutsuYOffset, 0f);
+        Gizmos.DrawSphere(midPoint, 0.2f);
     }
 
     public void SetCheckpoint(Vector3 newPosition)

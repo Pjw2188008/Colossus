@@ -414,7 +414,9 @@ MonoBehaviour:
   iaijutsuDuration: 0.15
   iaijutsuDamage: 40
   iaijutsuEffectPrefab: {fileID: 405464112336892577, guid: 0a158a8fbe1f6794a8ec8a70c1e971b8, type: 3}
-  iaijutsuYOffset: 0.82
+  iaijutsuYOffset: 0.88
+  iaijutsuHitboxHeight: 3
+  iaijutsuExtraWidth: 2
   invincibleCooldown: 12
   invincibleDuration: 10
   lightInvincibleVFX: {fileID: 1439261642027452129}
@@ -425,7 +427,7 @@ MonoBehaviour:
   bindCooldown: 8
   bindDuration: 5
   bindCastDelay: 0.5
-  bindBoxSize: {x: 3.71, y: 2.9}
+  bindBoxSize: {x: 3.83, y: 2.9}
   bindOffset: {x: 1.2, y: 0.47}
   bindableLayer:
     serializedVersion: 2
@@ -686,6 +688,9 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 0
     Name: doTeleport
+  - Type: 9
+    SynchronizeType: 0
+    Name: doIaijutsuPrep
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0
