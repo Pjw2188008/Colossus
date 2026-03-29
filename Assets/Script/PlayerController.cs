@@ -39,6 +39,7 @@ public class PlayerController : MonoBehaviourPun
 
     [Header("그림자 발도 (Q + 좌클릭)")]
     public float iaijutsuCooldown = 5.0f;
+    public float iaijutsuPrepTime = 0.3f;
     public float iaijutsuDashPower = 40f;
     public float iaijutsuDuration = 0.15f;
     public int iaijutsuDamage = 40;
@@ -52,10 +53,9 @@ public class PlayerController : MonoBehaviourPun
     public float invincibleCooldown = 12.0f;
     public float invincibleDuration = 2.0f;
 
-    // ⭐ 기존 shieldEffect 삭제 및 새 이펙트 변수 추가!
-    public GameObject lightInvincibleVFX; // 빛 캐릭터 전용 무적 이펙트
-    public GameObject darkInvincibleVFX;  // 어둠 캐릭터 전용 무적 이펙트
-    private GameObject currentInvincibleVFX; // 현재 활성화된 무적 이펙트
+    public GameObject lightInvincibleVFX;
+    public GameObject darkInvincibleVFX;
+    private GameObject currentInvincibleVFX;
 
     public bool isInvincible = false;
     private bool canInvincible = true;
@@ -248,22 +248,18 @@ public class PlayerController : MonoBehaviourPun
                 }
             }
 
-            // ⭐⭐⭐ 무적 이펙트 자동 세팅 로직 ⭐⭐⭐
             if (isLightPlayer)
             {
-                // 빛 캐릭터일 때
                 if (darkInvincibleVFX != null) darkInvincibleVFX.SetActive(false);
                 currentInvincibleVFX = lightInvincibleVFX;
             }
             else
             {
-                // 어둠 캐릭터일 때
                 if (lightInvincibleVFX != null) lightInvincibleVFX.SetActive(false);
                 currentInvincibleVFX = darkInvincibleVFX;
             }
         }
 
-        // 시작할 때는 이펙트가 꺼져있도록 설정
         if (currentInvincibleVFX != null)
             currentInvincibleVFX.SetActive(false);
 
@@ -475,7 +471,7 @@ public class PlayerController : MonoBehaviourPun
     }
 
     // ==========================================
-    // ⭐ 스킬: 그림자 발도 (Q + 좌클릭) 
+    // ⭐ 스킬: 그림자 발도 (Q + 좌클릭) 수정됨
     // ==========================================
     void TryIaijutsu()
     {
@@ -497,89 +493,88 @@ public class PlayerController : MonoBehaviourPun
         isIaijutsu = true;
         isInvincible = true;
 
-        float direction = isFacingRight ? 1f : -1f;
-        Vector3 startPos = transform.position;
+        // 1. 발도 준비 단계 (정지 상태로 대기)
+        rb.velocity = Vector2.zero;
+        anim.SetTrigger("doIaijutsuPrep");
 
-        Vector3 expectedEndPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
+        yield return new WaitForSeconds(iaijutsuPrepTime);
 
-        Vector3 midPoint = (startPos + expectedEndPos) / 2f + new Vector3(0f, iaijutsuYOffset, 0f);
+        // 2. 플레이어 숨기기 RPC (투명화)
+        photonView.RPC("SyncPlayerVisibility", RpcTarget.All, false);
 
-        photonView.RPC("SyncIaijutsuVisual", RpcTarget.All, iaijutsuDuration, midPoint);
-
+        // 3. 물리 및 레이어 설정 (무적 회피)
         rb.gravityScale = 0f;
-
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, true);
         SetIgnoreEnemyLayer(true);
 
+        // 4. 돌진 경로 및 이펙트 계산
+        float direction = isFacingRight ? 1f : -1f;
+        Vector3 startPos = transform.position;
+        Vector3 expectedEndPos = startPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
+        Vector3 midPoint = (startPos + expectedEndPos) / 2f + new Vector3(0f, iaijutsuYOffset, 0f);
+
+        float angle = isFacingRight ? 0f : 180f;
+
+        // ⭐ 핵심 수정: 이펙트 지속시간(iaijutsuDuration)을 함께 전달합니다.
+        photonView.RPC("SyncIaijutsuSlashVFX", RpcTarget.All, midPoint, angle, iaijutsuDuration);
+
+        // 5. 실제 돌진 실행
         rb.velocity = new Vector2(direction * iaijutsuDashPower, 0f);
 
-        yield return new WaitForSeconds(iaijutsuDuration);
+        yield return new WaitForSeconds(iaijutsuDuration); // 돌진 완료까지 대기
 
+        // 6. 돌진 제동 및 물리 원복
         rb.velocity = Vector2.zero;
         rb.gravityScale = originalGravity;
-
         Physics2D.IgnoreLayerCollision(playerLayerIndex, wallLayerIndex, false);
         SetIgnoreEnemyLayer(false);
+
+        // 7. 플레이어 다시 보이기 및 납도 애니메이션 재생
+        photonView.RPC("SyncPlayerVisibility", RpcTarget.All, true);
+        anim.SetTrigger("doIaijutsuEnd");
 
         isIaijutsu = false;
         isInvincible = false;
 
+        // 8. 일섬 데미지 판정 폭발!
         Vector3 endPos = transform.position;
         Vector2 boxCenter = (startPos + endPos) / 2f;
         Vector2 boxSize = new Vector2(Mathf.Abs(endPos.x - startPos.x) + 2f, 3f);
-
         Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, boxSize, 0f, enemyLayer);
 
         if (hitEnemies.Length > 0 && impulseSource != null)
-        {
             impulseSource.GenerateImpulse(new Vector3(direction * finishHitShakeForce, 0f, 0f));
-        }
 
         foreach (Collider2D enemy in hitEnemies)
         {
             DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
-            if (dummy != null)
-            {
-                Debug.Log($"🗡️ [그림자 발도] {enemy.gameObject.name} 일섬! (데미지: {iaijutsuDamage})");
-                dummy.TakeDamage(iaijutsuDamage);
-            }
-
+            if (dummy != null) dummy.TakeDamage(iaijutsuDamage);
             SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
-            if (simpleMonster != null)
-            {
-                Debug.Log($"🗡️ [그림자 발도] {enemy.gameObject.name} 일섬! (데미지: {iaijutsuDamage})");
-                simpleMonster.TakeDamage(iaijutsuDamage);
-            }
+            if (simpleMonster != null) simpleMonster.TakeDamage(iaijutsuDamage);
         }
     }
 
     [PunRPC]
-    void SyncIaijutsuVisual(float duration, Vector3 midPoint)
+    void SyncPlayerVisibility(bool isVisible)
     {
-        StartCoroutine(HidePlayerRoutine(duration));
+        SpriteRenderer mySr = GetComponent<SpriteRenderer>();
+        if (mySr != null) mySr.enabled = isVisible;
+        if (auraSprite != null) auraSprite.enabled = isVisible;
+        if (playerNameText != null) playerNameText.enabled = isVisible;
+    }
 
+    // ⭐ 핵심 수정: 파라미터에 duration이 추가되었고, 생성 즉시 파괴 타이머가 돕니다. ⭐
+    [PunRPC]
+    void SyncIaijutsuSlashVFX(Vector3 midPoint, float zRotation, float duration)
+    {
         if (iaijutsuEffectPrefab != null)
         {
             GameObject fx = Instantiate(iaijutsuEffectPrefab, midPoint, Quaternion.identity);
+            fx.transform.rotation = Quaternion.Euler(0, 0, zRotation);
 
-            float randomAngle = Random.Range(-10f, 10f);
-            fx.transform.rotation = Quaternion.Euler(0, 0, randomAngle);
+            // 발도 돌진 시간이 끝나는 즉시 이펙트를 화면에서 깔끔하게 삭제합니다!
+            Destroy(fx, duration);
         }
-    }
-
-    IEnumerator HidePlayerRoutine(float duration)
-    {
-        SpriteRenderer mySr = GetComponent<SpriteRenderer>();
-
-        if (mySr != null) mySr.enabled = false;
-        if (auraSprite != null) auraSprite.enabled = false;
-        if (playerNameText != null) playerNameText.enabled = false;
-
-        yield return new WaitForSeconds(duration);
-
-        if (mySr != null) mySr.enabled = true;
-        if (auraSprite != null) auraSprite.enabled = true;
-        if (playerNameText != null) playerNameText.enabled = true;
     }
 
     // ==========================================
@@ -762,7 +757,6 @@ public class PlayerController : MonoBehaviourPun
         canDash = true;
     }
 
-    // ⭐ 무적 스킬 시전 시 로그 추가 구역
     void TryInvincibility()
     {
         string skillName = canUseEnergyBurst ? "빛의 보호막" : "그림자 잠행";
@@ -789,7 +783,6 @@ public class PlayerController : MonoBehaviourPun
         StartCoroutine(InvincibleRoutine(duration));
     }
 
-    // ⭐ 수정됨: 새롭게 설정된 구체 이펙트를 켜고 끕니다.
     IEnumerator InvincibleRoutine(float duration)
     {
         isInvincible = true;
@@ -810,9 +803,6 @@ public class PlayerController : MonoBehaviourPun
         if (auraLight != null) auraLight.intensity = origIntensity;
     }
 
-    // ==========================================
-    // ⭐ 스킬: 그림자 교환 (Q+R) 
-    // ==========================================
     void TryShadowSwap()
     {
         StartCoroutine(SwapCooldownRoutine());
@@ -899,9 +889,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ==========================================
-    // ⭐ 스킬: 그림자 구속 (Q)
-    // ==========================================
     void TryShadowBind()
     {
         StartCoroutine(BindCooldownRoutine());
@@ -1066,7 +1053,6 @@ public class PlayerController : MonoBehaviourPun
             burstLight.intensity = 0f;
     }
 
-    // ⭐ 플레이어 피격 시 로그 출력 구역
     public void TakeDamage(int damage)
     {
         if (!photonView.IsMine) return;
