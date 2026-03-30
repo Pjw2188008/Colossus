@@ -41,7 +41,11 @@ public class PlayerController : MonoBehaviourPun
     public float iaijutsuCooldown = 5.0f;
     public float iaijutsuPrepTime = 0.3f;
     public float iaijutsuDashPower = 40f;
+
+    [Range(0.05f, 0.5f)]
+    [Tooltip("발도 돌진 시간 (지속시간). 길어질수록 더 멀리 날아갑니다!")]
     public float iaijutsuDuration = 0.15f;
+
     public int iaijutsuDamage = 40;
     public GameObject iaijutsuEffectPrefab;
     [Tooltip("숫자를 올리면 이펙트가 위에서, 내리면 아래에서 터집니다.")]
@@ -88,6 +92,9 @@ public class PlayerController : MonoBehaviourPun
     public float flashIntensity = 5.0f;
     public float flashRadius = 6.0f;
     private bool isESkillUsed = false;
+
+    // ⭐ 에너지 폭발 애니메이션 보호를 위한 변수
+    private bool isBursting = false;
 
     [Header("그림자 교환(Q+R) 설정")]
     public float swapCooldown = 15.0f;
@@ -324,7 +331,8 @@ public class PlayerController : MonoBehaviourPun
         bool isHoldingE = (canUseEnergyBurst && Input.GetKey(KeyCode.E));
         bool isHoldingQ = (!canUseEnergyBurst && Input.GetKey(KeyCode.Q));
 
-        if (canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu)
+        // ⭐ isBursting 중에는 다른 행동 차단
+        if (canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu && !isBursting)
         {
             if (isHoldingE)
             {
@@ -351,7 +359,7 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
-        if (canUseEnergyBurst && !isGrounded && !isAnchored && !isDashing && !isIaijutsu)
+        if (canUseEnergyBurst && !isGrounded && !isAnchored && !isDashing && !isIaijutsu && !isBursting)
         {
             if (Input.GetKey(KeyCode.G) && currentHoverTime > 0)
             {
@@ -364,7 +372,7 @@ public class PlayerController : MonoBehaviourPun
         else
             isHovering = false;
 
-        if (!canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu)
+        if (!canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu && !isBursting)
         {
             if (isHoldingQ)
             {
@@ -402,7 +410,7 @@ public class PlayerController : MonoBehaviourPun
             return;
         }
 
-        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded && !isIaijutsu)
+        if (canUseAnchor && Input.GetKeyDown(KeyCode.F) && !isAnchored && !isGrounded && !isIaijutsu && !isBursting)
         {
             Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
             Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, grabBoxSize, 0f, anchorLayer);
@@ -411,7 +419,8 @@ public class PlayerController : MonoBehaviourPun
 
         if (isDashing && Input.GetButtonDown("Jump")) { CancelDash(); CheckSurroundings(); }
 
-        if (isDashing || isIaijutsu) return;
+        // ⭐ isBursting 중에는 입력 무시
+        if (isDashing || isIaijutsu || isBursting) return;
 
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
@@ -476,9 +485,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ==========================================
-    // ⭐ 스킬: 그림자 발도 (Q + 좌클릭) 수정됨
-    // ==========================================
     void TryIaijutsu()
     {
         if (isAttacking) CancelAttack();
@@ -501,7 +507,6 @@ public class PlayerController : MonoBehaviourPun
 
         rb.velocity = Vector2.zero;
 
-        // ⭐ 핵심 수정 1: 나 자신뿐만 아니라 다른 플레이어 화면에서도 준비 애니메이션이 나오도록 RPC 호출!
         photonView.RPC("SyncIaijutsuPrep", RpcTarget.All);
 
         yield return null;
@@ -536,7 +541,6 @@ public class PlayerController : MonoBehaviourPun
 
         photonView.RPC("SyncPlayerVisibility", RpcTarget.All, true);
 
-        // ⭐ 핵심 수정 2: 납도 애니메이션도 모두에게 보이도록 RPC 호출!
         photonView.RPC("SyncIaijutsuEnd", RpcTarget.All);
 
         isIaijutsu = false;
@@ -580,7 +584,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ 핵심 수정 3: 애니메이션 동기화를 위한 새로운 RPC 함수들 ⭐
     [PunRPC]
     void SyncIaijutsuPrep()
     {
@@ -687,9 +690,6 @@ public class PlayerController : MonoBehaviourPun
         canUltimate = true;
     }
 
-    // ==========================================
-    // 아래는 기존 기타 충돌 및 물리 로직
-    // ==========================================
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (!photonView.IsMine) return;
@@ -1008,6 +1008,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ==========================================
+    // ⭐ 완전 수정됨: E키 에너지 폭발 (전체 애니메이션 보장 & 타이밍 싱크)
+    // ==========================================
     void TryEnergyBurst()
     {
         if (isAttacking) CancelAttack();
@@ -1017,8 +1020,23 @@ public class PlayerController : MonoBehaviourPun
     IEnumerator EnergyBurstRoutine()
     {
         canBurst = false;
+
+        // ⭐ 스킬을 쓰는 동안 이동 불가 상태로 만듭니다. (애니메이션 씹힘 방지!)
+        isBursting = true;
+        rb.velocity = Vector2.zero;
+
         photonView.RPC("SyncBurstVisual", RpcTarget.All, burstDuration);
 
+        yield return null;
+
+        // 실제 애니메이션 길이를 알아냅니다.
+        float actualAnimTime = 0.5f;
+        if (anim != null) actualAnimTime = anim.GetCurrentAnimatorStateInfo(0).length;
+
+        // ⭐ 1. 도트가 폭발하는 4프레임(약 75% 지점)까지 대기합니다.
+        yield return new WaitForSeconds(actualAnimTime * 0.75f);
+
+        // ⭐ 2. 정확히 도트가 폭발하는 순간에 안개와 기믹들을 작동시킵니다!
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
 
         Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
@@ -1045,6 +1063,12 @@ public class PlayerController : MonoBehaviourPun
                 fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
+        // ⭐ 3. 폭발 후 남은 25%의 여운 애니메이션이 완전히 끝날 때까지 얌전히 기다려줍니다!
+        yield return new WaitForSeconds(actualAnimTime * 0.25f);
+
+        // 애니메이션이 완전히 다 끝났으니 다시 움직일 수 있게 풀어줍니다.
+        isBursting = false;
+
         yield return new WaitForSeconds(burstCooldown);
         canBurst = true;
     }
@@ -1057,6 +1081,16 @@ public class PlayerController : MonoBehaviourPun
 
     IEnumerator BurstVisualCoroutine(float duration)
     {
+        if (anim != null) anim.SetTrigger("doEnergyBurst");
+
+        yield return null;
+        float actualAnimTime = 0.5f;
+        if (anim != null) actualAnimTime = anim.GetCurrentAnimatorStateInfo(0).length;
+
+        // 도트가 폭발하는 4프레임(약 75% 지점)까지 대기합니다.
+        yield return new WaitForSeconds(actualAnimTime * 0.75f);
+
+        // 안개가 걷히는 것과 완벽하게 동시에 빛(Light)이 펑! 터집니다.
         if (burstLight != null)
         {
             burstLight.intensity = flashIntensity;
@@ -1266,7 +1300,9 @@ public class PlayerController : MonoBehaviourPun
         if (isAnchored) { rb.velocity = Vector2.zero; return; }
         if (isAttacking && !isLunging) return;
         if (isLunging) return;
-        if (isDashing || isIaijutsu) return;
+
+        // ⭐ isBursting 상태일 때도 공중/지상에서 물리적 이동을 막습니다!
+        if (isDashing || isIaijutsu || isBursting) return;
 
         if (isHovering)
         {
@@ -1332,6 +1368,8 @@ public class PlayerController : MonoBehaviourPun
         anim.SetBool("isRunning", horizontalInput != 0 && isGrounded && !isAttacking);
         anim.SetBool("isGrounded", isGrounded);
         anim.SetFloat("yVelocity", rb.velocity.y);
+
+        anim.SetBool("isHovering", isHovering);
     }
 
     void Flip()

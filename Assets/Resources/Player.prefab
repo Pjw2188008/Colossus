@@ -434,7 +434,7 @@ MonoBehaviour:
     m_Bits: 6144
   burstLight: {fileID: 1626277967666415799}
   burstCooldown: 3
-  burstDuration: 0.2
+  burstDuration: 0.5
   flashIntensity: 5
   flashRadius: 2
   swapCooldown: 15
@@ -453,7 +453,7 @@ MonoBehaviour:
   afterImagePrefab: {fileID: 2340097832873178271, guid: 5b16847c478d4424886881dc3d33d0cd, type: 3}
   afterImageInterval: 0.05
   interactionOffset: {x: 0, y: 0.5}
-  flashBoxSize: {x: 3.84, y: 3.41}
+  flashBoxSize: {x: 3.9, y: 3.41}
   grabBoxSize: {x: 1.37, y: 7.65}
   ghostLayer:
     serializedVersion: 2
@@ -694,6 +694,12 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 0
     Name: doIaijutsuEnd
+  - Type: 4
+    SynchronizeType: 0
+    Name: isHovering
+  - Type: 9
+    SynchronizeType: 0
+    Name: doEnergyBurst
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0
