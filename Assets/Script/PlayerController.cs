@@ -92,7 +92,6 @@ public class PlayerController : MonoBehaviourPun
     public float flashIntensity = 5.0f;
     public float flashRadius = 6.0f;
 
-    // ⭐ 새로 추가된 타이밍 조절 변수 ⭐
     [Tooltip("E키를 누르고 조명이 터지기 전까지 기를 모으는 시간(초)")]
     public float burstChargeTime = 0.2f;
     [Tooltip("조명이 터진 후 캐릭터가 멈춰서 여운을 남기는 시간(초)")]
@@ -165,6 +164,9 @@ public class PlayerController : MonoBehaviourPun
     private int comboStep = 0;
     private bool canCombo = false;
     private bool canBurst = true;
+
+    // ⭐ 마구잡이 연타를 부드러운 콤보로 이어주는 선입력 변수!
+    private bool attackInputBuffered = false;
 
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
@@ -291,23 +293,16 @@ public class PlayerController : MonoBehaviourPun
                 vcam.gameObject.SetActive(true);
                 framingTransposer = vcam.GetCinemachineComponent<CinemachineFramingTransposer>();
 
-                // ⭐ [수정됨] 이 부분이 새로 추가된 "초기 카메라 가두기 자동 설정" 코드입니다! ⭐
                 CinemachineConfiner2D confiner = vcam.GetComponent<CinemachineConfiner2D>();
                 if (confiner != null)
                 {
-                    // 방장(빛)이면 P1 방을, 아니면 P2 방을 목표로 잡습니다. (이름이 정확히 일치해야 합니다!)
                     string targetBoundsName = photonView.Owner.IsMasterClient ? "CameraBounds_P1_Tutorial" : "CameraBounds_P2_Tutorial";
                     GameObject boundsObj = GameObject.Find(targetBoundsName);
 
                     if (boundsObj != null)
                     {
-                        // Composite Collider 2D를 가져와서 카메라에 씌워줍니다.
                         confiner.m_BoundingShape2D = boundsObj.GetComponent<CompositeCollider2D>();
-                        confiner.InvalidateCache(); // 즉시 적용
-                    }
-                    else
-                    {
-                        Debug.LogWarning($"[카메라 세팅] 맵에서 '{targetBoundsName}' 오브젝트를 찾을 수 없습니다! 이름을 확인해주세요.");
+                        confiner.InvalidateCache();
                     }
                 }
             }
@@ -356,7 +351,6 @@ public class PlayerController : MonoBehaviourPun
         bool isHoldingE = (canUseEnergyBurst && Input.GetKey(KeyCode.E));
         bool isHoldingQ = (!canUseEnergyBurst && Input.GetKey(KeyCode.Q));
 
-        // ⭐ isBursting 중에는 다른 행동 차단
         if (canUseEnergyBurst && !isAttacking && !isDashing && !isIaijutsu && !isBursting)
         {
             if (isHoldingE)
@@ -444,17 +438,33 @@ public class PlayerController : MonoBehaviourPun
 
         if (isDashing && Input.GetButtonDown("Jump")) { CancelDash(); CheckSurroundings(); }
 
-        // ⭐ isBursting 중에는 입력 무시
         if (isDashing || isIaijutsu || isBursting) return;
 
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && !Input.GetMouseButton(0))
-            CancelAttack();
+        // ⭐ 1. 마우스 왼쪽 버튼을 연타하면 일단 '선입력(예약)'을 걸어둡니다.
+        if (Input.GetMouseButtonDown(0) && !isAnchored && !isHoldingQ && !isHoldingE)
+        {
+            attackInputBuffered = true;
+        }
 
-        if (Input.GetMouseButton(0) && !isAnchored && !isHoldingQ && !isHoldingE)
-            HandleAttackInput();
+        // ⭐ 2. 만약 공격을 예약해뒀다면?
+        if (attackInputBuffered)
+        {
+            // 공격 중이 아니거나, 애니메이션에서 콤보가 열린 타이밍이라면 즉시 공격 발동!
+            if (!isAttacking || canCombo)
+            {
+                attackInputBuffered = false; // 선입력 소모
+                HandleAttackInput();
+            }
+        }
+
+        // ⭐ 3. 콤보 중 방향키를 누르면 콤보가 끊기게 (단, 미리 다음 공격을 예약해둔 상태면 안 끊김)
+        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && !attackInputBuffered)
+        {
+            CancelAttack();
+        }
 
         if (Input.GetButtonDown("Jump"))
         {
@@ -621,9 +631,6 @@ public class PlayerController : MonoBehaviourPun
         if (anim != null) anim.SetTrigger("doIaijutsuEnd");
     }
 
-    // ==========================================
-    // ⭐ 스킬: 궁극기 (E + 좌클릭)
-    // ==========================================
     void TrySummonUltimate()
     {
         isUltimateSummoned = true;
@@ -1013,29 +1020,23 @@ public class PlayerController : MonoBehaviourPun
             DummyEnemy dummy = targetPV.GetComponent<DummyEnemy>();
             if (dummy != null)
             {
-                Debug.Log($"⛓️ [그림자 구속] {targetPV.gameObject.name} 속박! (시간: {duration}초)");
                 dummy.ApplyBind(duration, exactPos);
             }
 
             SimpleMonster simpleMonster = targetPV.GetComponent<SimpleMonster>();
             if (simpleMonster != null)
             {
-                Debug.Log($"⛓️ [그림자 구속] {targetPV.gameObject.name} 속박! (시간: {duration}초)");
                 simpleMonster.ApplyBind(duration, exactPos);
             }
 
             BindableObject bindable = targetPV.GetComponent<BindableObject>();
             if (bindable != null)
             {
-                Debug.Log($"⛓️ [그림자 구속] {targetPV.gameObject.name} 속박! (오브젝트)");
                 bindable.ApplyBind(duration, exactPos);
             }
         }
     }
 
-    // ==========================================
-    // ⭐ 완전 수정됨: E키 에너지 폭발 (기획자 직접 타이밍 조절 방식)
-    // ==========================================
     void TryEnergyBurst()
     {
         if (isAttacking) CancelAttack();
@@ -1046,16 +1047,13 @@ public class PlayerController : MonoBehaviourPun
     {
         canBurst = false;
 
-        // ⭐ 스킬을 쓰는 동안 이동 불가 상태로 만듭니다.
         isBursting = true;
         rb.velocity = Vector2.zero;
 
         photonView.RPC("SyncBurstVisual", RpcTarget.All, burstDuration);
 
-        // ⭐ 1. 인스펙터에서 설정한 '기 모으는 시간'만큼 대기합니다.
         yield return new WaitForSeconds(burstChargeTime);
 
-        // ⭐ 2. 정확히 도트가 폭발하는 순간에 안개와 기믹들을 작동시킵니다!
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
 
         Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
@@ -1082,10 +1080,8 @@ public class PlayerController : MonoBehaviourPun
                 fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
-        // ⭐ 3. 폭발 후 '여운 시간'만큼 대기하여 애니메이션이 끝까지 재생되게 보호합니다!
         yield return new WaitForSeconds(burstRecoveryTime);
 
-        // 애니메이션이 완전히 다 끝났으니 다시 움직일 수 있게 풀어줍니다.
         isBursting = false;
 
         yield return new WaitForSeconds(burstCooldown);
@@ -1102,10 +1098,8 @@ public class PlayerController : MonoBehaviourPun
     {
         if (anim != null) anim.SetTrigger("doEnergyBurst");
 
-        // 기 모으는 시간 대기
         yield return new WaitForSeconds(burstChargeTime);
 
-        // 안개가 걷히는 것과 완벽하게 동시에 빛(Light)이 펑! 터집니다.
         if (burstLight != null)
         {
             burstLight.intensity = flashIntensity;
@@ -1124,15 +1118,12 @@ public class PlayerController : MonoBehaviourPun
 
         if (isInvincible)
         {
-            Debug.Log("🛡️ [플레이어 무적] 적의 공격을 회피/방어했습니다!");
             return;
         }
 
         if (isHitCooldown) return;
 
         currentHealth -= damage;
-
-        Debug.Log($"🩸 [플레이어 피격] 데미지: {damage} / 남은 체력: {currentHealth}/{maxHealth}");
 
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
 
@@ -1214,8 +1205,21 @@ public class PlayerController : MonoBehaviourPun
         rb.gravityScale = originalGravity;
     }
 
-    public void EnableCombo() { canCombo = true; }
-    public void FinishAttack() { isAttacking = false; isLunging = false; canCombo = false; comboStep = 0; }
+    // ⭐ 중복 방지 타이머는 지우고 애니메이션 타이밍을 믿도록 심플하게 수정!
+    public void EnableCombo()
+    {
+        canCombo = true;
+    }
+
+    // ⭐ 공격 종료 시 선입력 변수도 깨끗하게 지워줍니다.
+    public void FinishAttack()
+    {
+        isAttacking = false;
+        isLunging = false;
+        canCombo = false;
+        comboStep = 0;
+        attackInputBuffered = false;
+    }
 
     public void TriggerAttack()
     {
@@ -1242,14 +1246,12 @@ public class PlayerController : MonoBehaviourPun
                     DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
                     if (dummy != null)
                     {
-                        Debug.Log($"⚔️ [일반 공격] {enemy.gameObject.name} 명중! (데미지: 5)");
                         dummy.TakeDamage(5);
                     }
 
                     SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
                     if (simpleMonster != null)
                     {
-                        Debug.Log($"⚔️ [일반 공격] {enemy.gameObject.name} 명중! (데미지: 5)");
                         simpleMonster.TakeDamage(5);
                     }
 
@@ -1271,6 +1273,7 @@ public class PlayerController : MonoBehaviourPun
             isAttacking = true;
             comboStep = 1;
             canCombo = false;
+
             rb.velocity = new Vector2(0f, rb.velocity.y);
 
             anim.ResetTrigger("doAttack2");
@@ -1285,6 +1288,7 @@ public class PlayerController : MonoBehaviourPun
             {
                 canCombo = false;
                 comboStep = 2;
+
                 StartCoroutine(AttackLungeRoutine(direction));
 
                 anim.ResetTrigger("doAttack1");
@@ -1297,6 +1301,7 @@ public class PlayerController : MonoBehaviourPun
             {
                 canCombo = false;
                 comboStep = 3;
+
                 rb.velocity = new Vector2(0f, rb.velocity.y);
 
                 anim.ResetTrigger("doAttack1");
@@ -1316,7 +1321,6 @@ public class PlayerController : MonoBehaviourPun
         if (isAttacking && !isLunging) return;
         if (isLunging) return;
 
-        // ⭐ isBursting 상태일 때도 공중/지상에서 물리적 이동을 막습니다!
         if (isDashing || isIaijutsu || isBursting) return;
 
         if (isHovering)
@@ -1352,6 +1356,7 @@ public class PlayerController : MonoBehaviourPun
         isLunging = false;
         canCombo = false;
         comboStep = 0;
+        attackInputBuffered = false; // ⭐ 취소 시에도 선입력 지워주기
         anim.ResetTrigger("doAttack1");
         anim.ResetTrigger("doAttack2");
         anim.ResetTrigger("doAttack3");
@@ -1421,25 +1426,18 @@ public class PlayerController : MonoBehaviourPun
         Vector2 bindBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? bindOffset.x : -bindOffset.x, bindOffset.y);
         Gizmos.DrawWireCube(bindBoxCenter, bindBoxSize);
 
-        // ==========================================
-        // ⭐ 5. 그림자 발도 타격 범위 (보라색 박스) ⭐
-        // ==========================================
         Gizmos.color = new Color(0.6f, 0f, 1f, 0.8f); // 진한 보라색
 
         float direction = isFacingRight ? 1f : -1f;
 
-        // 돌진 시작 위치와 예상 도착 위치 계산
         Vector3 iaijutsuStartPos = transform.position;
         Vector3 iaijutsuEndPos = iaijutsuStartPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
 
-        // 실제 데미지가 들어가는 거대한 타격 박스 (Hitbox) 계산
         Vector2 iaiBoxCenter = (iaijutsuStartPos + iaijutsuEndPos) / 2f;
         Vector2 iaiBoxSize = new Vector2(Mathf.Abs(iaijutsuEndPos.x - iaijutsuStartPos.x) + iaijutsuExtraWidth, iaijutsuHitboxHeight);
 
-        // 씬(Scene) 창에 보라색 네모 박스 그리기!
         Gizmos.DrawWireCube(iaiBoxCenter, iaiBoxSize);
 
-        // 돌진 경로 중앙점(이펙트가 뜨는 위치)에 작은 구슬 그리기
         Vector3 midPoint = (iaijutsuStartPos + iaijutsuEndPos) / 2f + new Vector3(0f, iaijutsuYOffset, 0f);
         Gizmos.DrawSphere(midPoint, 0.2f);
     }
