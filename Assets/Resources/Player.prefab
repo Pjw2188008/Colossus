@@ -445,7 +445,7 @@ MonoBehaviour:
   groundCheckDistance: 1
   groundLayer:
     serializedVersion: 2
-    m_Bits: 576
+    m_Bits: 8768
   doubleJumpPower: 10
   flashJumpSpeed: 15
   upJumpPower: 22
