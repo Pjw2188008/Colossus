@@ -91,9 +91,14 @@ public class PlayerController : MonoBehaviourPun
     public float burstDuration = 0.2f;
     public float flashIntensity = 5.0f;
     public float flashRadius = 6.0f;
-    private bool isESkillUsed = false;
 
-    // ⭐ 에너지 폭발 애니메이션 보호를 위한 변수
+    // ⭐ 새로 추가된 타이밍 조절 변수 ⭐
+    [Tooltip("E키를 누르고 조명이 터지기 전까지 기를 모으는 시간(초)")]
+    public float burstChargeTime = 0.2f;
+    [Tooltip("조명이 터진 후 캐릭터가 멈춰서 여운을 남기는 시간(초)")]
+    public float burstRecoveryTime = 0.2f;
+
+    private bool isESkillUsed = false;
     private bool isBursting = false;
 
     [Header("그림자 교환(Q+R) 설정")]
@@ -1009,7 +1014,7 @@ public class PlayerController : MonoBehaviourPun
     }
 
     // ==========================================
-    // ⭐ 완전 수정됨: E키 에너지 폭발 (전체 애니메이션 보장 & 타이밍 싱크)
+    // ⭐ 완전 수정됨: E키 에너지 폭발 (기획자 직접 타이밍 조절 방식)
     // ==========================================
     void TryEnergyBurst()
     {
@@ -1021,20 +1026,14 @@ public class PlayerController : MonoBehaviourPun
     {
         canBurst = false;
 
-        // ⭐ 스킬을 쓰는 동안 이동 불가 상태로 만듭니다. (애니메이션 씹힘 방지!)
+        // ⭐ 스킬을 쓰는 동안 이동 불가 상태로 만듭니다.
         isBursting = true;
         rb.velocity = Vector2.zero;
 
         photonView.RPC("SyncBurstVisual", RpcTarget.All, burstDuration);
 
-        yield return null;
-
-        // 실제 애니메이션 길이를 알아냅니다.
-        float actualAnimTime = 0.5f;
-        if (anim != null) actualAnimTime = anim.GetCurrentAnimatorStateInfo(0).length;
-
-        // ⭐ 1. 도트가 폭발하는 4프레임(약 75% 지점)까지 대기합니다.
-        yield return new WaitForSeconds(actualAnimTime * 0.75f);
+        // ⭐ 1. 인스펙터에서 설정한 '기 모으는 시간'만큼 대기합니다.
+        yield return new WaitForSeconds(burstChargeTime);
 
         // ⭐ 2. 정확히 도트가 폭발하는 순간에 안개와 기믹들을 작동시킵니다!
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
@@ -1063,8 +1062,8 @@ public class PlayerController : MonoBehaviourPun
                 fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
-        // ⭐ 3. 폭발 후 남은 25%의 여운 애니메이션이 완전히 끝날 때까지 얌전히 기다려줍니다!
-        yield return new WaitForSeconds(actualAnimTime * 0.25f);
+        // ⭐ 3. 폭발 후 '여운 시간'만큼 대기하여 애니메이션이 끝까지 재생되게 보호합니다!
+        yield return new WaitForSeconds(burstRecoveryTime);
 
         // 애니메이션이 완전히 다 끝났으니 다시 움직일 수 있게 풀어줍니다.
         isBursting = false;
@@ -1083,12 +1082,8 @@ public class PlayerController : MonoBehaviourPun
     {
         if (anim != null) anim.SetTrigger("doEnergyBurst");
 
-        yield return null;
-        float actualAnimTime = 0.5f;
-        if (anim != null) actualAnimTime = anim.GetCurrentAnimatorStateInfo(0).length;
-
-        // 도트가 폭발하는 4프레임(약 75% 지점)까지 대기합니다.
-        yield return new WaitForSeconds(actualAnimTime * 0.75f);
+        // 기 모으는 시간 대기
+        yield return new WaitForSeconds(burstChargeTime);
 
         // 안개가 걷히는 것과 완벽하게 동시에 빛(Light)이 펑! 터집니다.
         if (burstLight != null)

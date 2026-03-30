@@ -437,6 +437,8 @@ MonoBehaviour:
   burstDuration: 0.5
   flashIntensity: 5
   flashRadius: 2
+  burstChargeTime: 0.2
+  burstRecoveryTime: 0.2
   swapCooldown: 15
   moveSpeed: 5
   jumpPower: 12
