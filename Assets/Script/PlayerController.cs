@@ -290,6 +290,26 @@ public class PlayerController : MonoBehaviourPun
                 vcam.Follow = transform;
                 vcam.gameObject.SetActive(true);
                 framingTransposer = vcam.GetCinemachineComponent<CinemachineFramingTransposer>();
+
+                // ⭐ [수정됨] 이 부분이 새로 추가된 "초기 카메라 가두기 자동 설정" 코드입니다! ⭐
+                CinemachineConfiner2D confiner = vcam.GetComponent<CinemachineConfiner2D>();
+                if (confiner != null)
+                {
+                    // 방장(빛)이면 P1 방을, 아니면 P2 방을 목표로 잡습니다. (이름이 정확히 일치해야 합니다!)
+                    string targetBoundsName = photonView.Owner.IsMasterClient ? "CameraBounds_P1_Tutorial" : "CameraBounds_P2_Tutorial";
+                    GameObject boundsObj = GameObject.Find(targetBoundsName);
+
+                    if (boundsObj != null)
+                    {
+                        // Composite Collider 2D를 가져와서 카메라에 씌워줍니다.
+                        confiner.m_BoundingShape2D = boundsObj.GetComponent<CompositeCollider2D>();
+                        confiner.InvalidateCache(); // 즉시 적용
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[카메라 세팅] 맵에서 '{targetBoundsName}' 오브젝트를 찾을 수 없습니다! 이름을 확인해주세요.");
+                    }
+                }
             }
         }
         else

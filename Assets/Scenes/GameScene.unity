@@ -524,7 +524,7 @@ Transform:
   m_GameObject: {fileID: 108521422}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -47.98, y: -16.43, z: -0.06256834}
+  m_LocalPosition: {x: -49.08, y: -16.43, z: -0.06256834}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3931,7 +3931,7 @@ BoxCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 1
-  m_Offset: {x: 0.6815338, y: 3.6762967}
+  m_Offset: {x: 0.6815338, y: 3.6489415}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -3942,7 +3942,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 26.683472, y: 10.687427}
+  m_Size: {x: 26.683472, y: 10.742137}
   m_EdgeRadius: 0
 --- !u!50 &1522774796
 Rigidbody2D:
@@ -4015,15 +4015,15 @@ CompositeCollider2D:
       - X: -126602024
         Y: 90200096
       - X: -126602024
-        Y: -16674166
+        Y: -17221270
       - X: 140232704
-        Y: -16674166
+        Y: -17221270
   m_CompositePaths:
     m_Paths:
-    - - {x: 14.023242, y: -1.6674166}
+    - - {x: 14.023242, y: -1.722127}
       - {x: 14.023242, y: 9.02001}
       - {x: -12.660203, y: 9.01998}
-      - {x: -12.660173, y: -1.6674166}
+      - {x: -12.660173, y: -1.722127}
   m_VertexDistance: 0.0005
   m_OffsetDistance: 0.00005
   m_UseDelaunayMesh: 0

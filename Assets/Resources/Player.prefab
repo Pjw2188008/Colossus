@@ -697,7 +697,7 @@ MonoBehaviour:
     SynchronizeType: 0
     Name: doIaijutsuEnd
   - Type: 4
-    SynchronizeType: 0
+    SynchronizeType: 1
     Name: isHovering
   - Type: 9
     SynchronizeType: 0
