@@ -63,6 +63,9 @@ MonoBehaviour:
   - SyncIaijutsuPrep
   - ActivateMovingPlatform
   - SyncActivateMovingPlatformAt
+  - RPC_SpawnRock
+  - RPC_WarnAndSpawnRock
+  - RPC_FireOmniLasers
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
