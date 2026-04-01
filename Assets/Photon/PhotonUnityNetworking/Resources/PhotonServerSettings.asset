@@ -76,6 +76,9 @@ MonoBehaviour:
   - RPC_CrystalBind
   - RPC_CrystalHit
   - RPC_Phase1Clear
+  - RPC_ExecuteWipeout
+  - RPC_SpawnSafeZone
+  - RPC_StartPhase2
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

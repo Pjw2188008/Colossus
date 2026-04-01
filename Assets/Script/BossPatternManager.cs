@@ -97,12 +97,11 @@ public class BossPatternManager : MonoBehaviourPun
         if (hasBossStarted) return;
         hasBossStarted = true;
 
-        Debug.Log("🚪 [보스전] 플레이어가 방에 입장했습니다! 패턴 가동!");
+        Debug.Log("🚪 [보스전] 플레이어가 방에 입장했습니다! 페이즈 매니저의 명령 대기 중...");
 
-        StartRockPattern();
-        StartLaserPattern();
-        StartArmSlamPattern();
-        StartSweepPattern();
+        // ⭐ 핵심 변경 구역: 
+        // 여기서 무조건 모든 패턴을 켜버리는 부분을 삭제했습니다!
+        // 이제 페이즈 매니저가 StartRockPattern() 등을 직접 호출해서 패턴을 켭니다.
     }
 
     // --------------------------------------------------
@@ -322,30 +321,24 @@ public class BossPatternManager : MonoBehaviourPun
             targetY = groundPos.y + (sweepPrefabScale.y / 2f) + sweepYOffset;
         }
 
-        // ⭐ [핵심 해결] 기존 warningPrefab 버리고 실제 프리팹 이미지를 활용해 오차 0% 경고 박스 생성!
         GameObject warningBox = new GameObject("SweepPerfectWarning");
         warningBox.transform.position = new Vector3(centerX, targetY, 0f);
 
         SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>();
         SpriteRenderer sweepSr = activeSweep.GetComponent<SpriteRenderer>();
 
-        // 쓸기 오브젝트와 똑같은 이미지를 씌움
         if (sweepSr != null) warningSr.sprite = sweepSr.sprite;
 
-        // 반투명한 빨간색 지정 및 렌더링 순서 최상단
         warningSr.color = new Color(1f, 0f, 0f, 0.35f);
         warningSr.sortingOrder = 10;
 
-        // 가로는 맵 전체(roomWidth)를 덮고, 세로는 실제 쓸기 프리팹의 높이와 정확히 일치시킴
         float spriteNativeWidth = warningSr.sprite != null ? warningSr.sprite.bounds.size.x : 1f;
         warningBox.transform.localScale = new Vector3(roomWidth / spriteNativeWidth, sweepPrefabScale.y, 1f);
 
-        // 경고 대기
         yield return new WaitForSeconds(sweepWarningDelay);
 
         if (warningBox != null) Destroy(warningBox);
 
-        // 쓸기 돌진 로직
         float padding = sweepPrefabScale.x;
         float startX = isLeftToRight ? spawnMinX.position.x - padding : spawnMaxX.position.x + padding;
         float endX = isLeftToRight ? spawnMaxX.position.x + padding : spawnMinX.position.x - padding;
