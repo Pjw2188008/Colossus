@@ -441,7 +441,7 @@ MonoBehaviour:
   burstRecoveryTime: 0.2
   swapCooldown: 15
   moveSpeed: 5
-  jumpPower: 12
+  jumpPower: 15
   groundCheckDistance: 1
   groundLayer:
     serializedVersion: 2
