@@ -18,7 +18,7 @@ public class LightSword : MonoBehaviour
     public float fadeSpeed = 2.5f;
 
     // 기존 이펙트 변수들 (그대로 유지)
-    public TrailRenderer trail; // 선 잔상은 이제 사용 안 하셔도 됩니다.
+    public TrailRenderer trail;
     public GameObject shootEffectPrefab;
     public GameObject impactEffectPrefab;
 
@@ -138,33 +138,39 @@ public class LightSword : MonoBehaviour
         Destroy(gameObject, 3f);
     }
 
-    // ⭐ 핵심 변경 구역: 적에게 데미지를 주고 로그 출력
     void OnTriggerEnter2D(Collider2D collision)
     {
         if (!isFired) return;
 
         if (isMine)
         {
-            // 1. DummyEnemy가 맞았을 때
+            // 1. 보스 페이즈 기믹(수정)이 맞았을 때 (⭐ 추가된 부분)
+            PhaseCrystal crystal = collision.GetComponent<PhaseCrystal>();
+            if (crystal != null)
+            {
+                Debug.Log($"⚔️ [빛의 검] 보스 수정 명중! (데미지: {damage})");
+                crystal.TakeDamage(damage);
+                CreateImpactEffect(transform.position);
+                Destroy(gameObject);
+                return;
+            }
+
+            // 2. DummyEnemy가 맞았을 때
             DummyEnemy dummy = collision.GetComponent<DummyEnemy>();
             if (dummy != null)
             {
-                // ⭐ 콘솔창 로그 출력 추가
                 Debug.Log($"⚔️ [빛의 검] {collision.gameObject.name} 명중! (데미지: {damage})");
-
                 dummy.TakeDamage(damage);
                 CreateImpactEffect(transform.position);
                 Destroy(gameObject);
-                return; // 맞췄으면 함수 종료
+                return;
             }
 
-            // 2. SimpleMonster가 맞았을 때
+            // 3. SimpleMonster가 맞았을 때
             SimpleMonster simpleMonster = collision.GetComponent<SimpleMonster>();
             if (simpleMonster != null)
             {
-                // ⭐ 콘솔창 로그 출력 추가
                 Debug.Log($"⚔️ [빛의 검] {collision.gameObject.name} 명중! (데미지: {damage})");
-
                 simpleMonster.TakeDamage(damage);
                 CreateImpactEffect(transform.position);
                 Destroy(gameObject);
@@ -173,11 +179,12 @@ public class LightSword : MonoBehaviour
         }
         else
         {
-            // 내가 쏜 검이 아니더라도, 다른 플레이어 화면에서 적에게 맞으면 시각적으로 파괴되게 함
+            // 내가 쏜 검이 아니더라도, 상대 화면에서 적/수정에게 맞으면 시각적으로 파괴되게 함
+            PhaseCrystal crystal = collision.GetComponent<PhaseCrystal>();
             DummyEnemy dummy = collision.GetComponent<DummyEnemy>();
             SimpleMonster simpleMonster = collision.GetComponent<SimpleMonster>();
 
-            if (dummy != null || simpleMonster != null)
+            if (crystal != null || dummy != null || simpleMonster != null)
             {
                 Destroy(gameObject);
             }

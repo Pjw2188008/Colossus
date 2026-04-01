@@ -418,8 +418,21 @@ public class PlayerController : MonoBehaviourPun
         {
             if (currentAnchor != null) transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
 
-            if (Input.GetAxisRaw("Vertical") < 0f || Input.GetButtonDown("Jump"))
+            if (Input.GetAxisRaw("Vertical") < 0f)
+            {
                 ReleaseAnchor();
+            }
+            else if (Input.GetButtonDown("Jump"))
+            {
+                ReleaseAnchor();
+
+                bool isHoldingW = Input.GetKey(KeyCode.W) || Input.GetAxisRaw("Vertical") > 0.1f;
+                rb.velocity = new Vector2(rb.velocity.x, isHoldingW ? upJumpPower : jumpPower);
+
+                anim.SetTrigger("doJump");
+                canDoubleJump = true;
+            }
+
             return;
         }
 
@@ -611,8 +624,13 @@ public class PlayerController : MonoBehaviourPun
 
         foreach (Collider2D enemy in hitEnemies)
         {
+            // ⭐ 보스 페이즈 기믹(수정) 타격 적용 (그림자 발도)
+            PhaseCrystal crystal = enemy.GetComponent<PhaseCrystal>();
+            if (crystal != null) crystal.TakeDamage(iaijutsuDamage);
+
             DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
             if (dummy != null) dummy.TakeDamage(iaijutsuDamage);
+
             SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
             if (simpleMonster != null) simpleMonster.TakeDamage(iaijutsuDamage);
         }
@@ -1051,6 +1069,9 @@ public class PlayerController : MonoBehaviourPun
         PhotonView targetPV = PhotonView.Find(targetViewID);
         if (targetPV != null)
         {
+            PhaseCrystal crystal = targetPV.GetComponent<PhaseCrystal>();
+            if (crystal != null) crystal.ApplyBind(duration, exactPos);
+
             DummyEnemy dummy = targetPV.GetComponent<DummyEnemy>();
             if (dummy != null)
             {
@@ -1146,7 +1167,6 @@ public class PlayerController : MonoBehaviourPun
             burstLight.intensity = 0f;
     }
 
-    // ⭐ 수정된 부분: TakeDamage 함수에 Debug.Log 추가!
     public void TakeDamage(int damage)
     {
         if (!photonView.IsMine) return;
@@ -1160,14 +1180,12 @@ public class PlayerController : MonoBehaviourPun
 
         currentHealth -= damage;
 
-        // ⭐ 콘솔창에 데미지와 남은 체력을 보기 좋게 출력합니다!
         Debug.Log($"🩸 [플레이어 피격] 받은 데미지: {damage} | 남은 체력: {currentHealth} / {maxHealth}");
 
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
 
         if (currentHealth <= 0)
         {
-            // ⭐ 죽었을 때도 확실하게 로그를 남겨줍니다.
             Debug.Log("💀 [플레이어 사망] 체력이 0이 되어 쓰러졌습니다.");
             Die();
         }
@@ -1284,6 +1302,9 @@ public class PlayerController : MonoBehaviourPun
             {
                 if (!alreadyHitEnemies.Contains(enemy.gameObject))
                 {
+                    PhaseCrystal crystal = enemy.GetComponent<PhaseCrystal>();
+                    if (crystal != null) crystal.TakeDamage(10);
+
                     DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
                     if (dummy != null)
                     {

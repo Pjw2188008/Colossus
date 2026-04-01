@@ -1,16 +1,19 @@
 ﻿using UnityEngine;
 using Photon.Pun;
 
-// ⭐ 멀티플레이 동기화를 위해 MonoBehaviourPun 상속으로 변경했습니다.
 public class BossCrystalTrigger : MonoBehaviourPun
 {
-    [Tooltip("보스 패턴을 관리하는 매니저 스크립트를 연결해주세요")]
+    [Tooltip("보스 패턴(낙석, 레이저 등)을 관리하는 매니저를 연결해주세요")]
     public BossPatternManager bossManager;
 
-    [Tooltip("어떤 키를 눌러야 상호작용 할지 정합니다. (기본값 F)")]
-    public KeyCode interactKey = KeyCode.F;
+    // ⭐ [추가됨] 수정 기믹을 관리하는 페이즈 매니저 연결!
+    [Tooltip("페이즈(수정 1,2,3 기믹)를 관리하는 매니저를 연결해주세요")]
+    public BossPhaseManager phaseManager;
 
-    [Tooltip("가까이 갔을 때 띄워줄 'F키를 누르세요' 같은 UI (없으면 비워두세요)")]
+    [Tooltip("어떤 키를 눌러야 상호작용 할지 정합니다. (추천: UpArrow)")]
+    public KeyCode interactKey = KeyCode.UpArrow;
+
+    [Tooltip("가까이 갔을 때 띄워줄 UI (없으면 비워두세요)")]
     public GameObject interactUI;
 
     private bool isPlayerInRange = false;
@@ -27,31 +30,31 @@ public class BossCrystalTrigger : MonoBehaviourPun
 
         if (isPlayerInRange && Input.GetKeyDown(interactKey))
         {
-            // 1. 매니저의 보스전 시작 스위치를 켭니다
+            // 1. 보스 공격 패턴(낙석, 레이저 등) 시작!
             if (bossManager != null)
             {
                 bossManager.TriggerBossFight();
             }
 
-            Debug.Log("🔮 [수정 상호작용] 보스를 깨웠습니다! 수정을 파괴합니다.");
+            // ⭐ 2. [추가됨] 보스 페이즈 1 (수정 기믹) 시작! -> 이때 1번 수정이 나타납니다.
+            if (phaseManager != null)
+            {
+                phaseManager.StartPhase1();
+            }
 
-            // 2. ⭐ 나뿐만 아니라 상대방 화면에서도 수정을 동시에 없애라고 명령합니다!
+            Debug.Log("🔮 [수정 상호작용] 보스를 깨웠습니다! 1페이즈 시작 및 수정을 파괴합니다.");
+
+            // 3. 상호작용했던 시작용 수정은 모두의 화면에서 없앰
             photonView.RPC("SyncHideCrystal", RpcTarget.All);
         }
     }
 
-    // ==========================================
-    // ⭐ 추가된 RPC: 모두의 화면에서 수정 비활성화
-    // ==========================================
     [PunRPC]
     void SyncHideCrystal()
     {
         hasTriggered = true;
 
-        // 떠 있던 UI 끄기
         if (interactUI != null) interactUI.SetActive(false);
-
-        // ⭐ 수정 오브젝트를 아예 꺼버립니다 (사라짐)
         gameObject.SetActive(false);
     }
 

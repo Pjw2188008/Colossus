@@ -72,6 +72,10 @@ MonoBehaviour:
   - SyncCancelAttackAnim
   - RPC_ExecuteSweep
   - SyncHideCrystal
+  - RPC_ActivateCrystal
+  - RPC_CrystalBind
+  - RPC_CrystalHit
+  - RPC_Phase1Clear
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

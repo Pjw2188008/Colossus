@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 7714496701897534444}
   - component: {fileID: 256185057882630439}
   - component: {fileID: 2385919658761825470}
+  - component: {fileID: -1113985456329685362}
   m_Layer: 0
   m_Name: UltimateSword 1
   m_TagString: Untagged
@@ -152,3 +153,30 @@ MonoBehaviour:
   trail: {fileID: 0}
   shootEffectPrefab: {fileID: 2583930793460431337, guid: effdbbb50309d5b468e83f9813cc5885, type: 3}
   impactEffectPrefab: {fileID: 2583930793460431337, guid: 6bbcdaabfcf93934f94100f86e35e5c8, type: 3}
+--- !u!50 &-1113985456329685362
+Rigidbody2D:
+  serializedVersion: 4
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6409181378707068424}
+  m_BodyType: 1
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDrag: 0
+  m_AngularDrag: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 0
