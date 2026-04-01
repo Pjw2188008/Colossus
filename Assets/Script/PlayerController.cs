@@ -456,7 +456,6 @@ public class PlayerController : MonoBehaviourPun
             }
         }
 
-        // ⭐ 1. 3타(comboStep=3) 진행 중에는 어차피 캔슬 못하게 막아버림!
         if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && attackBufferCounter <= 0f && comboStep < 3)
         {
             CancelAttack();
@@ -1147,6 +1146,7 @@ public class PlayerController : MonoBehaviourPun
             burstLight.intensity = 0f;
     }
 
+    // ⭐ 수정된 부분: TakeDamage 함수에 Debug.Log 추가!
     public void TakeDamage(int damage)
     {
         if (!photonView.IsMine) return;
@@ -1160,12 +1160,21 @@ public class PlayerController : MonoBehaviourPun
 
         currentHealth -= damage;
 
+        // ⭐ 콘솔창에 데미지와 남은 체력을 보기 좋게 출력합니다!
+        Debug.Log($"🩸 [플레이어 피격] 받은 데미지: {damage} | 남은 체력: {currentHealth} / {maxHealth}");
+
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
 
         if (currentHealth <= 0)
+        {
+            // ⭐ 죽었을 때도 확실하게 로그를 남겨줍니다.
+            Debug.Log("💀 [플레이어 사망] 체력이 0이 되어 쓰러졌습니다.");
             Die();
+        }
         else
+        {
             StartCoroutine(HitCooldownRoutine());
+        }
     }
 
     IEnumerator HitCooldownRoutine()
@@ -1312,7 +1321,6 @@ public class PlayerController : MonoBehaviourPun
             anim.ResetTrigger("doAttack3");
             anim.SetTrigger("doAttack1");
 
-            // ⭐ 해결 1: 상대방에게만 RPC를 전송하여 이중 트리거 방지
             photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 1);
 
             if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
@@ -1352,7 +1360,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ 상태를 상대방에게 동기화
     [PunRPC]
     void SyncAttackAnimation(int step)
     {
@@ -1427,7 +1434,6 @@ public class PlayerController : MonoBehaviourPun
         anim.ResetTrigger("doAttack2");
         anim.ResetTrigger("doAttack3");
 
-        // ⭐ 상대방에게도 공격 캔슬 신호 전송
         photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
     }
 
