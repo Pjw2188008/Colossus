@@ -43,17 +43,12 @@ public class PlayerController : MonoBehaviourPun
     public float iaijutsuDashPower = 40f;
 
     [Range(0.05f, 0.5f)]
-    [Tooltip("발도 돌진 시간 (지속시간). 길어질수록 더 멀리 날아갑니다!")]
     public float iaijutsuDuration = 0.15f;
 
     public int iaijutsuDamage = 40;
     public GameObject iaijutsuEffectPrefab;
-    [Tooltip("숫자를 올리면 이펙트가 위에서, 내리면 아래에서 터집니다.")]
     public float iaijutsuYOffset = 1.0f;
-
-    [Tooltip("발도 타격 박스(보라색 네모)의 위아래 높이입니다.")]
     public float iaijutsuHitboxHeight = 3.0f;
-    [Tooltip("돌진한 거리 앞뒤로 추가할 넉넉한 타격 너비입니다.")]
     public float iaijutsuExtraWidth = 2.0f;
 
     private bool canIaijutsu = true;
@@ -91,10 +86,7 @@ public class PlayerController : MonoBehaviourPun
     public float burstDuration = 0.2f;
     public float flashIntensity = 5.0f;
     public float flashRadius = 6.0f;
-
-    [Tooltip("E키를 누르고 조명이 터지기 전까지 기를 모으는 시간(초)")]
     public float burstChargeTime = 0.2f;
-    [Tooltip("조명이 터진 후 캐릭터가 멈춰서 여운을 남기는 시간(초)")]
     public float burstRecoveryTime = 0.2f;
 
     private bool isESkillUsed = false;
@@ -164,9 +156,8 @@ public class PlayerController : MonoBehaviourPun
     private int comboStep = 0;
     private bool canCombo = false;
     private bool canBurst = true;
-
-    // ⭐ 마구잡이 연타를 부드러운 콤보로 이어주는 선입력 변수!
-    private bool attackInputBuffered = false;
+    public float attackBufferTime = 0.2f;
+    private float attackBufferCounter = 0f;
 
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
@@ -192,12 +183,15 @@ public class PlayerController : MonoBehaviourPun
     private int wallLayerIndex;
 
     private CinemachineImpulseSource impulseSource;
+    private Collider2D playerCollider;
+    private GameObject currentOneWayPlatform;
 
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
         impulseSource = GetComponent<CinemachineImpulseSource>();
+        playerCollider = GetComponent<Collider2D>();
 
         currentHealth = maxHealth;
         currentHoverTime = hoverMaxTime;
@@ -443,34 +437,41 @@ public class PlayerController : MonoBehaviourPun
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        // ⭐ 1. 마우스 왼쪽 버튼을 연타하면 일단 '선입력(예약)'을 걸어둡니다.
         if (Input.GetMouseButtonDown(0) && !isAnchored && !isHoldingQ && !isHoldingE)
         {
-            attackInputBuffered = true;
+            attackBufferCounter = attackBufferTime;
         }
 
-        // ⭐ 2. 만약 공격을 예약해뒀다면?
-        if (attackInputBuffered)
+        if (attackBufferCounter > 0f)
         {
-            // 공격 중이 아니거나, 애니메이션에서 콤보가 열린 타이밍이라면 즉시 공격 발동!
+            attackBufferCounter -= Time.deltaTime;
+        }
+
+        if (attackBufferCounter > 0f)
+        {
             if (!isAttacking || canCombo)
             {
-                attackInputBuffered = false; // 선입력 소모
+                attackBufferCounter = 0f;
                 HandleAttackInput();
             }
         }
 
-        // ⭐ 3. 콤보 중 방향키를 누르면 콤보가 끊기게 (단, 미리 다음 공격을 예약해둔 상태면 안 끊김)
-        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && !attackInputBuffered)
+        // ⭐ 1. 3타(comboStep=3) 진행 중에는 어차피 캔슬 못하게 막아버림!
+        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && attackBufferCounter <= 0f && comboStep < 3)
         {
             CancelAttack();
         }
 
         if (Input.GetButtonDown("Jump"))
         {
+            bool isHoldingDown = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
             bool isHoldingW = Input.GetKey(KeyCode.W) || Input.GetAxisRaw("Vertical") > 0.1f;
 
-            if (isGrounded)
+            if (isHoldingDown && currentOneWayPlatform != null)
+            {
+                StartCoroutine(DropThroughRoutine());
+            }
+            else if (isGrounded)
             {
                 if (isAttacking) CancelAttack();
 
@@ -507,6 +508,25 @@ public class PlayerController : MonoBehaviourPun
         Flip();
         CheckSurroundings();
         UpdateAnimations();
+    }
+
+    IEnumerator DropThroughRoutine()
+    {
+        if (currentOneWayPlatform == null || playerCollider == null) yield break;
+
+        Collider2D platformCollider = currentOneWayPlatform.GetComponent<Collider2D>();
+
+        if (platformCollider != null)
+        {
+            Physics2D.IgnoreCollision(playerCollider, platformCollider, true);
+            rb.velocity = new Vector2(rb.velocity.x, -2f);
+            yield return new WaitForSeconds(0.4f);
+
+            if (platformCollider != null)
+            {
+                Physics2D.IgnoreCollision(playerCollider, platformCollider, false);
+            }
+        }
     }
 
     private void SetIgnoreEnemyLayer(bool ignore)
@@ -741,6 +761,21 @@ public class PlayerController : MonoBehaviourPun
         SimpleMonster simpleMonster = collision.gameObject.GetComponent<SimpleMonster>();
         if (simpleMonster != null)
             TakeDamage(simpleMonster.touchDamage);
+
+        if (collision.gameObject.CompareTag("OneWay"))
+        {
+            currentOneWayPlatform = collision.gameObject;
+        }
+    }
+
+    private void OnCollisionExit2D(Collision2D collision)
+    {
+        if (!photonView.IsMine) return;
+
+        if (collision.gameObject.CompareTag("OneWay"))
+        {
+            currentOneWayPlatform = null;
+        }
     }
 
     IEnumerator Dash()
@@ -1205,20 +1240,17 @@ public class PlayerController : MonoBehaviourPun
         rb.gravityScale = originalGravity;
     }
 
-    // ⭐ 중복 방지 타이머는 지우고 애니메이션 타이밍을 믿도록 심플하게 수정!
     public void EnableCombo()
     {
         canCombo = true;
     }
 
-    // ⭐ 공격 종료 시 선입력 변수도 깨끗하게 지워줍니다.
     public void FinishAttack()
     {
         isAttacking = false;
         isLunging = false;
         canCombo = false;
         comboStep = 0;
-        attackInputBuffered = false;
     }
 
     public void TriggerAttack()
@@ -1280,6 +1312,9 @@ public class PlayerController : MonoBehaviourPun
             anim.ResetTrigger("doAttack3");
             anim.SetTrigger("doAttack1");
 
+            // ⭐ 해결 1: 상대방에게만 RPC를 전송하여 이중 트리거 방지
+            photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 1);
+
             if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
         }
         else if (canCombo)
@@ -1295,6 +1330,8 @@ public class PlayerController : MonoBehaviourPun
                 anim.ResetTrigger("doAttack3");
                 anim.SetTrigger("doAttack2");
 
+                photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 2);
+
                 if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
             }
             else if (comboStep == 2)
@@ -1308,8 +1345,36 @@ public class PlayerController : MonoBehaviourPun
                 anim.ResetTrigger("doAttack2");
                 anim.SetTrigger("doAttack3");
 
+                photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 3);
+
                 if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce * 1.5f);
             }
+        }
+    }
+
+    // ⭐ 상태를 상대방에게 동기화
+    [PunRPC]
+    void SyncAttackAnimation(int step)
+    {
+        if (anim == null) return;
+
+        if (step == 1)
+        {
+            anim.ResetTrigger("doAttack2");
+            anim.ResetTrigger("doAttack3");
+            anim.SetTrigger("doAttack1");
+        }
+        else if (step == 2)
+        {
+            anim.ResetTrigger("doAttack1");
+            anim.ResetTrigger("doAttack3");
+            anim.SetTrigger("doAttack2");
+        }
+        else if (step == 3)
+        {
+            anim.ResetTrigger("doAttack1");
+            anim.ResetTrigger("doAttack2");
+            anim.SetTrigger("doAttack3");
         }
     }
 
@@ -1356,10 +1421,25 @@ public class PlayerController : MonoBehaviourPun
         isLunging = false;
         canCombo = false;
         comboStep = 0;
-        attackInputBuffered = false; // ⭐ 취소 시에도 선입력 지워주기
+        attackBufferCounter = 0f;
+
         anim.ResetTrigger("doAttack1");
         anim.ResetTrigger("doAttack2");
         anim.ResetTrigger("doAttack3");
+
+        // ⭐ 상대방에게도 공격 캔슬 신호 전송
+        photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
+    }
+
+    [PunRPC]
+    void SyncCancelAttackAnim()
+    {
+        if (anim != null)
+        {
+            anim.ResetTrigger("doAttack1");
+            anim.ResetTrigger("doAttack2");
+            anim.ResetTrigger("doAttack3");
+        }
     }
 
     void PerformDoubleJump()
@@ -1408,25 +1488,21 @@ public class PlayerController : MonoBehaviourPun
 
     private void OnDrawGizmos()
     {
-        // 1. 바닥 체크 (초록색)
         Gizmos.color = Color.green;
         Gizmos.DrawLine(transform.position, transform.position + Vector3.down * groundCheckDistance);
 
-        // 2. 상호작용 및 에너지 폭발 범위 (노란색, 청록색)
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
         Gizmos.color = Color.yellow; Gizmos.DrawWireCube(boxCenter, flashBoxSize);
         Gizmos.color = Color.cyan; Gizmos.DrawWireCube(boxCenter, grabBoxSize);
 
-        // 3. 일반 공격 범위 (빨간색)
         Vector2 attackBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? attackOffset.x : -attackOffset.x, attackOffset.y);
         Gizmos.color = Color.red; Gizmos.DrawWireCube(attackBoxCenter, attackBoxSize);
 
-        // 4. 그림자 구속 범위 (자홍색)
         Gizmos.color = Color.magenta;
         Vector2 bindBoxCenter = (Vector2)transform.position + new Vector2(isFacingRight ? bindOffset.x : -bindOffset.x, bindOffset.y);
         Gizmos.DrawWireCube(bindBoxCenter, bindBoxSize);
 
-        Gizmos.color = new Color(0.6f, 0f, 1f, 0.8f); // 진한 보라색
+        Gizmos.color = new Color(0.6f, 0f, 1f, 0.8f);
 
         float direction = isFacingRight ? 1f : -1f;
 

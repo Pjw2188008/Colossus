@@ -150,12 +150,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   telegraphWidth: 0.1
-  beamWidth: 0.3
+  beamWidth: 0.2
   laserColor: {r: 0.7, g: 0, b: 1, a: 1}
   damage: 30
   targetLayer:
     serializedVersion: 2
     m_Bits: 256
-  groundLayer:
-    serializedVersion: 2
-    m_Bits: 64

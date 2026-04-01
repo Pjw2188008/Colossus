@@ -478,6 +478,7 @@ MonoBehaviour:
   missShakeForce: 0.05
   hitShakeForce: 0.3
   finishHitShakeForce: 0.6
+  attackBufferTime: 0.2
   playerLayerName: Player
   wallLayerName: Wall
   vcam: {fileID: 0}

@@ -66,6 +66,10 @@ MonoBehaviour:
   - RPC_SpawnRock
   - RPC_WarnAndSpawnRock
   - RPC_FireOmniLasers
+  - RPC_ExecuteArmSlam
+  - RPC_StartBossFight
+  - SyncAttackAnimation
+  - SyncCancelAttackAnim
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
