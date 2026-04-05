@@ -22,7 +22,16 @@ public class BossPhaseManager : MonoBehaviourPun
 
     private GameObject currentSafeZone;
 
+    // ⭐ [신규] 전멸기 도중 사망자가 발생했는지 체크하는 변수
+    private bool anyPlayerDiedDuringWipeout = false;
+
     void Start()
+    {
+        ResetAllCrystals();
+    }
+
+    // ⭐ [신규] 수정 상태를 초기화하는 기능 (재시작 시 사용)
+    private void ResetAllCrystals()
     {
         if (crystal1 != null) crystal1.SetActive(false);
         if (crystal2 != null) crystal2.SetActive(false);
@@ -93,6 +102,8 @@ public class BossPhaseManager : MonoBehaviourPun
 
     IEnumerator WipeoutSequenceRoutine()
     {
+        anyPlayerDiedDuringWipeout = false; // ⭐ 전멸기 시작 시 사망 기록 초기화
+
         float centerX = 0f;
         float groundY = 0f;
 
@@ -119,9 +130,20 @@ public class BossPhaseManager : MonoBehaviourPun
 
         photonView.RPC("RPC_ExecuteWipeout", RpcTarget.All);
 
-        yield return new WaitForSeconds(2.0f);
+        // ⭐ 사망자들이 방장(MasterClient)에게 죽었다고 보고할 시간을 잠시 기다림 (네트워크 지연 방지)
+        yield return new WaitForSeconds(1.0f);
 
-        photonView.RPC("RPC_StartPhase2", RpcTarget.All);
+        if (anyPlayerDiedDuringWipeout)
+        {
+            Debug.Log("💀 [실패] 생존하지 못한 인원이 있습니다. 1페이즈를 재시작합니다.");
+            photonView.RPC("RPC_RestartPhase1", RpcTarget.All);
+        }
+        else
+        {
+            Debug.Log("✨ [성공] 모두가 살아남았습니다! 2페이즈로 진입합니다.");
+            yield return new WaitForSeconds(1.0f); // 2페이즈 진입 전 약간의 텀 주기
+            photonView.RPC("RPC_StartPhase2", RpcTarget.All);
+        }
     }
 
     [PunRPC]
@@ -189,6 +211,8 @@ public class BossPhaseManager : MonoBehaviourPun
             if (!isSafe)
             {
                 myPlayer.TakeDamage(9999);
+                // ⭐ [핵심] 안전구역 밖에서 죽었다면 즉시 방장에게 보고합니다.
+                photonView.RPC("RPC_ReportDeath", RpcTarget.MasterClient);
             }
         }
 
@@ -198,6 +222,25 @@ public class BossPhaseManager : MonoBehaviourPun
         }
     }
 
+    // ⭐ [신규] 누군가 죽었을 때 방장만 확인하는 로직
+    [PunRPC]
+    void RPC_ReportDeath()
+    {
+        if (PhotonNetwork.IsMasterClient)
+        {
+            anyPlayerDiedDuringWipeout = true;
+        }
+    }
+
+    // ⭐ [신규] 1페이즈를 처음부터 다시 세팅하고 실행하는 로직
+    [PunRPC]
+    void RPC_RestartPhase1()
+    {
+        Debug.Log("🔄 [패턴 실패] 보스가 수정을 복구합니다! 1페이즈 재시작!");
+        ResetAllCrystals();
+        StartPhase1();
+    }
+
     [PunRPC]
     void RPC_StartPhase2()
     {
@@ -205,7 +248,7 @@ public class BossPhaseManager : MonoBehaviourPun
     }
 
     // ==========================================
-    // ⭐ 추가된 기즈모: 에디터에서 안전구역 위치 미리보기
+    // ⭐ 기즈모 (그대로 유지)
     // ==========================================
     private void OnDrawGizmos()
     {
@@ -214,7 +257,6 @@ public class BossPhaseManager : MonoBehaviourPun
             float centerX = (patternManager.spawnMaxX.position.x + patternManager.spawnMinX.position.x) / 2f;
             float groundY = patternManager.spawnMinY;
 
-            // 진짜 바닥 위치 계산
             RaycastHit2D hit = Physics2D.Raycast(new Vector3(centerX, patternManager.spawnHeightY, 0f), Vector2.down, 100f, patternManager.groundLayer);
             if (hit.collider != null)
             {
@@ -223,15 +265,12 @@ public class BossPhaseManager : MonoBehaviourPun
 
             Vector3 targetPos = new Vector3(centerX, groundY + safeZoneYOffset, 0f);
 
-            // 1. 진짜 바닥 위치 (빨간색 작은 점)
             Gizmos.color = Color.red;
             Gizmos.DrawSphere(new Vector3(centerX, groundY, 0f), 0.2f);
 
-            // 2. 바닥에서부터 안전구역까지 이어지는 선 (노란색 선)
             Gizmos.color = Color.yellow;
             Gizmos.DrawLine(new Vector3(centerX, groundY, 0f), targetPos);
 
-            // 3. 실제 안전구역이 생성될 중심 위치 (청록색 둥근 테두리)
             Gizmos.color = Color.cyan;
             Gizmos.DrawWireSphere(targetPos, 1.5f);
         }

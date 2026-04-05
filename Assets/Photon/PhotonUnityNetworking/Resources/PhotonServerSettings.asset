@@ -79,6 +79,8 @@ MonoBehaviour:
   - RPC_ExecuteWipeout
   - RPC_SpawnSafeZone
   - RPC_StartPhase2
+  - RPC_ReportDeath
+  - RPC_RestartPhase1
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
