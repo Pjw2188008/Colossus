@@ -30,12 +30,29 @@ public class BossPhaseManager : MonoBehaviourPun
         ResetAllCrystals();
     }
 
-    // ⭐ [신규] 수정 상태를 초기화하는 기능 (재시작 시 사용)
+    // ⭐ [수정됨] 수정 상태를 끄고 체력까지 완벽하게 초기화하는 기능
     private void ResetAllCrystals()
     {
-        if (crystal1 != null) crystal1.SetActive(false);
-        if (crystal2 != null) crystal2.SetActive(false);
-        if (crystal3 != null) crystal3.SetActive(false);
+        ResetSingleCrystal(crystal1);
+        ResetSingleCrystal(crystal2);
+        ResetSingleCrystal(crystal3);
+    }
+
+    // ⭐ [신규] 개별 수정의 상태와 HP를 되돌리는 로직
+    private void ResetSingleCrystal(GameObject crystalObj)
+    {
+        if (crystalObj == null) return;
+
+        // 1. 오브젝트 비활성화
+        crystalObj.SetActive(false);
+
+        // 2. 수정에 붙은 체력 관리 스크립트를 찾아 HP 초기화 함수 호출
+        // (주의: PhaseCrystal 스크립트 안에 ResetCrystalHP() 함수가 있어야 합니다!)
+        PhaseCrystal crystalScript = crystalObj.GetComponent<PhaseCrystal>();
+        if (crystalScript != null)
+        {
+            crystalScript.ResetCrystalHP();
+        }
     }
 
     public void StartPhase1()

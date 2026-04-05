@@ -144,4 +144,27 @@ public class PhaseCrystal : MonoBehaviourPun, IPunObservable
 
         gameObject.SetActive(false);
     }
+
+    // ==========================================
+    // ⭐ [신규] 매니저가 1페이즈 재시작 시 호출하는 리셋 함수
+    // ==========================================
+    public void ResetCrystalHP()
+    {
+        // 1. 체력 꽉 채우기
+        currentHp = maxHp;
+
+        // 2. 혹시 묶여있었다면 강제 해제
+        isBound = false;
+
+        // 3. 움직이는 웨이포인트(경로) 다시 처음부터 시작
+        currentWaypointIndex = 0;
+
+        // 4. 색상 원상복구 (맞거나 묶이는 도중에 초기화됐을 경우 방지)
+        if (sr != null)
+        {
+            sr.color = Color.white;
+        }
+
+        Debug.Log($"💎 [수정 {crystalType}] HP 및 상태가 완전 초기화되었습니다! (HP: {currentHp})");
+    }
 }
