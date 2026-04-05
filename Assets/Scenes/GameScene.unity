@@ -2138,7 +2138,7 @@ Transform:
   m_GameObject: {fileID: 519420028}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -86.496284, y: 10.349999, z: -10}
+  m_LocalPosition: {x: -87.93, y: 10.35, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6096,7 +6096,7 @@ MonoBehaviour:
   spawnMinX: {fileID: 1627026610}
   spawnMaxX: {fileID: 1610772956}
   spawnHeightY: 20
-  spawnMinY: 5.85
+  spawnMinY: 5.43
   rockPrefab: {fileID: 282917320279637221, guid: e5be890b3414177499608496afb9bf36, type: 3}
   warningPrefab: {fileID: 5979199902985602627, guid: 91de947fff44abd4e9b5f8d9bd69dcc7, type: 3}
   warningDelay: 1
@@ -6114,6 +6114,7 @@ MonoBehaviour:
   slamSpeed: 60
   returnSpeed: 15
   slamPatternInterval: 5
+  armSlamYOffset: -2
   sweepPrefab: {fileID: 1978722564606596911, guid: 7e7be33f7667a3044b9dafd72a681460, type: 3}
   sweepWarningDelay: 1.5
   sweepSpeed: 25

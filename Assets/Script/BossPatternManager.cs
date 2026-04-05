@@ -13,7 +13,7 @@ public class BossPatternManager : MonoBehaviourPun
 
     [Header("낙석 및 경고 설정")]
     public GameObject rockPrefab;
-    public GameObject warningPrefab;
+    public GameObject warningPrefab; // 낙석용 일반 경고 장판
     public float warningDelay = 1.0f;
     public float rockSpawnInterval = 1.5f;
     public LayerMask groundLayer;
@@ -34,9 +34,14 @@ public class BossPatternManager : MonoBehaviourPun
     public float slamSpeed = 60f;
     public float returnSpeed = 15f;
     public float slamPatternInterval = 5.0f;
+
+    [Tooltip("팔이 땅에 닿았을 때 미세한 틈이 있다면 이 값으로 조절하세요 (음수면 땅으로 파고듭니다)")]
+    public float armSlamYOffset = 0f;
+
     private Coroutine slamPatternCoroutine;
     private GameObject activeArm;
     private Vector3 armPrefabScale;
+    private Sprite armSprite;
 
     [Header("🌪️ 보스 바닥/상단 쓸기 패턴 설정")]
     public GameObject sweepPrefab;
@@ -71,6 +76,9 @@ public class BossPatternManager : MonoBehaviourPun
         if (armPrefab != null)
         {
             armPrefabScale = armPrefab.transform.localScale;
+            SpriteRenderer sr = armPrefab.GetComponent<SpriteRenderer>();
+            if (sr != null) armSprite = sr.sprite;
+
             activeArm = Instantiate(armPrefab, new Vector3(0, spawnHeightY + 20f, 0), Quaternion.identity, transform);
             activeArm.SetActive(false);
         }
@@ -98,10 +106,6 @@ public class BossPatternManager : MonoBehaviourPun
         hasBossStarted = true;
 
         Debug.Log("🚪 [보스전] 플레이어가 방에 입장했습니다! 페이즈 매니저의 명령 대기 중...");
-
-        // ⭐ 핵심 변경 구역: 
-        // 여기서 무조건 모든 패턴을 켜버리는 부분을 삭제했습니다!
-        // 이제 페이즈 매니저가 StartRockPattern() 등을 직접 호출해서 패턴을 켭니다.
     }
 
     // --------------------------------------------------
@@ -196,7 +200,7 @@ public class BossPatternManager : MonoBehaviourPun
     }
 
     // --------------------------------------------------
-    // 💪 팔 내려찍기 패턴
+    // 💪 팔 내려찍기 패턴 (⭐ 방 밖으로 나가는 현상 100% 방지)
     // --------------------------------------------------
     public void StartArmSlamPattern()
     {
@@ -216,7 +220,14 @@ public class BossPatternManager : MonoBehaviourPun
             {
                 GameObject target = players[Random.Range(0, players.Length)];
                 float targetX = target.transform.position.x;
-                targetX = Mathf.Clamp(targetX, spawnMinX.position.x, spawnMaxX.position.x);
+
+                // ⭐ 1. 팔의 실제 픽셀 너비를 계산합니다.
+                float actualWidth = armSprite != null ? armSprite.bounds.size.x * armPrefabScale.x : armPrefabScale.x;
+                float halfWidth = actualWidth / 2f;
+
+                // ⭐ 2. 방의 맨 끝(MinX, MaxX)에서 팔의 절반 두께만큼 안쪽으로 가둬둡니다!
+                targetX = Mathf.Clamp(targetX, spawnMinX.position.x + halfWidth, spawnMaxX.position.x - halfWidth);
+
                 photonView.RPC("RPC_ExecuteArmSlam", RpcTarget.All, targetX);
             }
         }
@@ -233,24 +244,30 @@ public class BossPatternManager : MonoBehaviourPun
         RaycastHit2D hit = Physics2D.Raycast(new Vector3(targetX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer);
         if (hit.collider != null) groundPos = hit.point;
 
-        GameObject warning = null;
-        if (warningPrefab != null)
+        float actualHeight = armSprite != null ? armSprite.bounds.size.y * armPrefabScale.y : armPrefabScale.y;
+        float targetY = groundPos.y + (actualHeight / 2f) + armSlamYOffset;
+        Vector3 targetPos = new Vector3(targetX, targetY, 0f);
+
+        GameObject warningBox = new GameObject("ArmSlamPerfectWarning");
+        warningBox.transform.position = targetPos;
+
+        SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>();
+
+        if (armSprite != null)
         {
-            warning = Instantiate(warningPrefab, groundPos + Vector3.up * 0.1f, Quaternion.identity);
-            Vector3 wScale = warning.transform.localScale;
-            wScale.x = armPrefabScale.x;
-            warning.transform.localScale = wScale;
+            warningSr.sprite = armSprite;
         }
+
+        warningSr.color = new Color(1f, 0f, 0f, 0.4f);
+        warningSr.sortingOrder = 10;
+        warningBox.transform.localScale = armPrefabScale;
 
         yield return new WaitForSeconds(slamWarningDelay);
 
-        if (warning != null) Destroy(warning);
+        if (warningBox != null) Destroy(warningBox);
 
         activeArm.transform.position = new Vector3(targetX, spawnHeightY + 15f, 0f);
         activeArm.SetActive(true);
-
-        float targetY = groundPos.y + (armPrefabScale.y / 2f);
-        Vector3 targetPos = new Vector3(targetX, targetY, 0f);
 
         while (Vector3.Distance(activeArm.transform.position, targetPos) > 0.01f)
         {
@@ -271,7 +288,7 @@ public class BossPatternManager : MonoBehaviourPun
     }
 
     // --------------------------------------------------
-    // 🌪️ 상단/하단 쓸기 패턴 (경고 범위 오차 100% 해결!)
+    // 🌪️ 상단/하단 쓸기 패턴
     // --------------------------------------------------
     public void StartSweepPattern()
     {
@@ -368,6 +385,32 @@ public class BossPatternManager : MonoBehaviourPun
             Vector3 size = new Vector3(Mathf.Abs(maxX - minX), Mathf.Abs(spawnHeightY - spawnMinY), 0f);
             Gizmos.DrawWireCube(center, size);
             Gizmos.color = new Color(1f, 0f, 0f, 0.1f); Gizmos.DrawCube(center, size);
+
+            if (armPrefab != null)
+            {
+                float groundY = spawnMinY;
+                RaycastHit2D hit = Physics2D.Raycast(new Vector3(center.x, spawnHeightY, 0f), Vector2.down, 100f, groundLayer);
+                if (hit.collider != null) groundY = hit.point.y;
+
+                float armHeight = armPrefab.transform.localScale.y;
+                float armWidth = armPrefab.transform.localScale.x;
+
+                SpriteRenderer sr = armPrefab.GetComponent<SpriteRenderer>();
+                if (sr != null && sr.sprite != null)
+                {
+                    armHeight = sr.sprite.bounds.size.y * armPrefab.transform.localScale.y;
+                    armWidth = sr.sprite.bounds.size.x * armPrefab.transform.localScale.x;
+                }
+
+                float targetY = groundY + (armHeight / 2f) + armSlamYOffset;
+                Vector3 previewPos = new Vector3(center.x, targetY, 0f);
+
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawLine(new Vector3(center.x, groundY, 0f), previewPos);
+
+                Gizmos.color = Color.magenta;
+                Gizmos.DrawWireCube(previewPos, new Vector3(armWidth, armHeight, 1f));
+            }
         }
     }
 }
