@@ -297,7 +297,7 @@ Transform:
   m_GameObject: {fileID: 1857391450930569619}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -7.125, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.09, y: 0.09, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -400,6 +400,8 @@ MonoBehaviour:
   hitCooldownTime: 1
   canUseEnergyBurst: 1
   canUseAnchor: 1
+  player1Animator: {fileID: 22100000, guid: 98764371e8aee1c44887b13df652a7cb, type: 2}
+  player2Animator: {fileID: 22100000, guid: ff8189042cd3d4c4d9bf164e88d01fcb, type: 2}
   auraLight: {fileID: 588764113298328359}
   auraSprite: {fileID: 0}
   playerNameText: {fileID: 5728301472759894357}
@@ -468,17 +470,17 @@ MonoBehaviour:
     m_Bits: 2048
   anchorYOffset: -2
   isAnchored: 0
+  attackCooldown: 0.4
   attackBoxSize: {x: 0.9, y: 1.08}
   attackOffset: {x: 0.83, y: 0.81}
   enemyLayer:
     serializedVersion: 2
     m_Bits: 4096
-  attackLungeForce: 4
+  attackLungeForce: 0
   lungeDuration: 0.1
   missShakeForce: 0.05
   hitShakeForce: 0.3
   finishHitShakeForce: 0.6
-  attackBufferTime: 0.2
   playerLayerName: Player
   wallLayerName: Wall
   vcam: {fileID: 0}
@@ -678,13 +680,7 @@ MonoBehaviour:
     Name: yVelocity
   - Type: 9
     SynchronizeType: 1
-    Name: doAttack1
-  - Type: 9
-    SynchronizeType: 1
     Name: doAttack2
-  - Type: 9
-    SynchronizeType: 1
-    Name: doAttack3
   - Type: 9
     SynchronizeType: 0
     Name: doBindCast

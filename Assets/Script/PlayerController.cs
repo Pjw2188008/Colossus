@@ -18,6 +18,10 @@ public class PlayerController : MonoBehaviourPun
     public bool canUseEnergyBurst = true;
     public bool canUseAnchor = true;
 
+    // ⭐ [추가됨] 플레이어 1과 2의 오버라이드 애니메이터 변수
+    public AnimatorOverrideController player1Animator;
+    public AnimatorOverrideController player2Animator;
+
     public Light2D auraLight;
     public SpriteRenderer auraSprite;
 
@@ -139,7 +143,10 @@ public class PlayerController : MonoBehaviourPun
     public bool isAnchored = false;
     private Transform currentAnchor;
 
-    [Header("검 공격(Attack) 설정 - 좌클릭")]
+    // ⭐ 단타용 세팅으로 변경 (콤보 삭제, 쿨타임 방식 적용)
+    [Header("검 공격(Attack) 설정 - 좌클릭 (단타)")]
+    public float attackCooldown = 0.4f;
+    private float nextAttackTime = 0f;
     public Vector2 attackBoxSize = new Vector2(2.5f, 2f);
     public Vector2 attackOffset = new Vector2(1f, 0.5f);
     public LayerMask enemyLayer;
@@ -150,14 +157,10 @@ public class PlayerController : MonoBehaviourPun
 
     public float missShakeForce = 0.05f;
     public float hitShakeForce = 0.3f;
-    public float finishHitShakeForce = 0.6f;
+    public float finishHitShakeForce = 0.6f; // Q스킬에서 쓰므로 안전하게 보존
 
-    [Header("콤보 시스템 설정")]
-    private int comboStep = 0;
-    private bool canCombo = false;
-    private bool canBurst = true;
-    public float attackBufferTime = 0.2f;
-    private float attackBufferCounter = 0f;
+    // 기존 콤보 변수들 전부 삭제 완료
+    private bool canBurst = true; // E스킬에 필요하므로 유지
 
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
@@ -212,11 +215,23 @@ public class PlayerController : MonoBehaviourPun
             {
                 playerNameText.text = "플레이어 1";
                 playerNameText.color = Color.yellow;
+
+                // ⭐ [추가됨] 플레이어 1(방장)일 때 P1 애니메이터 적용
+                if (player1Animator != null && anim != null)
+                {
+                    anim.runtimeAnimatorController = player1Animator;
+                }
             }
             else
             {
                 playerNameText.text = "플레이어 2";
                 playerNameText.color = new Color(0.8f, 0.4f, 1f);
+
+                // ⭐ [추가됨] 플레이어 2(참가자)일 때 P2 애니메이터 적용
+                if (player2Animator != null && anim != null)
+                {
+                    anim.runtimeAnimatorController = player2Animator;
+                }
             }
 
             if (isLightPlayer)
@@ -450,28 +465,13 @@ public class PlayerController : MonoBehaviourPun
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
+        // ⭐ 단타 쿨타임 판정 로직
         if (Input.GetMouseButtonDown(0) && !isAnchored && !isHoldingQ && !isHoldingE)
         {
-            attackBufferCounter = attackBufferTime;
-        }
-
-        if (attackBufferCounter > 0f)
-        {
-            attackBufferCounter -= Time.deltaTime;
-        }
-
-        if (attackBufferCounter > 0f)
-        {
-            if (!isAttacking || canCombo)
+            if (!isAttacking && Time.time >= nextAttackTime)
             {
-                attackBufferCounter = 0f;
                 HandleAttackInput();
             }
-        }
-
-        if (isAttacking && horizontalInput != 0 && !isLunging && canCombo && attackBufferCounter <= 0f && comboStep < 3)
-        {
-            CancelAttack();
         }
 
         if (Input.GetButtonDown("Jump"))
@@ -624,7 +624,6 @@ public class PlayerController : MonoBehaviourPun
 
         foreach (Collider2D enemy in hitEnemies)
         {
-            // ⭐ 보스 페이즈 기믹(수정) 타격 적용 (그림자 발도)
             PhaseCrystal crystal = enemy.GetComponent<PhaseCrystal>();
             if (crystal != null) crystal.TakeDamage(iaijutsuDamage);
 
@@ -1267,19 +1266,14 @@ public class PlayerController : MonoBehaviourPun
         rb.gravityScale = originalGravity;
     }
 
-    public void EnableCombo()
-    {
-        canCombo = true;
-    }
-
+    // ⭐ 단타이므로 FinishAttack 아주 간단해짐
     public void FinishAttack()
     {
         isAttacking = false;
         isLunging = false;
-        canCombo = false;
-        comboStep = 0;
     }
 
+    // ⭐ 단타 타격 로직 적용
     public void TriggerAttack()
     {
         if (!photonView.IsMine) return;
@@ -1291,9 +1285,8 @@ public class PlayerController : MonoBehaviourPun
         {
             if (impulseSource != null)
             {
-                float force = (comboStep == 3) ? finishHitShakeForce : hitShakeForce;
                 float direction = isFacingRight ? 1f : -1f;
-                impulseSource.GenerateImpulse(new Vector3(direction * force, 0f, 0f));
+                impulseSource.GenerateImpulse(new Vector3(direction * hitShakeForce, 0f, 0f));
             }
 
             List<GameObject> alreadyHitEnemies = new List<GameObject>();
@@ -1320,90 +1313,32 @@ public class PlayerController : MonoBehaviourPun
                     alreadyHitEnemies.Add(enemy.gameObject);
                 }
             }
-            StartCoroutine(HitStopRoutine(0.15f));
+            StartCoroutine(HitStopRoutine(0.08f)); // 단타니까 역경직 짧게
         }
     }
 
     IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
+    // ⭐ 콤보 싹 날아간 단타 전용 클릭 로직! 돌진 안함!
     void HandleAttackInput()
     {
-        float direction = isFacingRight ? 1f : -1f;
+        isAttacking = true;
+        nextAttackTime = Time.time + attackCooldown;
 
-        if (!isAttacking)
-        {
-            isAttacking = true;
-            comboStep = 1;
-            canCombo = false;
+        rb.velocity = new Vector2(0f, rb.velocity.y);
 
-            rb.velocity = new Vector2(0f, rb.velocity.y);
+        // 오직 doAttack2만 부름
+        anim.SetTrigger("doAttack2");
 
-            anim.ResetTrigger("doAttack2");
-            anim.ResetTrigger("doAttack3");
-            anim.SetTrigger("doAttack1");
+        photonView.RPC("SyncAttackAnimation", RpcTarget.Others);
 
-            photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 1);
-
-            if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
-        }
-        else if (canCombo)
-        {
-            if (comboStep == 1)
-            {
-                canCombo = false;
-                comboStep = 2;
-
-                StartCoroutine(AttackLungeRoutine(direction));
-
-                anim.ResetTrigger("doAttack1");
-                anim.ResetTrigger("doAttack3");
-                anim.SetTrigger("doAttack2");
-
-                photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 2);
-
-                if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
-            }
-            else if (comboStep == 2)
-            {
-                canCombo = false;
-                comboStep = 3;
-
-                rb.velocity = new Vector2(0f, rb.velocity.y);
-
-                anim.ResetTrigger("doAttack1");
-                anim.ResetTrigger("doAttack2");
-                anim.SetTrigger("doAttack3");
-
-                photonView.RPC("SyncAttackAnimation", RpcTarget.Others, 3);
-
-                if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce * 1.5f);
-            }
-        }
+        if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
     }
 
     [PunRPC]
-    void SyncAttackAnimation(int step)
+    void SyncAttackAnimation()
     {
-        if (anim == null) return;
-
-        if (step == 1)
-        {
-            anim.ResetTrigger("doAttack2");
-            anim.ResetTrigger("doAttack3");
-            anim.SetTrigger("doAttack1");
-        }
-        else if (step == 2)
-        {
-            anim.ResetTrigger("doAttack1");
-            anim.ResetTrigger("doAttack3");
-            anim.SetTrigger("doAttack2");
-        }
-        else if (step == 3)
-        {
-            anim.ResetTrigger("doAttack1");
-            anim.ResetTrigger("doAttack2");
-            anim.SetTrigger("doAttack3");
-        }
+        if (anim != null) anim.SetTrigger("doAttack2");
     }
 
     void FixedUpdate()
@@ -1430,6 +1365,7 @@ public class PlayerController : MonoBehaviourPun
             rb.gravityScale = originalGravity;
     }
 
+    // 호출하지 않지만, 나중에 다른 용도로 쓸 수 있어 안전하게 남겨둡니다.
     IEnumerator AttackLungeRoutine(float direction)
     {
         isLunging = true;
@@ -1447,13 +1383,8 @@ public class PlayerController : MonoBehaviourPun
     {
         isAttacking = false;
         isLunging = false;
-        canCombo = false;
-        comboStep = 0;
-        attackBufferCounter = 0f;
 
-        anim.ResetTrigger("doAttack1");
-        anim.ResetTrigger("doAttack2");
-        anim.ResetTrigger("doAttack3");
+        anim.ResetTrigger("doAttack2"); // 없는 파라미터 전부 제거!
 
         photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
     }
@@ -1461,12 +1392,7 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncCancelAttackAnim()
     {
-        if (anim != null)
-        {
-            anim.ResetTrigger("doAttack1");
-            anim.ResetTrigger("doAttack2");
-            anim.ResetTrigger("doAttack3");
-        }
+        if (anim != null) anim.ResetTrigger("doAttack2");
     }
 
     void PerformDoubleJump()
