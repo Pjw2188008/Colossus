@@ -427,8 +427,8 @@ MonoBehaviour:
   bindCooldown: 8
   bindDuration: 5
   bindCastDelay: 0.5
-  bindBoxSize: {x: 3.83, y: 2.9}
-  bindOffset: {x: 1.2, y: 0.47}
+  bindBoxSize: {x: 6.03, y: 2.9}
+  bindOffset: {x: 2.46, y: 0.47}
   bindableLayer:
     serializedVersion: 2
     m_Bits: 6144

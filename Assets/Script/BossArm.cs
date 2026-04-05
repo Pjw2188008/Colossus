@@ -1,11 +1,17 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 public class BossArm : MonoBehaviour
 {
     public int damage = 40;
     private bool hasHit = false;
 
-    // ÆÈÀÌ ³»·Á¿Ã ¶§ ÇÃ·¹ÀÌ¾î¿Í ºÎµúÈ÷¸é µ¥¹ÌÁö
+    // â­ [í•µì‹¬ ì¶”ê°€] íŒ”ì´ í™”ë©´ì— ì¼œì§ˆ(SetActive(true)) ë•Œë§ˆë‹¤ ìœ ë‹ˆí‹°ê°€ ìë™ìœ¼ë¡œ ì‹¤í–‰í•´ ì¤ë‹ˆë‹¤!
+    private void OnEnable()
+    {
+        hasHit = false; // "ì´ì œ ë‹¤ì‹œ ë•Œë¦´ ìˆ˜ ìˆìŒ!" ìƒíƒœë¡œ ìë™ ë¦¬ì…‹
+    }
+
+    // íŒ”ì´ ë‚´ë ¤ì˜¬ ë•Œ í”Œë ˆì´ì–´ì™€ ë¶€ë”ªíˆë©´ ë°ë¯¸ì§€
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (hasHit) return;
@@ -13,15 +19,15 @@ public class BossArm : MonoBehaviour
         if (collision.CompareTag("Player"))
         {
             PlayerController pc = collision.GetComponent<PlayerController>();
-            // ³» Ä³¸¯ÅÍÀÏ ¶§¸¸ ÇÇ°İ ÆÇÁ¤ (Æ÷Åæ µ¿±âÈ­)
+            // ë‚´ ìºë¦­í„°ì¼ ë•Œë§Œ í”¼ê²© íŒì • (í¬í†¤ ë™ê¸°í™”)
             if (pc != null && pc.photonView.IsMine)
             {
                 pc.TakeDamage(damage);
-                hasHit = true;
+                hasHit = true; // ë‹¤ë‹¨ íˆíŠ¸ ë°©ì§€ìš©ìœ¼ë¡œ ì°°ì¹µ!
             }
         }
     }
 
-    // °ø°İ ½ÃÀÛ ½Ã È÷Æ® ÆÇÁ¤ ÃÊ±âÈ­
+    // í˜¹ì‹œ ë§¤ë‹ˆì €ì—ì„œ ê°•ì œë¡œ ì´ˆê¸°í™”í•  ì¼ì´ ìˆì„ê¹Œ ë´ ë‚¨ê²¨ë‘¡ë‹ˆë‹¤.
     public void ResetHit() { hasHit = false; }
 }
