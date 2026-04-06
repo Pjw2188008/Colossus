@@ -24,7 +24,7 @@ public class LobbyManager : MonoBehaviourPunCallbacks
     {
         PhotonNetwork.AutomaticallySyncScene = true;
         PhotonNetwork.ConnectUsingSettings();
-        statusText.text = "포톤 서버에 접속 중...";
+        statusText.text = "서버에 접속 중...";
 
         // 서버에 접속되기 전까지는 아무 버튼도 못 누르게 막아둡니다. (오류 방지)
         createRoomBtn.interactable = false;
@@ -94,7 +94,7 @@ public class LobbyManager : MonoBehaviourPunCallbacks
         {
             // 방을 판 사람(빛)의 화면: 코드를 화면에 띄워줍니다.
             roomCodeText.text = "방 코드: " + PhotonNetwork.CurrentRoom.Name;
-            statusText.text = "방 생성 완료! 어둠 플레이어의 접속을 기다립니다...";
+            statusText.text = "방 생성 완료! 플레이어2의 접속을 기다립니다...";
         }
         else
         {
