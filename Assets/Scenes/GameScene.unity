@@ -7267,17 +7267,41 @@ PrefabInstance:
       propertyPath: m_Name
       value: BossCrystal
       objectReference: {fileID: 0}
+    - target: {fileID: 2391299140183729018, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
+      propertyPath: m_Size.y
+      value: 1.2801237
+      objectReference: {fileID: 0}
+    - target: {fileID: 2391299140183729018, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
+      propertyPath: m_Offset.y
+      value: 0.67229795
+      objectReference: {fileID: 0}
+    - target: {fileID: 2391299140183729018, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
+      propertyPath: m_SpriteTilingProperty.pivot.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2391299140183729018, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
+      propertyPath: m_SpriteTilingProperty.oldSize.x
+      value: 0.847
+      objectReference: {fileID: 0}
+    - target: {fileID: 2391299140183729018, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
+      propertyPath: m_SpriteTilingProperty.oldSize.y
+      value: 1.28
+      objectReference: {fileID: 0}
+    - target: {fileID: 6194104175018484690, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 22857883, guid: 1cd119b624c87564e9af27e02520eac6, type: 3}
     - target: {fileID: 6759771056048582085, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
       propertyPath: sceneViewId
       value: 21
       objectReference: {fileID: 0}
     - target: {fileID: 7301796770797079353, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -16.961416
+      value: -17.42
       objectReference: {fileID: 0}
     - target: {fileID: 7301796770797079353, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -10.771112
+      value: -11.326
       objectReference: {fileID: 0}
     - target: {fileID: 7301796770797079353, guid: f2111516a5967b9439a121a1796da6c4, type: 3}
       propertyPath: m_LocalPosition.z
