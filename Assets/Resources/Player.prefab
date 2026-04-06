@@ -457,7 +457,7 @@ MonoBehaviour:
   afterImagePrefab: {fileID: 2340097832873178271, guid: 5b16847c478d4424886881dc3d33d0cd, type: 3}
   afterImageInterval: 0.05
   interactionOffset: {x: 0, y: 0.5}
-  flashBoxSize: {x: 3.9, y: 3.41}
+  flashBoxSize: {x: 5.73, y: 3.53}
   grabBoxSize: {x: 1.37, y: 7.65}
   ghostLayer:
     serializedVersion: 2

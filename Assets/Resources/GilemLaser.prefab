@@ -54,7 +54,7 @@ LineRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: 58945a94a7c29b7499e743422caa5b33, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -149,8 +149,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96619c580820e1c46b49c4180db63ba1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  telegraphWidth: 0.1
+  telegraphWidth: 0.2
   beamWidth: 0.2
+  telegraphColor: {r: 1, g: 0, b: 0, a: 0.4}
   laserColor: {r: 0.7, g: 0, b: 1, a: 1}
   damage: 30
   targetLayer:

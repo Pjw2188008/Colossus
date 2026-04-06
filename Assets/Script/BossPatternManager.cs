@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 public class BossPatternManager : MonoBehaviourPun
 {
+    [Header("맵 환경 설정")]
+    public GameObject fogObject; // ⭐ 추가됨: 안개 오브젝트 연결 칸
+
     [Header("보스 방 구역 설정")]
     public Transform spawnMinX;
     public Transform spawnMaxX;
@@ -63,6 +66,12 @@ public class BossPatternManager : MonoBehaviourPun
 
     void Awake()
     {
+        // ⭐ 추가됨: 게임 시작 시(기믹 푸는 동안) 안개를 먼저 꺼둡니다.
+        if (fogObject != null)
+        {
+            fogObject.SetActive(false);
+        }
+
         if (laserPrefab != null)
         {
             for (int i = 0; i < laserCountPerWave; i++)
@@ -106,6 +115,12 @@ public class BossPatternManager : MonoBehaviourPun
         hasBossStarted = true;
 
         Debug.Log("🚪 [보스전] 플레이어가 방에 입장했습니다! 페이즈 매니저의 명령 대기 중...");
+
+        // ⭐ 추가됨: 보스전이 본격적으로 시작될 때 안개를 확 켭니다!
+        if (fogObject != null)
+        {
+            fogObject.SetActive(true);
+        }
     }
 
     // --------------------------------------------------
