@@ -395,7 +395,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 071771497ae3d45478580a3f4f528792, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 300
+  maxHealth: 2000
   currentHealth: 0
   hitCooldownTime: 1
   canUseEnergyBurst: 1
@@ -414,7 +414,7 @@ MonoBehaviour:
   iaijutsuPrepTime: 0.3
   iaijutsuDashPower: 35
   iaijutsuDuration: 0.2
-  iaijutsuDamage: 40
+  iaijutsuDamage: 100
   iaijutsuEffectPrefab: {fileID: 405464112336892577, guid: 0a158a8fbe1f6794a8ec8a70c1e971b8, type: 3}
   iaijutsuYOffset: 0.88
   iaijutsuHitboxHeight: 3
@@ -470,6 +470,7 @@ MonoBehaviour:
     m_Bits: 2048
   anchorYOffset: -2
   isAnchored: 0
+  attackDamage: 20
   attackCooldown: 0.4
   attackBoxSize: {x: 0.9, y: 1.08}
   attackOffset: {x: 0.83, y: 0.81}

@@ -18,7 +18,6 @@ public class PlayerController : MonoBehaviourPun
     public bool canUseEnergyBurst = true;
     public bool canUseAnchor = true;
 
-    // ⭐ [추가됨] 플레이어 1과 2의 오버라이드 애니메이터 변수
     public AnimatorOverrideController player1Animator;
     public AnimatorOverrideController player2Animator;
 
@@ -144,6 +143,8 @@ public class PlayerController : MonoBehaviourPun
     private Transform currentAnchor;
 
     [Header("검 공격(Attack) 설정 - 좌클릭 (단타)")]
+    // ⭐ [추가됨] 인스펙터에서 조절 가능한 평타 데미지!
+    public int attackDamage = 10;
     public float attackCooldown = 0.4f;
     private float nextAttackTime = 0f;
     public Vector2 attackBoxSize = new Vector2(2.5f, 2f);
@@ -1325,7 +1326,8 @@ public class PlayerController : MonoBehaviourPun
                     BossArmController arm = enemy.GetComponent<BossArmController>();
                     if (arm != null)
                     {
-                        arm.TakeDamage(10);
+                        // ⭐ [수정된 부분] 10 대신에 attackDamage로 변경!
+                        arm.TakeDamage(attackDamage);
                     }
 
                     alreadyHitEnemies.Add(enemy.gameObject);

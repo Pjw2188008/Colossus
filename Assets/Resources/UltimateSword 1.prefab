@@ -146,7 +146,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   smoothTime: 0.08
   flySpeed: 25
-  damage: 15
+  damage: 20
   swordAfterImagePrefab: {fileID: 7960532886957407601, guid: 83f15e4f78e6fba448f966068fe6a449, type: 3}
   afterImageInterval: 0.03
   fadeSpeed: 2.5

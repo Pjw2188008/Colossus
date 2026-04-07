@@ -26,7 +26,6 @@ public class BossArmController : MonoBehaviourPun
     // 💥 1. 플레이어에게 데미지 주기 (내려찍는 중일 때만!)
     // ==========================================
 
-    // Is Trigger가 켜져 있을 때 (낙하 중 겹침 판정)
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (canDealDamage && collision.CompareTag("Player"))
@@ -35,7 +34,6 @@ public class BossArmController : MonoBehaviourPun
         }
     }
 
-    // Is Trigger가 꺼져 있을 때 (물리적 충돌 판정)
     private void OnCollisionEnter2D(Collision2D collision)
     {
         if (canDealDamage && collision.gameObject.CompareTag("Player"))
@@ -44,15 +42,12 @@ public class BossArmController : MonoBehaviourPun
         }
     }
 
-    // 데미지 적용 로직 분리
     private void ApplyDamageToPlayer(GameObject playerObj)
     {
         PlayerController pc = playerObj.GetComponent<PlayerController>();
         if (pc != null && pc.photonView.IsMine)
         {
             pc.TakeDamage(slamDamage);
-            // 한 번 찍을 때 중복으로 데미지를 입지 않게 하려면 여기서 끌 수도 있습니다.
-            // canDealDamage = false; 
         }
     }
 
@@ -61,7 +56,6 @@ public class BossArmController : MonoBehaviourPun
     // ==========================================
     public void TakeDamage(int damage)
     {
-        // 이미 파괴된 상태라면 무시
         if (currentHealth <= 0) return;
 
         photonView.RPC("RPC_TakeArmDamage", RpcTarget.All, damage);
@@ -73,8 +67,11 @@ public class BossArmController : MonoBehaviourPun
         currentHealth -= damage;
         Debug.Log($"[{gameObject.name}] 데미지 피격: {damage} | 남은 체력: {currentHealth}/{maxHealth}");
 
-        // 피격 연출 (빨간색으로 살짝 깜빡임)
-        StartCoroutine(HitFlashRoutine());
+        // ✅ 오브젝트가 활성화된 상태에서만 코루틴 실행
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(HitFlashRoutine());
+        }
 
         if (currentHealth <= 0)
         {
@@ -89,7 +86,12 @@ public class BossArmController : MonoBehaviourPun
             Color origColor = sr.color;
             sr.color = new Color(1f, 0.3f, 0.3f, 1f);
             yield return new WaitForSeconds(0.1f);
-            sr.color = origColor;
+
+            // 코루틴 중간에 오브젝트가 꺼질 수도 있으므로 한 번 더 체크
+            if (sr != null)
+            {
+                sr.color = origColor;
+            }
         }
     }
 
@@ -98,11 +100,19 @@ public class BossArmController : MonoBehaviourPun
         currentHealth = 0;
         Debug.Log($"💀 [{gameObject.name}] 보스의 팔이 파괴되었습니다!");
 
-        // 팔이 파괴되면 화면에서 숨김 처리
-        gameObject.SetActive(false);
+        // ⭐ [수정됨] 혼자서만 끄는 로직(gameObject.SetActive(false)) 삭제!
+        // 대신 BossPatternManager를 찾아 네트워크 상의 모든 유저에게 팔을 끄라고 명령합니다.
+        BossPatternManager manager = FindObjectOfType<BossPatternManager>();
+        if (manager != null)
+        {
+            // 방장(마스터 클라이언트)만 이 명령을 하달하여 중복 실행을 막습니다.
+            if (PhotonNetwork.IsMasterClient)
+            {
+                manager.SyncDisableObject(photonView.ViewID);
+            }
+        }
     }
 
-    // ⭐ [추가됨] HP 리셋 기능 (페이즈 재시작 등을 위해)
     public void ResetArmHP()
     {
         currentHealth = maxHealth;

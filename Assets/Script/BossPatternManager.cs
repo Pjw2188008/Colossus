@@ -95,11 +95,18 @@ public class BossPatternManager : MonoBehaviourPun
         InitPhase1();
         if (p2LeftArm != null && p2RightArm != null)
         {
+            BossArmController leftScript = p2LeftArm.GetComponent<BossArmController>();
+            BossArmController rightScript = p2RightArm.GetComponent<BossArmController>();
+            if (leftScript != null) leftScript.currentHealth = leftScript.maxHealth;
+            if (rightScript != null) rightScript.currentHealth = rightScript.maxHealth;
+
             p2ArmPrefabScale = p2LeftArm.transform.localScale;
             SpriteRenderer sr = p2LeftArm.GetComponent<SpriteRenderer>();
             if (sr != null) p2ArmSprite = sr.sprite;
+
             p2LeftArm.SetActive(false);
             p2RightArm.SetActive(false);
+
             if (spawnMinX != null && spawnMaxX != null)
                 mapCenterX = (spawnMinX.position.x + spawnMaxX.position.x) / 2f;
         }
@@ -133,7 +140,6 @@ public class BossPatternManager : MonoBehaviourPun
         photonView.RPC("RPC_StartPhase2", RpcTarget.All);
     }
 
-    // ⭐ [수정됨] 2페이즈 시작 시 1페이즈 일부 패턴들 + 2페이즈 양팔 패턴 소환
     [PunRPC]
     void RPC_StartPhase2()
     {
@@ -141,16 +147,31 @@ public class BossPatternManager : MonoBehaviourPun
 
         if (PhotonNetwork.IsMasterClient)
         {
-            // 2페이즈 신규 패턴 시작
             if (p2DualSlamCoroutine == null)
                 p2DualSlamCoroutine = StartCoroutine(P2DualArmSlamRoutine());
 
-            // ⭐ 1페이즈 패턴들 중 선별된 것들만 다시 시작
-            StartRockPattern();     // 일반 낙석 시작
-            StartLaserPattern();    // 레이저 시작
-            StartSweepPattern();    // 쓸기 패턴 시작
+            StartRockPattern();
+            StartLaserPattern();
+            StartSweepPattern();
+        }
+    }
 
-            // StartArmSlamPattern(); // 기획 의도에 따라 거대 돌 패턴은 제외(주석 처리)
+    public void SyncDisableObject(int viewID)
+    {
+        if (PhotonNetwork.IsMasterClient)
+        {
+            photonView.RPC("RPC_SyncDisableObject", RpcTarget.AllBuffered, viewID);
+        }
+    }
+
+    [PunRPC]
+    public void RPC_SyncDisableObject(int viewID)
+    {
+        PhotonView targetView = PhotonView.Find(viewID);
+        if (targetView != null && targetView.gameObject != null)
+        {
+            targetView.gameObject.SetActive(false);
+            Debug.Log($"[동기화 완료] ViewID {viewID} ({targetView.gameObject.name}) 비활성화 됨");
         }
     }
 
@@ -170,9 +191,17 @@ public class BossPatternManager : MonoBehaviourPun
                 p2ArmPrefabScale = p2LeftArm.transform.localScale;
             }
 
-            float targetX = CalculateTargetXInZone(isLeftTurn);
+            GameObject targetArm = isLeftTurn ? p2LeftArm : p2RightArm;
+            if (targetArm != null)
+            {
+                BossArmController armScript = targetArm.GetComponent<BossArmController>();
+                if (armScript != null && armScript.currentHealth > 0)
+                {
+                    float targetX = CalculateTargetXInZone(isLeftTurn);
+                    photonView.RPC("RPC_ExecuteP2DualArmSlam", RpcTarget.All, targetX, isLeftTurn);
+                }
+            }
 
-            photonView.RPC("RPC_ExecuteP2DualArmSlam", RpcTarget.All, targetX, isLeftTurn);
             isLeftTurn = !isLeftTurn;
         }
     }
@@ -193,13 +222,18 @@ public class BossPatternManager : MonoBehaviourPun
     {
         GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
         if (currentArm == null) yield break;
+
         BossArmController armScript = currentArm.GetComponent<BossArmController>();
+
+        if (armScript != null && armScript.currentHealth <= 0) yield break;
+
         Vector3 groundPos = new Vector3(targetX, spawnMinY, 0f);
         RaycastHit2D hit = Physics2D.Raycast(new Vector3(targetX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer);
         if (hit.collider != null) groundPos = hit.point;
         float actualHeight = p2ArmSprite != null ? p2ArmSprite.bounds.size.y * p2ArmPrefabScale.y : p2ArmPrefabScale.y;
         float targetY = groundPos.y + (actualHeight / 2f) + p2ArmSlamYOffset;
         Vector3 targetPos = new Vector3(targetX, targetY, 0f);
+
         GameObject warningBox = new GameObject("P2ArmSlamWarning");
         warningBox.transform.position = targetPos;
         SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>();
@@ -207,21 +241,77 @@ public class BossPatternManager : MonoBehaviourPun
         warningSr.color = new Color(1f, 0f, 0f, 0.4f);
         warningSr.sortingOrder = 10;
         warningBox.transform.localScale = p2ArmPrefabScale;
+
         yield return new WaitForSeconds(p2SlamWarningDelay);
         if (warningBox != null) Destroy(warningBox);
+
         currentArm.transform.position = new Vector3(targetX, spawnHeightY + 15f, 0f);
         currentArm.SetActive(true);
         if (armScript != null) armScript.canDealDamage = true;
-        while (Vector3.Distance(currentArm.transform.position, targetPos) > 0.01f) { currentArm.transform.position = Vector3.MoveTowards(currentArm.transform.position, targetPos, p2SlamSpeed * Time.deltaTime); yield return null; }
+
+        // 1. 바닥으로 내려찍기
+        while (Vector3.Distance(currentArm.transform.position, targetPos) > 0.01f)
+        {
+            currentArm.transform.position = Vector3.MoveTowards(currentArm.transform.position, targetPos, p2SlamSpeed * Time.deltaTime);
+            yield return null;
+        }
         currentArm.transform.position = targetPos;
         if (armScript != null) armScript.canDealDamage = false;
+
+        // ⭐ [수정됨] 내려찍은 직후, 각자 타이머를 세던 부분 삭제!
+        // 대신 방장(MasterClient)만 대기 코루틴을 실행합니다.
+        if (PhotonNetwork.IsMasterClient)
+        {
+            StartCoroutine(MasterWaitAndReturnRoutine(targetX, isLeft));
+        }
+    }
+
+    // ⭐ [추가됨] 방장 전용 타이머 체크 코루틴
+    IEnumerator MasterWaitAndReturnRoutine(float targetX, bool isLeft)
+    {
         float timer = 0f;
-        while (timer < p2GroundWaitTime || (isLeft ? isLeftArmBound : isRightArmBound)) { if (!(isLeft ? isLeftArmBound : isRightArmBound)) timer += Time.deltaTime; yield return null; }
+
+        // 방장 컴퓨터에서만 바인드 여부와 기본 대기 시간을 계산
+        while (timer < p2GroundWaitTime || (isLeft ? isLeftArmBound : isRightArmBound))
+        {
+            if (!(isLeft ? isLeftArmBound : isRightArmBound)) timer += Time.deltaTime;
+            yield return null;
+        }
+
+        // 방장 기준 대기시간 + 바인드 시간이 모두 끝나면 
+        // "모두 팔을 위로 올려라!" 라고 명령 하달
+        photonView.RPC("RPC_ReturnP2Arm", RpcTarget.All, targetX, isLeft);
+    }
+
+    // ⭐ [추가됨] 방장 명령을 듣고 모든 클라이언트가 동시에 팔을 올림
+    [PunRPC]
+    void RPC_ReturnP2Arm(float targetX, bool isLeft)
+    {
+        StartCoroutine(P2ArmReturnRoutine(targetX, isLeft));
+    }
+
+    IEnumerator P2ArmReturnRoutine(float targetX, bool isLeft)
+    {
+        GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
+
+        // 대기 시간 도중에 팔이 죽어서 이미 꺼져있다면 그냥 리턴
+        if (currentArm == null || !currentArm.activeInHierarchy) yield break;
+
         Vector3 exitPos = new Vector3(targetX, spawnHeightY + 15f, 0f);
-        while (Vector3.Distance(currentArm.transform.position, exitPos) > 0.1f) { currentArm.transform.position = Vector3.MoveTowards(currentArm.transform.position, exitPos, p2ReturnSpeed * Time.deltaTime); yield return null; }
+
+        // 2. 동시에 위로 복귀 시작
+        while (Vector3.Distance(currentArm.transform.position, exitPos) > 0.1f)
+        {
+            currentArm.transform.position = Vector3.MoveTowards(currentArm.transform.position, exitPos, p2ReturnSpeed * Time.deltaTime);
+            yield return null;
+        }
+
         SpriteRenderer currentSr = currentArm.GetComponent<SpriteRenderer>();
         if (currentSr != null) currentSr.color = Color.white;
+
+        // 바인드 상태 혹시 몰라 한 번 더 초기화
         if (isLeft) isLeftArmBound = false; else isRightArmBound = false;
+
         currentArm.SetActive(false);
     }
 
