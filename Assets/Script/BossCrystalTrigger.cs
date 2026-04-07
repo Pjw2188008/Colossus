@@ -1,20 +1,29 @@
 ﻿using UnityEngine;
 using Photon.Pun;
+using System.Collections;
+// 시네머신을 사용하므로 네임스페이스 추가 (버전에 따라 필요 없을 수도 있습니다)
+using Cinemachine;
 
 public class BossCrystalTrigger : MonoBehaviourPun
 {
+    [Header("매니저 연결")]
     [Tooltip("보스 패턴(낙석, 레이저 등)을 관리하는 매니저를 연결해주세요")]
     public BossPatternManager bossManager;
 
-    // ⭐ [추가됨] 수정 기믹을 관리하는 페이즈 매니저 연결!
     [Tooltip("페이즈(수정 1,2,3 기믹)를 관리하는 매니저를 연결해주세요")]
     public BossPhaseManager phaseManager;
 
-    [Tooltip("어떤 키를 눌러야 상호작용 할지 정합니다. (추천: UpArrow)")]
-    public KeyCode interactKey = KeyCode.UpArrow;
+    [Header("상호작용 설정")]
+    [Tooltip("어떤 키를 눌러야 상호작용 할지 정합니다. (추천: UpArrow, F 등)")]
+    public KeyCode interactKey = KeyCode.F;
 
     [Tooltip("가까이 갔을 때 띄워줄 UI (없으면 비워두세요)")]
     public GameObject interactUI;
+
+    [Header("카메라 흔들림 연출 설정")]
+    [Tooltip("지진이 지속되며 보스 시작을 대기하는 시간입니다.")]
+    public float shakeDuration = 1.5f;
+    // (안내) shakeMagnitude 변수는 삭제했습니다! 이제 지진 강도는 에디터의 Impulse Source 컴포넌트에서 직접 조절합니다.
 
     private bool isPlayerInRange = false;
     private bool hasTriggered = false;
@@ -30,31 +39,54 @@ public class BossCrystalTrigger : MonoBehaviourPun
 
         if (isPlayerInRange && Input.GetKeyDown(interactKey))
         {
-            // 1. 보스 공격 패턴(낙석, 레이저 등) 시작!
-            if (bossManager != null)
-            {
-                bossManager.TriggerBossFight();
-            }
+            hasTriggered = true; // 중복 누름 방지
 
-            // ⭐ 2. [추가됨] 보스 페이즈 1 (수정 기믹) 시작! -> 이때 1번 수정이 나타납니다.
-            if (phaseManager != null)
-            {
-                phaseManager.StartPhase1();
-            }
+            // 본인 화면의 UI 즉시 끄기
+            if (interactUI != null) interactUI.SetActive(false);
 
-            Debug.Log("🔮 [수정 상호작용] 보스를 깨웠습니다! 1페이즈 시작 및 수정을 파괴합니다.");
-
-            // 3. 상호작용했던 시작용 수정은 모두의 화면에서 없앰
-            photonView.RPC("SyncHideCrystal", RpcTarget.All);
+            // 멀티플레이 방에 있는 '모든 플레이어'에게 지진 연출 시작하라고 명령!
+            photonView.RPC("RPC_StartEarthquakeSequence", RpcTarget.All);
         }
     }
 
     [PunRPC]
-    void SyncHideCrystal()
+    void RPC_StartEarthquakeSequence()
     {
         hasTriggered = true;
-
         if (interactUI != null) interactUI.SetActive(false);
+
+        // 지진 코루틴 시작
+        StartCoroutine(EarthquakeAndStartBossRoutine());
+    }
+
+    IEnumerator EarthquakeAndStartBossRoutine()
+    {
+        Debug.Log("🌋 [연출 시작] 우르르쾅쾅! 지진 발생!");
+
+        // 1. ⭐ 시네머신 전용 카메라 흔들림 (Impulse) 발생!
+        CinemachineImpulseSource impulseSource = GetComponent<CinemachineImpulseSource>();
+        if (impulseSource != null)
+        {
+            impulseSource.GenerateImpulse();
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ 경고: 이 오브젝트에 'Cinemachine Impulse Source' 컴포넌트가 안 붙어있습니다!");
+        }
+
+        // 2. 설정한 시간(shakeDuration)만큼 보스전 시작을 대기
+        yield return new WaitForSeconds(shakeDuration);
+
+        Debug.Log("🔮 [연출 종료] 보스가 깨어납니다!");
+
+        // 3. 흔들림이 끝난 직후, 방장(MasterClient)만 매니저들에게 시작 명령을 내림 (중복 실행 방지)
+        if (PhotonNetwork.IsMasterClient)
+        {
+            if (bossManager != null) bossManager.TriggerBossFight();
+            if (phaseManager != null) phaseManager.StartPhase1();
+        }
+
+        // 4. 상호작용했던 시작용 수정은 파괴 (비활성화)
         gameObject.SetActive(false);
     }
 

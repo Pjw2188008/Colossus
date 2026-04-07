@@ -10,14 +10,10 @@ public class LightSword : MonoBehaviour
     public int damage = 15;
 
     [Header("이펙트 설정")]
-    [Tooltip("플레이어 대쉬 잔상처럼 쓰일 빈 오브젝트 (Sorting Order만 Player 뒤로 설정)")]
     public GameObject swordAfterImagePrefab;
-    [Tooltip("잔상이 생성되는 간격 (초). 낮을수록 잔상이 촘촘하게 생깁니다. (기본 0.03)")]
     public float afterImageInterval = 0.03f;
-    [Tooltip("잔상이 사라지는 속도. (기본 2.5)")]
     public float fadeSpeed = 2.5f;
 
-    // 기존 이펙트 변수들 (그대로 유지)
     public TrailRenderer trail;
     public GameObject shootEffectPrefab;
     public GameObject impactEffectPrefab;
@@ -30,8 +26,6 @@ public class LightSword : MonoBehaviour
     private Vector3 originalScale;
     private Vector3 currentVelocity = Vector3.zero;
     private Vector3 exactTargetPos;
-
-    // 잔상 생성을 제어할 타이머
     private float afterImageTimer;
 
     public void Setup(PlayerController player, Transform target, bool ownerIsMine)
@@ -45,15 +39,9 @@ public class LightSword : MonoBehaviour
         originalScale.x = Mathf.Abs(originalScale.x);
 
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
-        if (sr != null)
-        {
-            sr.sortingOrder = 3;
-        }
+        if (sr != null) sr.sortingOrder = 3;
 
-        if (trail != null)
-        {
-            trail.enabled = false;
-        }
+        if (trail != null) trail.enabled = false;
     }
 
     void LateUpdate()
@@ -101,7 +89,6 @@ public class LightSword : MonoBehaviour
         {
             GameObject ghost = Instantiate(swordAfterImagePrefab, transform.position, transform.rotation);
             ghost.transform.localScale = originalScale;
-
             SwordAfterImage script = ghost.GetComponent<SwordAfterImage>();
             if (script != null)
             {
@@ -114,13 +101,10 @@ public class LightSword : MonoBehaviour
     public IEnumerator ShootRoutine(Vector3 targetPos, float delay)
     {
         yield return new WaitForSeconds(delay);
-
         isFired = true;
         exactTargetPos = targetPos;
-
         Vector3 targetDirection = (targetPos - transform.position).normalized;
         float angle = Mathf.Atan2(targetDirection.y, targetDirection.x) * Mathf.Rad2Deg;
-
         transform.localScale = originalScale;
         transform.rotation = Quaternion.Euler(0, 0, angle - 90f);
 
@@ -129,66 +113,72 @@ public class LightSword : MonoBehaviour
             GameObject fx = Instantiate(shootEffectPrefab, transform.position, Quaternion.identity);
             Destroy(fx, 2f);
         }
-
-        if (trail != null)
-        {
-            trail.enabled = true;
-        }
-
+        if (trail != null) trail.enabled = true;
         Destroy(gameObject, 3f);
     }
 
+    // ==========================================
+    // 💥 타격 판정 로직 (수정됨)
+    // ==========================================
     void OnTriggerEnter2D(Collider2D collision)
     {
         if (!isFired) return;
 
         if (isMine)
         {
-            // 1. 보스 페이즈 기믹(수정)이 맞았을 때 (⭐ 추가된 부분)
+            // 1. 보스 페이즈 수정
             PhaseCrystal crystal = collision.GetComponent<PhaseCrystal>();
             if (crystal != null)
             {
-                Debug.Log($"⚔️ [빛의 검] 보스 수정 명중! (데미지: {damage})");
-                crystal.TakeDamage(damage);
+                ApplyDamageEffect(collision.gameObject.name, crystal.TakeDamage);
+                return;
+            }
+
+            // ⭐ 2. 보스 2페이즈 주먹 (추가됨!)
+            BossArmController arm = collision.GetComponent<BossArmController>();
+            if (arm != null)
+            {
+                Debug.Log($"⚔️ [빛의 검] 보스 주먹 명중! (데미지: {damage})");
+                arm.TakeDamage(damage);
                 CreateImpactEffect(transform.position);
                 Destroy(gameObject);
                 return;
             }
 
-            // 2. DummyEnemy가 맞았을 때
+            // 3. DummyEnemy
             DummyEnemy dummy = collision.GetComponent<DummyEnemy>();
             if (dummy != null)
             {
-                Debug.Log($"⚔️ [빛의 검] {collision.gameObject.name} 명중! (데미지: {damage})");
-                dummy.TakeDamage(damage);
-                CreateImpactEffect(transform.position);
-                Destroy(gameObject);
+                ApplyDamageEffect(collision.gameObject.name, dummy.TakeDamage);
                 return;
             }
 
-            // 3. SimpleMonster가 맞았을 때
+            // 4. SimpleMonster
             SimpleMonster simpleMonster = collision.GetComponent<SimpleMonster>();
             if (simpleMonster != null)
             {
-                Debug.Log($"⚔️ [빛의 검] {collision.gameObject.name} 명중! (데미지: {damage})");
-                simpleMonster.TakeDamage(damage);
-                CreateImpactEffect(transform.position);
-                Destroy(gameObject);
+                ApplyDamageEffect(collision.gameObject.name, simpleMonster.TakeDamage);
                 return;
             }
         }
         else
         {
-            // 내가 쏜 검이 아니더라도, 상대 화면에서 적/수정에게 맞으면 시각적으로 파괴되게 함
-            PhaseCrystal crystal = collision.GetComponent<PhaseCrystal>();
-            DummyEnemy dummy = collision.GetComponent<DummyEnemy>();
-            SimpleMonster simpleMonster = collision.GetComponent<SimpleMonster>();
-
-            if (crystal != null || dummy != null || simpleMonster != null)
+            // 남이 쏜 검이라도 적에게 닿으면 파괴 연출
+            if (collision.GetComponent<PhaseCrystal>() || collision.GetComponent<BossArmController>() ||
+                collision.GetComponent<DummyEnemy>() || collision.GetComponent<SimpleMonster>())
             {
                 Destroy(gameObject);
             }
         }
+    }
+
+    // 반복되는 데미지 연출 코드 정리
+    private void ApplyDamageEffect(string objName, System.Action<int> damageAction)
+    {
+        Debug.Log($"⚔️ [빛의 검] {objName} 명중! (데미지: {damage})");
+        damageAction(damage);
+        CreateImpactEffect(transform.position);
+        Destroy(gameObject);
     }
 
     void CreateImpactEffect(Vector3 pos)

@@ -1,10 +1,10 @@
 ﻿using UnityEngine;
+using Photon.Pun;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine.UI;
 using UnityEngine.Rendering.Universal;
 using Cinemachine;
-using Photon.Pun;
 
 public class PlayerController : MonoBehaviourPun
 {
@@ -143,7 +143,6 @@ public class PlayerController : MonoBehaviourPun
     public bool isAnchored = false;
     private Transform currentAnchor;
 
-    // ⭐ 단타용 세팅으로 변경 (콤보 삭제, 쿨타임 방식 적용)
     [Header("검 공격(Attack) 설정 - 좌클릭 (단타)")]
     public float attackCooldown = 0.4f;
     private float nextAttackTime = 0f;
@@ -157,10 +156,9 @@ public class PlayerController : MonoBehaviourPun
 
     public float missShakeForce = 0.05f;
     public float hitShakeForce = 0.3f;
-    public float finishHitShakeForce = 0.6f; // Q스킬에서 쓰므로 안전하게 보존
+    public float finishHitShakeForce = 0.6f;
 
-    // 기존 콤보 변수들 전부 삭제 완료
-    private bool canBurst = true; // E스킬에 필요하므로 유지
+    private bool canBurst = true;
 
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
@@ -216,7 +214,6 @@ public class PlayerController : MonoBehaviourPun
                 playerNameText.text = "플레이어 1";
                 playerNameText.color = Color.yellow;
 
-                // ⭐ [추가됨] 플레이어 1(방장)일 때 P1 애니메이터 적용
                 if (player1Animator != null && anim != null)
                 {
                     anim.runtimeAnimatorController = player1Animator;
@@ -227,7 +224,6 @@ public class PlayerController : MonoBehaviourPun
                 playerNameText.text = "플레이어 2";
                 playerNameText.color = new Color(0.8f, 0.4f, 1f);
 
-                // ⭐ [추가됨] 플레이어 2(참가자)일 때 P2 애니메이터 적용
                 if (player2Animator != null && anim != null)
                 {
                     anim.runtimeAnimatorController = player2Animator;
@@ -465,7 +461,6 @@ public class PlayerController : MonoBehaviourPun
         horizontalInput = Input.GetAxisRaw("Horizontal");
         verticalInput = Input.GetAxisRaw("Vertical");
 
-        // ⭐ 단타 쿨타임 판정 로직
         if (Input.GetMouseButtonDown(0) && !isAnchored && !isHoldingQ && !isHoldingE)
         {
             if (!isAttacking && Time.time >= nextAttackTime)
@@ -632,6 +627,9 @@ public class PlayerController : MonoBehaviourPun
 
             SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
             if (simpleMonster != null) simpleMonster.TakeDamage(iaijutsuDamage);
+
+            BossArmController arm = enemy.GetComponent<BossArmController>();
+            if (arm != null) arm.TakeDamage(iaijutsuDamage);
         }
     }
 
@@ -1062,6 +1060,8 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ⭐==========================================⭐
+    // 수정된 '그림자 구속(Q)' 타격 판정 로직입니다! (에러 해결 완료)
     [PunRPC]
     void SyncShadowBind(int targetViewID, float duration, Vector3 exactPos)
     {
@@ -1088,8 +1088,22 @@ public class PlayerController : MonoBehaviourPun
             {
                 bindable.ApplyBind(duration, exactPos);
             }
+
+            // ⭐ [수정된 부분] BossArmController 대신 매니저를 호출하여 바인드 명령을 내립니다!
+            BossArmController arm = targetPV.GetComponent<BossArmController>();
+            if (arm != null)
+            {
+                BossPatternManager bm = FindObjectOfType<BossPatternManager>();
+                if (bm != null)
+                {
+                    // 오브젝트 이름에 "Left"가 들어가면 왼팔로 인식
+                    bool isLeft = targetPV.gameObject.name.Contains("Left");
+                    bm.BindBossArm(isLeft, duration);
+                }
+            }
         }
     }
+    // ⭐==========================================⭐
 
     void TryEnergyBurst()
     {
@@ -1266,14 +1280,12 @@ public class PlayerController : MonoBehaviourPun
         rb.gravityScale = originalGravity;
     }
 
-    // ⭐ 단타이므로 FinishAttack 아주 간단해짐
     public void FinishAttack()
     {
         isAttacking = false;
         isLunging = false;
     }
 
-    // ⭐ 단타 타격 로직 적용
     public void TriggerAttack()
     {
         if (!photonView.IsMine) return;
@@ -1310,16 +1322,21 @@ public class PlayerController : MonoBehaviourPun
                         simpleMonster.TakeDamage(5);
                     }
 
+                    BossArmController arm = enemy.GetComponent<BossArmController>();
+                    if (arm != null)
+                    {
+                        arm.TakeDamage(10);
+                    }
+
                     alreadyHitEnemies.Add(enemy.gameObject);
                 }
             }
-            StartCoroutine(HitStopRoutine(0.08f)); // 단타니까 역경직 짧게
+            StartCoroutine(HitStopRoutine(0.08f));
         }
     }
 
     IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
-    // ⭐ 콤보 싹 날아간 단타 전용 클릭 로직! 돌진 안함!
     void HandleAttackInput()
     {
         isAttacking = true;
@@ -1327,7 +1344,6 @@ public class PlayerController : MonoBehaviourPun
 
         rb.velocity = new Vector2(0f, rb.velocity.y);
 
-        // 오직 doAttack2만 부름
         anim.SetTrigger("doAttack2");
 
         photonView.RPC("SyncAttackAnimation", RpcTarget.Others);
@@ -1365,7 +1381,6 @@ public class PlayerController : MonoBehaviourPun
             rb.gravityScale = originalGravity;
     }
 
-    // 호출하지 않지만, 나중에 다른 용도로 쓸 수 있어 안전하게 남겨둡니다.
     IEnumerator AttackLungeRoutine(float direction)
     {
         isLunging = true;
@@ -1384,7 +1399,7 @@ public class PlayerController : MonoBehaviourPun
         isAttacking = false;
         isLunging = false;
 
-        anim.ResetTrigger("doAttack2"); // 없는 파라미터 전부 제거!
+        anim.ResetTrigger("doAttack2");
 
         photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
     }

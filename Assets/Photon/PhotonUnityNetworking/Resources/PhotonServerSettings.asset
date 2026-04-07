@@ -81,6 +81,12 @@ MonoBehaviour:
   - RPC_StartPhase2
   - RPC_ReportDeath
   - RPC_RestartPhase1
+  - RPC_StartEarthquakeSequence
+  - RPC_ApplyBind
+  - RPC_SlamRoutine
+  - RPC_BindBossArm
+  - RPC_ExecuteP2DualArmSlam
+  - RPC_TakeArmDamage
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
