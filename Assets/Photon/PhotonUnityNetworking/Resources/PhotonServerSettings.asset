@@ -89,6 +89,7 @@ MonoBehaviour:
   - RPC_TakeArmDamage
   - RPC_SyncDisableObject
   - RPC_ReturnP2Arm
+  - RPC_SetInstantKillFace
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

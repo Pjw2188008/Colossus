@@ -68,6 +68,18 @@ public class BossPatternManager : MonoBehaviourPun
     public GameObject p2LeftArm;
     public GameObject p2RightArm;
 
+    [Tooltip("애니메이션을 만든 보스 본체 오브젝트의 Animator를 넣어주세요.")]
+    public Animator bossBodyAnimator;
+
+    [Header("👀 보스 얼굴 상태 설정")]
+    public SpriteRenderer bossFaceRenderer;
+    [Tooltip("1페이즈 기본 (3번째 이미지 - 눈 감음)")]
+    public Sprite facePhase1;
+    [Tooltip("1페이즈 즉사기 (2번째 이미지 - 눈 발광)")]
+    public Sprite faceInstantKill;
+    [Tooltip("2페이즈 시작 (1번째 이미지 - 눈 뜸)")]
+    public Sprite facePhase2;
+
     public float p2SlamWarningDelay = 1.5f;
     public float p2SlamSpeed = 60f;
     public float p2ReturnSpeed = 15f;
@@ -80,9 +92,13 @@ public class BossPatternManager : MonoBehaviourPun
     private Vector3 p2ArmPrefabScale;
     private Sprite p2ArmSprite;
 
-    private bool isLeftTurn = true;
-    private bool isLeftArmBound = false;
-    private bool isRightArmBound = false;
+    // ⭐ [핵심 수정] bool 대신 서버의 '절대 시간'을 저장하는 변수로 교체했습니다!
+    private double leftArmBindEndTime = 0;
+    private double rightArmBindEndTime = 0;
+
+    private bool isLeftArmGrounded = false;
+    private bool isRightArmGrounded = false;
+
     private bool hasPhase2Started = false;
 
     private float mapCenterX;
@@ -92,7 +108,9 @@ public class BossPatternManager : MonoBehaviourPun
     void Awake()
     {
         if (fogObject != null) fogObject.SetActive(false);
+
         InitPhase1();
+
         if (p2LeftArm != null && p2RightArm != null)
         {
             BossArmController leftScript = p2LeftArm.GetComponent<BossArmController>();
@@ -114,6 +132,11 @@ public class BossPatternManager : MonoBehaviourPun
 
     void InitPhase1()
     {
+        if (bossFaceRenderer != null && facePhase1 != null)
+        {
+            bossFaceRenderer.sprite = facePhase1;
+        }
+
         if (laserPrefab != null) { for (int i = 0; i < laserCountPerWave; i++) { GameObject obj = Instantiate(laserPrefab, Vector3.zero, Quaternion.identity, transform); CrystalLaser cl = obj.GetComponent<CrystalLaser>(); if (cl != null) laserPool.Add(cl); } }
         if (armPrefab != null) { armPrefabScale = armPrefab.transform.localScale; SpriteRenderer sr = armPrefab.GetComponent<SpriteRenderer>(); if (sr != null) armSprite = sr.sprite; activeArm = Instantiate(armPrefab, new Vector3(0, spawnHeightY + 20f, 0), Quaternion.identity, transform); activeArm.SetActive(false); }
         if (sweepPrefab != null) { sweepPrefabScale = sweepPrefab.transform.localScale; activeSweep = Instantiate(sweepPrefab, new Vector3(0, spawnHeightY + 20f, 0), Quaternion.identity, transform); activeSweep.SetActive(false); }
@@ -130,6 +153,7 @@ public class BossPatternManager : MonoBehaviourPun
     {
         if (hasBossStarted) return;
         hasBossStarted = true;
+        Debug.Log("🚪 [보스전] 플레이어가 방에 입장했습니다!");
         if (fogObject != null) fogObject.SetActive(true);
     }
 
@@ -143,16 +167,39 @@ public class BossPatternManager : MonoBehaviourPun
     [PunRPC]
     void RPC_StartPhase2()
     {
-        Debug.Log("🔥 [보스전 2페이즈] 지옥의 시작! 양팔 + 낙석 + 레이저 + 쓸기 패턴 활성화");
-
         if (PhotonNetwork.IsMasterClient)
         {
             if (p2DualSlamCoroutine == null)
                 p2DualSlamCoroutine = StartCoroutine(P2DualArmSlamRoutine());
 
-            StartRockPattern();
-            StartLaserPattern();
-            StartSweepPattern();
+            StopRockPattern(); StartRockPattern();
+            StopLaserPattern(); StartLaserPattern();
+            StopSweepPattern(); StartSweepPattern();
+        }
+
+        if (bossFaceRenderer != null && facePhase2 != null)
+        {
+            bossFaceRenderer.sprite = facePhase2;
+        }
+    }
+
+    public void SetInstantKillFace(bool isGlow)
+    {
+        photonView.RPC("RPC_SetInstantKillFace", RpcTarget.All, isGlow);
+    }
+
+    [PunRPC]
+    void RPC_SetInstantKillFace(bool isGlow)
+    {
+        if (bossFaceRenderer == null) return;
+
+        if (isGlow && faceInstantKill != null)
+        {
+            bossFaceRenderer.sprite = faceInstantKill;
+        }
+        else if (!isGlow && facePhase1 != null)
+        {
+            bossFaceRenderer.sprite = facePhase1;
         }
     }
 
@@ -184,39 +231,95 @@ public class BossPatternManager : MonoBehaviourPun
         {
             yield return new WaitForSeconds(p2SlamPatternInterval);
 
-            if (p2ArmSprite == null && p2LeftArm != null)
-            {
-                SpriteRenderer sr = p2LeftArm.GetComponent<SpriteRenderer>();
-                if (sr != null) p2ArmSprite = sr.sprite;
-                p2ArmPrefabScale = p2LeftArm.transform.localScale;
-            }
+            bool isLeft = true;
+            GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
 
-            GameObject targetArm = isLeftTurn ? p2LeftArm : p2RightArm;
-            if (targetArm != null)
+            if (players.Length > 0)
             {
-                BossArmController armScript = targetArm.GetComponent<BossArmController>();
-                if (armScript != null && armScript.currentHealth > 0)
+                int leftCount = 0;
+                int rightCount = 0;
+
+                foreach (GameObject p in players)
                 {
-                    float targetX = CalculateTargetXInZone(isLeftTurn);
-                    photonView.RPC("RPC_ExecuteP2DualArmSlam", RpcTarget.All, targetX, isLeftTurn);
+                    if (p.transform.position.x < mapCenterX) leftCount++;
+                    else rightCount++;
                 }
+
+                if (leftCount == players.Length) isLeft = true;
+                else if (rightCount == players.Length) isLeft = false;
+                else isLeft = Random.value > 0.5f;
+            }
+            else
+            {
+                isLeft = Random.value > 0.5f;
             }
 
-            isLeftTurn = !isLeftTurn;
+            // ⭐ 현재 시간이 바인드 종료 시간보다 이전이라면(즉, 바인드 상태라면)
+            bool isBound = PhotonNetwork.Time < (isLeft ? leftArmBindEndTime : rightArmBindEndTime);
+
+            GameObject targetArmObj = isLeft ? p2LeftArm : p2RightArm;
+            BossArmController targetArmScript = targetArmObj != null ? targetArmObj.GetComponent<BossArmController>() : null;
+            bool isDead = targetArmScript != null && targetArmScript.currentHealth <= 0;
+
+            if (isBound || isDead)
+            {
+                Debug.Log($"🔥 [보스 패턴 스킵] {(isLeft ? "왼팔" : "오른팔")}이 바인드 상태(혹은 파괴됨)라 이번 턴 공격을 쉽니다!");
+                continue;
+            }
+
+            float targetX = CalculateTargetXInZone(isLeft);
+            photonView.RPC("RPC_ExecuteP2DualArmSlam", RpcTarget.All, targetX, isLeft);
         }
     }
 
     float CalculateTargetXInZone(bool isLeft)
     {
         if (spawnMinX == null || spawnMaxX == null) return 0f;
-        float actualWidth = p2ArmSprite != null ? p2ArmSprite.bounds.size.x * p2ArmPrefabScale.x : p2ArmPrefabScale.x;
+
+        GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
+        SpriteRenderer sr = currentArm.GetComponent<SpriteRenderer>();
+        float actualWidth = (sr != null) ? sr.bounds.size.x : currentArm.transform.localScale.x;
         float halfWidth = actualWidth / 2f;
-        if (isLeft) return Random.Range(spawnMinX.position.x + halfWidth, mapCenterX - halfWidth);
-        else return Random.Range(mapCenterX + halfWidth, spawnMaxX.position.x - halfWidth);
+
+        float minBound = isLeft ? spawnMinX.position.x + halfWidth : mapCenterX + halfWidth;
+        float maxBound = isLeft ? mapCenterX - halfWidth : spawnMaxX.position.x - halfWidth;
+
+        float targetX = mapCenterX;
+
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        if (players.Length > 0)
+        {
+            List<GameObject> zonePlayers = new List<GameObject>();
+            foreach (GameObject p in players)
+            {
+                if (isLeft && p.transform.position.x < mapCenterX) zonePlayers.Add(p);
+                else if (!isLeft && p.transform.position.x >= mapCenterX) zonePlayers.Add(p);
+            }
+
+            if (zonePlayers.Count > 0)
+            {
+                GameObject targetPlayer = zonePlayers[Random.Range(0, zonePlayers.Count)];
+                targetX = targetPlayer.transform.position.x;
+            }
+            else
+            {
+                GameObject targetPlayer = players[Random.Range(0, players.Length)];
+                targetX = targetPlayer.transform.position.x;
+            }
+        }
+        else
+        {
+            targetX = Random.Range(minBound, maxBound);
+        }
+
+        return Mathf.Clamp(targetX, minBound, maxBound);
     }
 
     [PunRPC]
-    void RPC_ExecuteP2DualArmSlam(float targetX, bool isLeft) { StartCoroutine(P2ArmSlamExecutionRoutine(targetX, isLeft)); }
+    void RPC_ExecuteP2DualArmSlam(float targetX, bool isLeft)
+    {
+        StartCoroutine(P2ArmSlamExecutionRoutine(targetX, isLeft));
+    }
 
     IEnumerator P2ArmSlamExecutionRoutine(float targetX, bool isLeft)
     {
@@ -225,11 +328,13 @@ public class BossPatternManager : MonoBehaviourPun
 
         BossArmController armScript = currentArm.GetComponent<BossArmController>();
 
-        if (armScript != null && armScript.currentHealth <= 0) yield break;
+        if (isLeft) isLeftArmGrounded = false;
+        else isRightArmGrounded = false;
 
         Vector3 groundPos = new Vector3(targetX, spawnMinY, 0f);
         RaycastHit2D hit = Physics2D.Raycast(new Vector3(targetX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer);
         if (hit.collider != null) groundPos = hit.point;
+
         float actualHeight = p2ArmSprite != null ? p2ArmSprite.bounds.size.y * p2ArmPrefabScale.y : p2ArmPrefabScale.y;
         float targetY = groundPos.y + (actualHeight / 2f) + p2ArmSlamYOffset;
         Vector3 targetPos = new Vector3(targetX, targetY, 0f);
@@ -237,69 +342,64 @@ public class BossPatternManager : MonoBehaviourPun
         GameObject warningBox = new GameObject("P2ArmSlamWarning");
         warningBox.transform.position = targetPos;
         SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>();
-        if (p2ArmSprite != null) warningSr.sprite = p2ArmSprite;
+
+        SpriteRenderer armSr = currentArm.GetComponent<SpriteRenderer>();
+        if (armSr != null) warningSr.sprite = armSr.sprite;
+
         warningSr.color = new Color(1f, 0f, 0f, 0.4f);
         warningSr.sortingOrder = 10;
-        warningBox.transform.localScale = p2ArmPrefabScale;
+        warningBox.transform.localScale = currentArm.transform.localScale;
+
+        if (bossBodyAnimator != null)
+        {
+            bossBodyAnimator.ResetTrigger("doIdle");
+            bossBodyAnimator.ResetTrigger("doLeftSlam");
+            bossBodyAnimator.ResetTrigger("doRightSlam");
+            if (isLeft) bossBodyAnimator.SetTrigger("doLeftSlam");
+            else bossBodyAnimator.SetTrigger("doRightSlam");
+        }
 
         yield return new WaitForSeconds(p2SlamWarningDelay);
         if (warningBox != null) Destroy(warningBox);
 
         currentArm.transform.position = new Vector3(targetX, spawnHeightY + 15f, 0f);
         currentArm.SetActive(true);
+
         if (armScript != null) armScript.canDealDamage = true;
 
-        // 1. 바닥으로 내려찍기
         while (Vector3.Distance(currentArm.transform.position, targetPos) > 0.01f)
         {
             currentArm.transform.position = Vector3.MoveTowards(currentArm.transform.position, targetPos, p2SlamSpeed * Time.deltaTime);
             yield return null;
         }
         currentArm.transform.position = targetPos;
+
         if (armScript != null) armScript.canDealDamage = false;
 
-        // ⭐ [수정됨] 내려찍은 직후, 각자 타이머를 세던 부분 삭제!
-        // 대신 방장(MasterClient)만 대기 코루틴을 실행합니다.
-        if (PhotonNetwork.IsMasterClient)
+        if (bossBodyAnimator != null)
         {
-            StartCoroutine(MasterWaitAndReturnRoutine(targetX, isLeft));
+            bossBodyAnimator.SetTrigger("doIdle");
         }
-    }
 
-    // ⭐ [추가됨] 방장 전용 타이머 체크 코루틴
-    IEnumerator MasterWaitAndReturnRoutine(float targetX, bool isLeft)
-    {
+        if (isLeft) isLeftArmGrounded = true;
+        else isRightArmGrounded = true;
+
+        // ⭐ [핵심 동기화 로직] 각 클라이언트가 독립적인 타이머를 돌리되, 절대 시간(PhotonNetwork.Time)으로 바인드 상태를 체크합니다!
         float timer = 0f;
-
-        // 방장 컴퓨터에서만 바인드 여부와 기본 대기 시간을 계산
-        while (timer < p2GroundWaitTime || (isLeft ? isLeftArmBound : isRightArmBound))
+        while (timer < p2GroundWaitTime || PhotonNetwork.Time < (isLeft ? leftArmBindEndTime : rightArmBindEndTime))
         {
-            if (!(isLeft ? isLeftArmBound : isRightArmBound)) timer += Time.deltaTime;
+            // 바인드 종료 시간이 지났을 때만(결박이 풀렸을 때만) 자체 타이머를 증가시킵니다.
+            if (PhotonNetwork.Time >= (isLeft ? leftArmBindEndTime : rightArmBindEndTime))
+            {
+                timer += Time.deltaTime;
+            }
             yield return null;
         }
 
-        // 방장 기준 대기시간 + 바인드 시간이 모두 끝나면 
-        // "모두 팔을 위로 올려라!" 라고 명령 하달
-        photonView.RPC("RPC_ReturnP2Arm", RpcTarget.All, targetX, isLeft);
-    }
-
-    // ⭐ [추가됨] 방장 명령을 듣고 모든 클라이언트가 동시에 팔을 올림
-    [PunRPC]
-    void RPC_ReturnP2Arm(float targetX, bool isLeft)
-    {
-        StartCoroutine(P2ArmReturnRoutine(targetX, isLeft));
-    }
-
-    IEnumerator P2ArmReturnRoutine(float targetX, bool isLeft)
-    {
-        GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
-
-        // 대기 시간 도중에 팔이 죽어서 이미 꺼져있다면 그냥 리턴
-        if (currentArm == null || !currentArm.activeInHierarchy) yield break;
+        if (isLeft) isLeftArmGrounded = false;
+        else isRightArmGrounded = false;
 
         Vector3 exitPos = new Vector3(targetX, spawnHeightY + 15f, 0f);
-
-        // 2. 동시에 위로 복귀 시작
         while (Vector3.Distance(currentArm.transform.position, exitPos) > 0.1f)
         {
             currentArm.transform.position = Vector3.MoveTowards(currentArm.transform.position, exitPos, p2ReturnSpeed * Time.deltaTime);
@@ -309,34 +409,67 @@ public class BossPatternManager : MonoBehaviourPun
         SpriteRenderer currentSr = currentArm.GetComponent<SpriteRenderer>();
         if (currentSr != null) currentSr.color = Color.white;
 
-        // 바인드 상태 혹시 몰라 한 번 더 초기화
-        if (isLeft) isLeftArmBound = false; else isRightArmBound = false;
+        if (isLeft) leftArmBindEndTime = 0;
+        else rightArmBindEndTime = 0;
 
         currentArm.SetActive(false);
     }
 
+    // ==================================================
+    // ⭐ 바인드 스킬 (서버 절대 시간 동기화)
+    // ==================================================
     public void BindBossArm(bool isLeft, float duration)
     {
         GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
-        if (currentArm == null || !currentArm.activeSelf || currentArm.transform.position.y > spawnHeightY) return;
-        if (isLeft) { if (leftBindCoroutine != null) StopCoroutine(leftBindCoroutine); leftBindCoroutine = StartCoroutine(BindBossArmRoutine(true, duration)); }
-        else { if (rightBindCoroutine != null) StopCoroutine(rightBindCoroutine); rightBindCoroutine = StartCoroutine(BindBossArmRoutine(false, duration)); }
+
+        if (currentArm == null || !currentArm.activeSelf)
+            return;
+
+        if (isLeft && !isLeftArmGrounded) return;
+        if (!isLeft && !isRightArmGrounded) return;
+
+        // ⭐ 스킬을 맞춘 사람이 '현재 서버 시간 + 지속시간'을 계산해서 정확한 타임스탬프를 모두에게 보냅니다!
+        double endTime = PhotonNetwork.Time + duration;
+        photonView.RPC("RPC_BindBossArm", RpcTarget.All, isLeft, endTime);
     }
 
-    IEnumerator BindBossArmRoutine(bool isLeft, float duration)
+    [PunRPC]
+    void RPC_BindBossArm(bool isLeft, double endTime)
+    {
+        // 도착 시간이 약간 다르더라도, 목표 종료 시간(endTime)은 모두 동일합니다.
+        if (isLeft)
+        {
+            leftArmBindEndTime = endTime;
+            if (leftBindCoroutine != null) StopCoroutine(leftBindCoroutine);
+            leftBindCoroutine = StartCoroutine(BindBossArmRoutine(true, endTime));
+        }
+        else
+        {
+            rightArmBindEndTime = endTime;
+            if (rightBindCoroutine != null) StopCoroutine(rightBindCoroutine);
+            rightBindCoroutine = StartCoroutine(BindBossArmRoutine(false, endTime));
+        }
+    }
+
+    // 시각적(보라색) 처리용 코루틴
+    IEnumerator BindBossArmRoutine(bool isLeft, double endTime)
     {
         GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
-        if (isLeft) isLeftArmBound = true; else isRightArmBound = true;
+        if (currentArm == null) yield break;
+
         SpriteRenderer sr = currentArm.GetComponent<SpriteRenderer>();
         if (sr != null) sr.color = new Color(0.7f, 0f, 1f, 1f);
-        yield return new WaitForSeconds(duration);
+
+        // 절대 시간에 도달할 때까지 대기
+        while (PhotonNetwork.Time < endTime)
+        {
+            yield return null;
+        }
+
         if (sr != null) sr.color = Color.white;
-        if (isLeft) isLeftArmBound = false; else isRightArmBound = false;
     }
 
-    // --------------------------------------------------
-    // 🪨 기존 1페이즈 패턴들 유지
-    // --------------------------------------------------
+    // 1페이즈 패턴 루틴들
     public void StartRockPattern() { if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && rockPatternCoroutine == null) rockPatternCoroutine = StartCoroutine(RockSpawnRoutine()); }
     public void StopRockPattern() { if (rockPatternCoroutine != null) { StopCoroutine(rockPatternCoroutine); rockPatternCoroutine = null; } }
     IEnumerator RockSpawnRoutine() { while (true) { float randomX = Random.Range(spawnMinX.position.x, spawnMaxX.position.x); Vector3 spawnPos = new Vector3(randomX, spawnHeightY, 0f); photonView.RPC("RPC_WarnAndSpawnRock", RpcTarget.All, spawnPos); yield return new WaitForSeconds(rockSpawnInterval); } }
@@ -367,10 +500,20 @@ public class BossPatternManager : MonoBehaviourPun
             Vector3 center = new Vector3((minX + maxX) / 2f, (spawnMinY + spawnHeightY) / 2f, 0f);
             Vector3 size = new Vector3(Mathf.Abs(maxX - minX), Mathf.Abs(spawnHeightY - spawnMinY), 0f);
             Gizmos.DrawWireCube(center, size);
+
             float curCenter = (minX + maxX) / 2f;
-            Gizmos.color = Color.white; Gizmos.DrawLine(new Vector3(curCenter, spawnMinY, 0), new Vector3(curCenter, spawnHeightY, 0));
-            Gizmos.color = new Color(0, 1, 1, 0.1f); Vector3 leftArea = new Vector3((minX + curCenter) / 2f, (spawnMinY + spawnHeightY) / 2f, 0); Gizmos.DrawCube(leftArea, new Vector3(Mathf.Abs(curCenter - minX), spawnHeightY - spawnMinY, 0));
-            Gizmos.color = new Color(0, 0, 1, 0.1f); Vector3 rightArea = new Vector3((curCenter + maxX) / 2f, (spawnMinY + spawnHeightY) / 2f, 0); Gizmos.DrawCube(rightArea, new Vector3(Mathf.Abs(maxX - curCenter), spawnHeightY - spawnMinY, 0));
+
+            Gizmos.color = Color.white;
+            Gizmos.DrawLine(new Vector3(curCenter, spawnMinY, 0), new Vector3(curCenter, spawnHeightY, 0));
+
+            Gizmos.color = new Color(0, 1, 1, 0.1f);
+            Vector3 leftArea = new Vector3((minX + curCenter) / 2f, (spawnMinY + spawnHeightY) / 2f, 0);
+            Gizmos.DrawCube(leftArea, new Vector3(Mathf.Abs(curCenter - minX), spawnHeightY - spawnMinY, 0));
+
+            Gizmos.color = new Color(0, 0, 1, 0.1f);
+            Vector3 rightArea = new Vector3((curCenter + maxX) / 2f, (spawnMinY + spawnHeightY) / 2f, 0);
+            Gizmos.DrawCube(rightArea, new Vector3(Mathf.Abs(maxX - curCenter), spawnHeightY - spawnMinY, 0));
+
             float groundY = spawnMinY; RaycastHit2D hit = Physics2D.Raycast(new Vector3(center.x, spawnHeightY, 0f), Vector2.down, 100f, groundLayer); if (hit.collider != null) groundY = hit.point.y;
             System.Action<GameObject, float, Color, string> DrawArmPreview = (armObj, yOffset, color, name) => { if (armObj == null) return; Vector3 scale = armObj.transform.localScale; float height = scale.y; float width = scale.x; SpriteRenderer sr = armObj.GetComponent<SpriteRenderer>(); if (sr != null && sr.sprite != null) { height = sr.sprite.bounds.size.y * scale.y; width = sr.sprite.bounds.size.x * scale.x; } float targetY = groundY + (height / 2f) + yOffset; float previewX = name.Contains("Left") ? minX + (curCenter - minX) / 2f : curCenter + (maxX - curCenter) / 2f; Vector3 previewPos = new Vector3(previewX, targetY, 0f); Gizmos.color = Color.yellow; Gizmos.DrawLine(new Vector3(previewPos.x, groundY, 0f), previewPos); Gizmos.color = color; Gizmos.DrawWireCube(previewPos, new Vector3(width, height, 1f)); Gizmos.color = new Color(color.r, color.g, color.b, 0.1f); Gizmos.DrawCube(previewPos, new Vector3(width, height, 1f)); };
             DrawArmPreview(p2LeftArm, p2ArmSlamYOffset, Color.cyan, "Left");

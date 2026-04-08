@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using Photon.Pun;
 using System.Collections;
+using System.Collections.Generic;
 
 public class BossPhaseManager : MonoBehaviourPun
 {
@@ -20,7 +21,6 @@ public class BossPhaseManager : MonoBehaviourPun
     [Tooltip("안전구역이 바닥에서 얼마나 떠 있을지 세밀하게 조절합니다 (0이면 바닥에 딱 붙음)")]
     public float safeZoneYOffset = 0.5f;
 
-    // ⭐ [추가됨] 즉사기 생존 성공 후, 2페이즈 진입 전 대기 시간 (n초)
     [Tooltip("즉사기 생존 성공 후 2페이즈가 시작되기 전까지 대기하는 시간(초)입니다.")]
     public float phase2TransitionDelay = 3.0f;
 
@@ -107,6 +107,9 @@ public class BossPhaseManager : MonoBehaviourPun
             patternManager.StopLaserPattern();
             patternManager.StopArmSlamPattern();
             patternManager.StopSweepPattern();
+
+            // ⭐ [추가됨] 즉사기 예고! 보스의 눈이 발광합니다! (2번째 이미지)
+            patternManager.SetInstantKillFace(true);
         }
 
         if (PhotonNetwork.IsMasterClient)
@@ -154,7 +157,6 @@ public class BossPhaseManager : MonoBehaviourPun
         }
         else
         {
-            // ⭐ [수정됨] 설정한 n초 만큼 대기한 후 2페이즈로 넘어갑니다!
             Debug.Log($"✨ [성공] 모두가 살아남았습니다! {phase2TransitionDelay}초 뒤 2페이즈로 진입합니다.");
             yield return new WaitForSeconds(phase2TransitionDelay);
             photonView.RPC("RPC_StartPhase2", RpcTarget.All);
@@ -249,6 +251,13 @@ public class BossPhaseManager : MonoBehaviourPun
     void RPC_RestartPhase1()
     {
         Debug.Log("🔄 [패턴 실패] 보스가 수정을 복구합니다! 1페이즈 재시작!");
+
+        // ⭐ [추가됨] 실패했으므로 눈 번쩍 상태를 끕니다. (눈 감음 - 3번째 이미지로 돌아감)
+        if (patternManager != null)
+        {
+            patternManager.SetInstantKillFace(false);
+        }
+
         ResetAllCrystals();
         StartPhase1();
     }
@@ -258,16 +267,14 @@ public class BossPhaseManager : MonoBehaviourPun
     {
         Debug.Log("🔥 [2페이즈 시작] 보스의 형태가 변합니다!");
 
-        // ⭐ [추가됨] 이제 진짜로 패턴 매니저에게 2페이즈(양팔 찍기 등)를 시작하라고 명령합니다!
         if (patternManager != null)
         {
             patternManager.StartPhase2();
+            // ⭐ 참고: patternManager.StartPhase2() 내부(이전 턴 수정본)에서
+            // 자동으로 보스 얼굴을 눈 뜬 상태(1번째 이미지)로 바꿀 것입니다.
         }
     }
 
-    // ==========================================
-    // ⭐ 기즈모 (그대로 유지)
-    // ==========================================
     private void OnDrawGizmos()
     {
         if (patternManager != null && patternManager.spawnMinX != null && patternManager.spawnMaxX != null)
