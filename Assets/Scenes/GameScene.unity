@@ -6721,6 +6721,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Anchor (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 2356494278423226059, guid: 3cd783c5ed9b99f4f9e5fed9662d308c, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4054371732485170355, guid: 3cd783c5ed9b99f4f9e5fed9662d308c, type: 3}
       propertyPath: targetOffset.x
       value: 0
