@@ -92,18 +92,44 @@ public class BossPatternManager : MonoBehaviourPun
     private Vector3 p2ArmPrefabScale;
     private Sprite p2ArmSprite;
 
-    // ⭐ [핵심 수정] bool 대신 서버의 '절대 시간'을 저장하는 변수로 교체했습니다!
     private double leftArmBindEndTime = 0;
     private double rightArmBindEndTime = 0;
 
     private bool isLeftArmGrounded = false;
     private bool isRightArmGrounded = false;
-
     private bool hasPhase2Started = false;
 
     private float mapCenterX;
     private Coroutine leftBindCoroutine;
     private Coroutine rightBindCoroutine;
+
+    // ==========================================
+    // 🦑 [신규] 2.5페이즈 발악: 촉수 찌르기 패턴
+    // ==========================================
+    [Header("🦑 2.5페이즈: 촉수 찌르기 패턴 (주먹 파괴 후)")]
+    [Tooltip("반드시 'Resources' 폴더에 들어있는 촉수 프리팹을 연결해주세요!")]
+    public GameObject tentaclePrefab;
+    public Transform bossCenterOrigin;
+
+    public float tentacleWarningDelay = 1.0f;
+    public float tentacleSpeed = 50f;
+    public float tentaclePatternInterval = 3.0f;
+
+    public float tentacleGroundWaitTime = 2.0f;
+    public float tentacleEmbedDepth = 1.5f;
+
+    [Tooltip("경고선의 두께(너비)입니다. 실제 촉수 이미지의 두께와 비슷하게 숫자를 올려서 맞춰주세요!")]
+    public float tentacleWarningWidth = 1.5f;
+
+    public int tentacleMaxHP = 1000;
+    public int tentacleDamage = 30;
+
+    [Header("🏆 클리어 조건")]
+    public int requiredTentacleKills = 2;
+    private int tentaclesKilled = 0;
+
+    private bool isTentaclePhase = false;
+    private Coroutine tentaclePatternCoroutine;
 
     void Awake()
     {
@@ -218,7 +244,6 @@ public class BossPatternManager : MonoBehaviourPun
         if (targetView != null && targetView.gameObject != null)
         {
             targetView.gameObject.SetActive(false);
-            Debug.Log($"[동기화 완료] ViewID {viewID} ({targetView.gameObject.name}) 비활성화 됨");
         }
     }
 
@@ -229,6 +254,22 @@ public class BossPatternManager : MonoBehaviourPun
     {
         while (true)
         {
+            if (!isTentaclePhase)
+            {
+                BossArmController leftScript = p2LeftArm != null ? p2LeftArm.GetComponent<BossArmController>() : null;
+                BossArmController rightScript = p2RightArm != null ? p2RightArm.GetComponent<BossArmController>() : null;
+
+                bool isLeftDead = leftScript == null || leftScript.currentHealth <= 0;
+                bool isRightDead = rightScript == null || rightScript.currentHealth <= 0;
+
+                if (isLeftDead && isRightDead)
+                {
+                    isTentaclePhase = true;
+                    photonView.RPC("RPC_StartTentaclePhase", RpcTarget.All);
+                    yield break;
+                }
+            }
+
             yield return new WaitForSeconds(p2SlamPatternInterval);
 
             bool isLeft = true;
@@ -254,7 +295,6 @@ public class BossPatternManager : MonoBehaviourPun
                 isLeft = Random.value > 0.5f;
             }
 
-            // ⭐ 현재 시간이 바인드 종료 시간보다 이전이라면(즉, 바인드 상태라면)
             bool isBound = PhotonNetwork.Time < (isLeft ? leftArmBindEndTime : rightArmBindEndTime);
 
             GameObject targetArmObj = isLeft ? p2LeftArm : p2RightArm;
@@ -263,7 +303,6 @@ public class BossPatternManager : MonoBehaviourPun
 
             if (isBound || isDead)
             {
-                Debug.Log($"🔥 [보스 패턴 스킵] {(isLeft ? "왼팔" : "오른팔")}이 바인드 상태(혹은 파괴됨)라 이번 턴 공격을 쉽니다!");
                 continue;
             }
 
@@ -384,11 +423,9 @@ public class BossPatternManager : MonoBehaviourPun
         if (isLeft) isLeftArmGrounded = true;
         else isRightArmGrounded = true;
 
-        // ⭐ [핵심 동기화 로직] 각 클라이언트가 독립적인 타이머를 돌리되, 절대 시간(PhotonNetwork.Time)으로 바인드 상태를 체크합니다!
         float timer = 0f;
         while (timer < p2GroundWaitTime || PhotonNetwork.Time < (isLeft ? leftArmBindEndTime : rightArmBindEndTime))
         {
-            // 바인드 종료 시간이 지났을 때만(결박이 풀렸을 때만) 자체 타이머를 증가시킵니다.
             if (PhotonNetwork.Time >= (isLeft ? leftArmBindEndTime : rightArmBindEndTime))
             {
                 timer += Time.deltaTime;
@@ -416,6 +453,256 @@ public class BossPatternManager : MonoBehaviourPun
     }
 
     // ==================================================
+    // 🦑 [신규] 2.5페이즈 촉수 타겟팅 패턴 로직
+    // ==================================================
+    [PunRPC]
+    void RPC_StartTentaclePhase()
+    {
+        Debug.Log("🦑 [발악 패턴] 양팔이 모두 파괴되었습니다! 촉수 패턴 시작!");
+        SetInstantKillFace(true);
+
+        if (bossBodyAnimator != null)
+        {
+            bossBodyAnimator.SetTrigger("doTentaclePhase");
+        }
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            if (tentaclePatternCoroutine != null) StopCoroutine(tentaclePatternCoroutine);
+            tentaclePatternCoroutine = StartCoroutine(TentaclePatternRoutine());
+        }
+    }
+
+    IEnumerator TentaclePatternRoutine()
+    {
+        yield return new WaitForSeconds(2.0f);
+
+        while (true)
+        {
+            yield return new WaitForSeconds(tentaclePatternInterval);
+
+            int spawnCount = Random.value > 0.5f ? 1 : 2;
+
+            for (int i = 0; i < spawnCount; i++)
+            {
+                GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+                
+                if (players.Length > 0)
+                {
+                    GameObject target = players[Random.Range(0, players.Length)];
+                    
+                    if (target != null)
+                    {
+                        Vector3 targetPos = target.transform.position;
+
+                        float randomAngle = Random.Range(30f, 150f) * Mathf.Deg2Rad;
+                        float distance = 25f;
+
+                        Vector3 startPos = targetPos + new Vector3(Mathf.Cos(randomAngle), Mathf.Sin(randomAngle), 0f) * distance;
+
+                        photonView.RPC("RPC_WarningAndSpawnTentacle", RpcTarget.All, startPos, targetPos);
+                    }
+                }
+
+                if (i < spawnCount - 1) 
+                {
+                    yield return new WaitForSeconds(0.3f);
+                }
+            }
+        }
+    }
+
+    [PunRPC]
+    void RPC_WarningAndSpawnTentacle(Vector3 startPos, Vector3 targetPos)
+    {
+        StartCoroutine(WarningAndSpawnRoutine(startPos, targetPos));
+    }
+
+    IEnumerator WarningAndSpawnRoutine(Vector3 startPos, Vector3 targetPos)
+    {
+        Vector3 direction = (targetPos - startPos).normalized;
+        Vector3 groundHitPos = targetPos;
+
+        RaycastHit2D[] hits = Physics2D.RaycastAll(startPos, direction, 100f, groundLayer);
+        if (hits.Length > 0)
+        {
+            float lowestY = float.MaxValue;
+            foreach (var h in hits)
+            {
+                if (h.point.y < lowestY)
+                {
+                    lowestY = h.point.y;
+                    groundHitPos = h.point;
+                }
+            }
+        }
+        else if (direction.y < 0)
+        {
+            float t = (spawnMinY - startPos.y) / direction.y;
+            groundHitPos = startPos + direction * t;
+        }
+
+        GameObject warningLineObj = new GameObject("TentacleWarningLine");
+        LineRenderer lr = warningLineObj.AddComponent<LineRenderer>();
+        lr.positionCount = 2;
+        Vector3 endPos = groundHitPos + direction * tentacleEmbedDepth;
+
+        lr.SetPosition(0, startPos);
+        lr.SetPosition(1, endPos);
+        
+        lr.startWidth = tentacleWarningWidth;
+        lr.endWidth = tentacleWarningWidth;
+        
+        lr.material = new Material(Shader.Find("Sprites/Default"));
+        lr.startColor = new Color(1f, 0f, 0f, 0.4f);
+        lr.endColor = new Color(1f, 0f, 0f, 0.4f);
+        lr.sortingOrder = 10;
+
+        yield return new WaitForSeconds(tentacleWarningDelay);
+        if (warningLineObj != null) Destroy(warningLineObj);
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            if (tentaclePrefab != null)
+            {
+                GameObject tentacle = PhotonNetwork.Instantiate(tentaclePrefab.name, startPos, Quaternion.identity);
+                PhotonView tView = tentacle.GetComponent<PhotonView>();
+
+                if (tView != null)
+                {
+                    photonView.RPC("RPC_MoveTentacle", RpcTarget.All, tView.ViewID, startPos, groundHitPos);
+                }
+            }
+        }
+    }
+
+    [PunRPC]
+    void RPC_MoveTentacle(int viewID, Vector3 startPos, Vector3 groundHitPos)
+    {
+        StartCoroutine(MoveTentacleRoutine(viewID, startPos, groundHitPos));
+    }
+
+    IEnumerator MoveTentacleRoutine(int viewID, Vector3 startPos, Vector3 groundHitPos)
+    {
+        PhotonView tentacleView = null;
+        float waitFindTimer = 0f;
+        while (tentacleView == null && waitFindTimer < 1.0f)
+        {
+            tentacleView = PhotonView.Find(viewID);
+            if (tentacleView == null)
+            {
+                waitFindTimer += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        if (tentacleView == null) yield break;
+        GameObject tentacle = tentacleView.gameObject;
+
+        Vector3 direction = (groundHitPos - startPos).normalized;
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        tentacle.transform.rotation = Quaternion.Euler(0, 0, angle);
+
+        BossArmController armScript = tentacle.GetComponent<BossArmController>();
+        if (armScript != null)
+        {
+            armScript.maxHealth = tentacleMaxHP;
+            armScript.currentHealth = tentacleMaxHP;
+            armScript.canDealDamage = true;
+        }
+
+        Vector3 strikePos = groundHitPos + direction * tentacleEmbedDepth;
+        bool isKilledByPlayer = false;
+
+        while (tentacle != null && Vector3.Distance(tentacle.transform.position, strikePos) > 0.1f)
+        {
+            tentacle.transform.position = Vector3.MoveTowards(tentacle.transform.position, strikePos, tentacleSpeed * Time.deltaTime);
+
+            if (armScript != null && armScript.currentHealth <= 0)
+            {
+                isKilledByPlayer = true;
+                break;
+            }
+            yield return null;
+        }
+
+        if (tentacle != null && !isKilledByPlayer)
+        {
+            tentacle.transform.position = strikePos;
+            if (armScript != null) armScript.canDealDamage = false;
+
+            float waitTimer = 0f;
+            while (waitTimer < tentacleGroundWaitTime)
+            {
+                if (tentacle == null || (armScript != null && armScript.currentHealth <= 0))
+                {
+                    isKilledByPlayer = true;
+                    break;
+                }
+                waitTimer += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        if (tentacle != null && !isKilledByPlayer)
+        {
+            while (tentacle != null && Vector3.Distance(tentacle.transform.position, startPos) > 0.1f)
+            {
+                tentacle.transform.position = Vector3.MoveTowards(tentacle.transform.position, startPos, (tentacleSpeed * 1.5f) * Time.deltaTime);
+
+                if (armScript != null && armScript.currentHealth <= 0)
+                {
+                    isKilledByPlayer = true;
+                    break;
+                }
+                yield return null;
+            }
+        }
+
+        if (isKilledByPlayer)
+        {
+            if (PhotonNetwork.IsMasterClient)
+            {
+                photonView.RPC("RPC_AddTentacleKill", RpcTarget.All);
+                if (tentacle != null) PhotonNetwork.Destroy(tentacle);
+            }
+        }
+        else
+        {
+            if (PhotonNetwork.IsMasterClient && tentacle != null)
+            {
+                PhotonNetwork.Destroy(tentacle);
+            }
+        }
+    }
+
+    [PunRPC]
+    void RPC_AddTentacleKill()
+    {
+        tentaclesKilled++;
+        Debug.Log($"🐙 [보스전] 촉수를 파괴했습니다! ({tentaclesKilled}/{requiredTentacleKills})");
+
+        if (PhotonNetwork.IsMasterClient && tentaclesKilled >= requiredTentacleKills)
+        {
+            photonView.RPC("RPC_BossDefeated", RpcTarget.All);
+        }
+    }
+
+    [PunRPC]
+    void RPC_BossDefeated()
+    {
+        Debug.Log("🎉 [게임 클리어] 보스의 모든 촉수를 파괴하고 완벽하게 토벌했습니다!!");
+        SetInstantKillFace(false);
+
+        if (tentaclePatternCoroutine != null) StopCoroutine(tentaclePatternCoroutine);
+
+        if (bossBodyAnimator != null)
+        {
+            bossBodyAnimator.SetTrigger("doDie");
+        }
+    }
+
+    // ==================================================
     // ⭐ 바인드 스킬 (서버 절대 시간 동기화)
     // ==================================================
     public void BindBossArm(bool isLeft, float duration)
@@ -428,7 +715,6 @@ public class BossPatternManager : MonoBehaviourPun
         if (isLeft && !isLeftArmGrounded) return;
         if (!isLeft && !isRightArmGrounded) return;
 
-        // ⭐ 스킬을 맞춘 사람이 '현재 서버 시간 + 지속시간'을 계산해서 정확한 타임스탬프를 모두에게 보냅니다!
         double endTime = PhotonNetwork.Time + duration;
         photonView.RPC("RPC_BindBossArm", RpcTarget.All, isLeft, endTime);
     }
@@ -436,7 +722,6 @@ public class BossPatternManager : MonoBehaviourPun
     [PunRPC]
     void RPC_BindBossArm(bool isLeft, double endTime)
     {
-        // 도착 시간이 약간 다르더라도, 목표 종료 시간(endTime)은 모두 동일합니다.
         if (isLeft)
         {
             leftArmBindEndTime = endTime;
@@ -451,7 +736,6 @@ public class BossPatternManager : MonoBehaviourPun
         }
     }
 
-    // 시각적(보라색) 처리용 코루틴
     IEnumerator BindBossArmRoutine(bool isLeft, double endTime)
     {
         GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
@@ -460,7 +744,6 @@ public class BossPatternManager : MonoBehaviourPun
         SpriteRenderer sr = currentArm.GetComponent<SpriteRenderer>();
         if (sr != null) sr.color = new Color(0.7f, 0f, 1f, 1f);
 
-        // 절대 시간에 도달할 때까지 대기
         while (PhotonNetwork.Time < endTime)
         {
             yield return null;
@@ -514,10 +797,61 @@ public class BossPatternManager : MonoBehaviourPun
             Vector3 rightArea = new Vector3((curCenter + maxX) / 2f, (spawnMinY + spawnHeightY) / 2f, 0);
             Gizmos.DrawCube(rightArea, new Vector3(Mathf.Abs(maxX - curCenter), spawnHeightY - spawnMinY, 0));
 
-            float groundY = spawnMinY; RaycastHit2D hit = Physics2D.Raycast(new Vector3(center.x, spawnHeightY, 0f), Vector2.down, 100f, groundLayer); if (hit.collider != null) groundY = hit.point.y;
-            System.Action<GameObject, float, Color, string> DrawArmPreview = (armObj, yOffset, color, name) => { if (armObj == null) return; Vector3 scale = armObj.transform.localScale; float height = scale.y; float width = scale.x; SpriteRenderer sr = armObj.GetComponent<SpriteRenderer>(); if (sr != null && sr.sprite != null) { height = sr.sprite.bounds.size.y * scale.y; width = sr.sprite.bounds.size.x * scale.x; } float targetY = groundY + (height / 2f) + yOffset; float previewX = name.Contains("Left") ? minX + (curCenter - minX) / 2f : curCenter + (maxX - curCenter) / 2f; Vector3 previewPos = new Vector3(previewX, targetY, 0f); Gizmos.color = Color.yellow; Gizmos.DrawLine(new Vector3(previewPos.x, groundY, 0f), previewPos); Gizmos.color = color; Gizmos.DrawWireCube(previewPos, new Vector3(width, height, 1f)); Gizmos.color = new Color(color.r, color.g, color.b, 0.1f); Gizmos.DrawCube(previewPos, new Vector3(width, height, 1f)); };
-            DrawArmPreview(p2LeftArm, p2ArmSlamYOffset, Color.cyan, "Left");
-            DrawArmPreview(p2RightArm, p2ArmSlamYOffset, Color.blue, "Right");
+            // 🦑 기즈모: 관통형 물리 검사 적용 및 [두께(Width) 박스 추가]
+            Vector3 bossCenter = bossCenterOrigin != null ? bossCenterOrigin.position : new Vector3(curCenter, spawnHeightY, 0f);
+            Vector3 floorCenter = new Vector3(curCenter, spawnMinY, 0f);
+
+            Vector3 previewDir = (floorCenter - bossCenter).normalized;
+            Vector3 previewHit = floorCenter;
+
+            RaycastHit2D[] hits = Physics2D.RaycastAll(bossCenter, previewDir, 100f, groundLayer);
+            if (hits.Length > 0)
+            {
+                float lowestY = float.MaxValue;
+                foreach (var h in hits)
+                {
+                    if (h.point.y < lowestY)
+                    {
+                        lowestY = h.point.y;
+                        previewHit = h.point;
+                    }
+                }
+            }
+            else if (previewDir.y < 0)
+            {
+                float t = (spawnMinY - bossCenter.y) / previewDir.y;
+                previewHit = bossCenter + previewDir * t;
+            }
+
+            Vector3 previewEmbedPos = previewHit + previewDir * tentacleEmbedDepth;
+
+            // --- ⭐ 신규: 경고선 두께(Width)를 사각형 박스로 그려줍니다! ---
+            // 레이저 방향에 수직(직각)인 벡터를 구합니다.
+            Vector3 perp = new Vector3(-previewDir.y, previewDir.x, 0f).normalized;
+            float halfW = tentacleWarningWidth / 2f;
+
+            // 사각형의 4개 꼭짓점 계산
+            Vector3 startLeft = bossCenter + perp * halfW;
+            Vector3 startRight = bossCenter - perp * halfW;
+            Vector3 endLeft = previewEmbedPos + perp * halfW;
+            Vector3 endRight = previewEmbedPos - perp * halfW;
+
+            // 두께 영역 그리기 (반투명 빨간색)
+            Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
+            Gizmos.DrawLine(startLeft, endLeft);   // 왼쪽 테두리
+            Gizmos.DrawLine(startRight, endRight); // 오른쪽 테두리
+            Gizmos.DrawLine(startLeft, startRight); // 위쪽 뚜껑
+            Gizmos.DrawLine(endLeft, endRight);     // 아래쪽 바닥
+
+            // -------------------------------------------------------------
+
+            Gizmos.color = new Color(1f, 0f, 1f, 0.5f); // 중앙 기준선 (연한 마젠타)
+            Gizmos.DrawLine(bossCenter, previewHit);
+            Gizmos.DrawWireSphere(previewHit, 0.5f);
+
+            Gizmos.color = Color.red; // 파고드는 깊이 선 (빨강)
+            Gizmos.DrawLine(previewHit, previewEmbedPos);
+            Gizmos.DrawSphere(previewEmbedPos, 0.5f);
         }
     }
 }

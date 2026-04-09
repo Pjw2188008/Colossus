@@ -21,6 +21,10 @@ public class BossPhaseManager : MonoBehaviourPun
     [Tooltip("안전구역이 바닥에서 얼마나 떠 있을지 세밀하게 조절합니다 (0이면 바닥에 딱 붙음)")]
     public float safeZoneYOffset = 0.5f;
 
+    // ⭐ [신규] 전멸기 이펙트 위치 조절 변수!
+    [Tooltip("전멸기 이펙트가 소환될 위치를 맵 중앙을 기준으로 조절합니다. (씬 뷰의 주황색 기즈모 확인)")]
+    public Vector3 wipeEffectOffset = Vector3.zero;
+
     [Tooltip("즉사기 생존 성공 후 2페이즈가 시작되기 전까지 대기하는 시간(초)입니다.")]
     public float phase2TransitionDelay = 3.0f;
 
@@ -108,7 +112,6 @@ public class BossPhaseManager : MonoBehaviourPun
             patternManager.StopArmSlamPattern();
             patternManager.StopSweepPattern();
 
-            // ⭐ [추가됨] 즉사기 예고! 보스의 눈이 발광합니다! (2번째 이미지)
             patternManager.SetInstantKillFace(true);
         }
 
@@ -198,7 +201,18 @@ public class BossPhaseManager : MonoBehaviourPun
 
         if (wipeEffectPrefab != null)
         {
-            Instantiate(wipeEffectPrefab, Vector3.zero, Quaternion.identity);
+            Vector3 wipeoutPos = Vector3.zero;
+
+            if (patternManager != null && patternManager.spawnMinX != null && patternManager.spawnMaxX != null)
+            {
+                float centerX = (patternManager.spawnMaxX.position.x + patternManager.spawnMinX.position.x) / 2f;
+                float centerY = (patternManager.spawnHeightY + patternManager.spawnMinY) / 2f;
+
+                // ⭐ 오프셋을 더해서 최종 소환 위치 결정!
+                wipeoutPos = new Vector3(centerX, centerY, 0f) + wipeEffectOffset;
+            }
+
+            Instantiate(wipeEffectPrefab, wipeoutPos, Quaternion.identity);
         }
 
         PlayerController myPlayer = null;
@@ -252,7 +266,6 @@ public class BossPhaseManager : MonoBehaviourPun
     {
         Debug.Log("🔄 [패턴 실패] 보스가 수정을 복구합니다! 1페이즈 재시작!");
 
-        // ⭐ [추가됨] 실패했으므로 눈 번쩍 상태를 끕니다. (눈 감음 - 3번째 이미지로 돌아감)
         if (patternManager != null)
         {
             patternManager.SetInstantKillFace(false);
@@ -270,8 +283,6 @@ public class BossPhaseManager : MonoBehaviourPun
         if (patternManager != null)
         {
             patternManager.StartPhase2();
-            // ⭐ 참고: patternManager.StartPhase2() 내부(이전 턴 수정본)에서
-            // 자동으로 보스 얼굴을 눈 뜬 상태(1번째 이미지)로 바꿀 것입니다.
         }
     }
 
@@ -290,14 +301,28 @@ public class BossPhaseManager : MonoBehaviourPun
 
             Vector3 targetPos = new Vector3(centerX, groundY + safeZoneYOffset, 0f);
 
+            // 안전구역 기즈모
             Gizmos.color = Color.red;
             Gizmos.DrawSphere(new Vector3(centerX, groundY, 0f), 0.2f);
-
             Gizmos.color = Color.yellow;
             Gizmos.DrawLine(new Vector3(centerX, groundY, 0f), targetPos);
-
             Gizmos.color = Color.cyan;
             Gizmos.DrawWireSphere(targetPos, 1.5f);
+
+            // ⭐ [신규] 전멸기(즉사기) 이펙트 스폰 위치 기즈모
+            float centerY = (patternManager.spawnHeightY + patternManager.spawnMinY) / 2f;
+            Vector3 centerPos = new Vector3(centerX, centerY, 0f);
+            Vector3 wipeoutFinalPos = centerPos + wipeEffectOffset;
+
+            // 중앙에서 이동하는 경로를 점선(혹은 얇은 선)으로 표시
+            Gizmos.color = new Color(1f, 0.5f, 0f, 0.4f); // 반투명 주황색
+            Gizmos.DrawLine(centerPos, wipeoutFinalPos);
+
+            // 최종 이펙트 소환 위치 표시 (주황색 십자선 + 커다란 원)
+            Gizmos.color = new Color(1f, 0.5f, 0f, 1f); // 진한 주황색
+            Gizmos.DrawWireSphere(wipeoutFinalPos, 2.0f); // 이펙트 범위 가이드
+            Gizmos.DrawLine(wipeoutFinalPos + Vector3.up * 1f, wipeoutFinalPos + Vector3.down * 1f);
+            Gizmos.DrawLine(wipeoutFinalPos + Vector3.left * 1f, wipeoutFinalPos + Vector3.right * 1f);
         }
     }
 }

@@ -90,6 +90,12 @@ MonoBehaviour:
   - RPC_SyncDisableObject
   - RPC_ReturnP2Arm
   - RPC_SetInstantKillFace
+  - RPC_ExecuteTentacleStrike
+  - RPC_StartTentaclePhase
+  - RPC_AddTentacleKill
+  - RPC_BossDefeated
+  - RPC_MoveTentacle
+  - RPC_WarningAndSpawnTentacle
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
