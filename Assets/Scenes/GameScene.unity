@@ -1757,6 +1757,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: CrystalPhase (2)
       objectReference: {fileID: 0}
+    - target: {fileID: 1493287877853396410, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -0.0001449585
+      objectReference: {fileID: 0}
     - target: {fileID: 4173723339497881203, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: sceneViewId
       value: 25
@@ -3902,6 +3906,18 @@ PrefabInstance:
     - target: {fileID: 1201999024918133103, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: m_Name
       value: CrystalPhase (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 1201999024918133103, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1493287877853396410, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -0.0001449585
+      objectReference: {fileID: 0}
+    - target: {fileID: 3103903376165414275, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: m_SortingOrder
+      value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 4173723339497881203, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: sceneViewId
@@ -8048,6 +8064,14 @@ PrefabInstance:
     - target: {fileID: 1201999024918133103, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: m_Name
       value: CrystalPhase
+      objectReference: {fileID: 0}
+    - target: {fileID: 1493287877853396410, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -0.0001449585
+      objectReference: {fileID: 0}
+    - target: {fileID: 3411567880163557740, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: m_SortingOrder
+      value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 4173723339497881203, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: sceneViewId

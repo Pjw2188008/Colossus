@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using UnityEngine.UI; // ⭐ UI를 다루기 위해 추가해야 합니다!
 using Photon.Pun;
 using System.Collections;
 
@@ -15,6 +16,9 @@ public class PhaseCrystal : MonoBehaviourPun, IPunObservable
     public Transform[] waypoints;
     private int currentWaypointIndex = 0;
 
+    [Header("UI 설정")]
+    public Image hpFillImage; // ⭐ 체력바의 채워지는(Fill) 이미지 컴포넌트
+
     private bool isBound = false;
     private SpriteRenderer sr;
 
@@ -28,6 +32,8 @@ public class PhaseCrystal : MonoBehaviourPun, IPunObservable
         currentHp = maxHp;
         sr = GetComponent<SpriteRenderer>();
         networkPosition = transform.position; // 시작 위치 저장
+
+        UpdateHpBar(); // ⭐ 시작할 때 체력바 꽉 채워주기
     }
 
     void Update()
@@ -67,19 +73,14 @@ public class PhaseCrystal : MonoBehaviourPun, IPunObservable
     {
         if (stream.IsWriting)
         {
-            // 방장 -> 참가자: 내 좌표 전송
             stream.SendNext(transform.position);
         }
         else
         {
-            // 참가자 <- 방장: 방장 좌표 수신
             networkPosition = (Vector3)stream.ReceiveNext();
         }
     }
 
-    // ==========================================
-    // 아래는 기존 데미지 및 구속 로직과 완전히 동일합니다.
-    // ==========================================
     public void TakeDamage(int damage)
     {
         photonView.RPC("RPC_CrystalHit", RpcTarget.All, damage);
@@ -90,6 +91,8 @@ public class PhaseCrystal : MonoBehaviourPun, IPunObservable
     {
         currentHp -= damage;
         StartCoroutine(HitFlashRoutine());
+
+        UpdateHpBar(); // ⭐ 데미지를 입었을 때 체력바 업데이트
 
         Debug.Log($"💎 [수정 {crystalType}] 피격! 남은 HP: {currentHp} / {maxHp}");
 
@@ -145,26 +148,31 @@ public class PhaseCrystal : MonoBehaviourPun, IPunObservable
         gameObject.SetActive(false);
     }
 
-    // ==========================================
-    // ⭐ [신규] 매니저가 1페이즈 재시작 시 호출하는 리셋 함수
-    // ==========================================
     public void ResetCrystalHP()
     {
-        // 1. 체력 꽉 채우기
         currentHp = maxHp;
-
-        // 2. 혹시 묶여있었다면 강제 해제
         isBound = false;
-
-        // 3. 움직이는 웨이포인트(경로) 다시 처음부터 시작
         currentWaypointIndex = 0;
 
-        // 4. 색상 원상복구 (맞거나 묶이는 도중에 초기화됐을 경우 방지)
         if (sr != null)
         {
             sr.color = Color.white;
         }
 
+        UpdateHpBar(); // ⭐ 리셋 시 체력바도 다시 꽉 채워주기
+
         Debug.Log($"💎 [수정 {crystalType}] HP 및 상태가 완전 초기화되었습니다! (HP: {currentHp})");
+    }
+
+    // ==========================================
+    // ⭐ [신규] 체력바 UI 비율을 업데이트하는 함수
+    // ==========================================
+    private void UpdateHpBar()
+    {
+        if (hpFillImage != null)
+        {
+            // 현재 체력을 최대 체력으로 나누어 0 ~ 1 사이의 값으로 만듦
+            hpFillImage.fillAmount = (float)currentHp / maxHp;
+        }
     }
 }
