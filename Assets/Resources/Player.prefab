@@ -408,10 +408,10 @@ MonoBehaviour:
   playerNameText: {fileID: 5728301472759894357}
   ultimateSwordPrefab: {fileID: 6409181378707068424, guid: 7e0dbe56aead03b46b13ec6929be545a, type: 3}
   ultimateSwordCount: 5
-  ultimateCooldown: 5
+  ultimateCooldown: 60
   swordSpawnPoints:
   - {fileID: 2921715680743518211}
-  iaijutsuCooldown: 5
+  iaijutsuCooldown: 60
   iaijutsuPrepTime: 0.3
   iaijutsuDashPower: 35
   iaijutsuDuration: 0.2
@@ -420,14 +420,14 @@ MonoBehaviour:
   iaijutsuYOffset: 0.88
   iaijutsuHitboxHeight: 3
   iaijutsuExtraWidth: 2
-  invincibleCooldown: 12
+  invincibleCooldown: 30
   invincibleDuration: 10
   lightInvincibleVFX: {fileID: 1439261642027452129}
   darkInvincibleVFX: {fileID: 6595947552762013908}
   isInvincible: 0
   hoverMaxTime: 2
   isHovering: 0
-  bindCooldown: 8
+  bindCooldown: 10
   bindDuration: 5
   bindCastDelay: 0.5
   bindBoxSize: {x: 6.03, y: 2.9}
@@ -436,7 +436,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 6144
   burstLight: {fileID: 1626277967666415799}
-  burstCooldown: 3
+  burstCooldown: 10
   burstDuration: 0.5
   flashIntensity: 5
   flashRadius: 2
@@ -451,7 +451,7 @@ MonoBehaviour:
     m_Bits: 8768
   doubleJumpPower: 10
   flashJumpSpeed: 15
-  upJumpPower: 22
+  upJumpPower: 19
   dashPower: 10
   dashTime: 0.2
   dashCooldown: 0.5

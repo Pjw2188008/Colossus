@@ -1939,6 +1939,10 @@ PrefabInstance:
       value: 25
       objectReference: {fileID: 0}
     - target: {fileID: 6132819073652675625, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: maxHp
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 6132819073652675625, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: crystalType
       value: 3
       objectReference: {fileID: 0}
@@ -4939,6 +4943,10 @@ PrefabInstance:
       value: 24
       objectReference: {fileID: 0}
     - target: {fileID: 6132819073652675625, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: maxHp
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 6132819073652675625, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: crystalType
       value: 2
       objectReference: {fileID: 0}
@@ -7855,7 +7863,7 @@ MonoBehaviour:
   tentacleGroundWaitTime: 3
   tentacleEmbedDepth: 0.11
   tentacleWarningWidth: 2
-  tentacleMaxHP: 1000
+  tentacleMaxHP: 300
   tentacleDamage: 30
   requiredTentacleKills: 2
 --- !u!114 &1876025279
@@ -9185,7 +9193,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5210765245935566205, guid: c1ab632ea36a954428b527058548473a, type: 3}
       propertyPath: maxHealth
-      value: 100
+      value: 300
       objectReference: {fileID: 0}
     - target: {fileID: 5585918240909601931, guid: c1ab632ea36a954428b527058548473a, type: 3}
       propertyPath: m_LocalPosition.x
@@ -9376,7 +9384,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7114816468561085027, guid: b6850c96a4614a441b6b22c9dbf82c49, type: 3}
       propertyPath: maxHealth
-      value: 100
+      value: 300
       objectReference: {fileID: 0}
     - target: {fileID: 8219613930563439790, guid: b6850c96a4614a441b6b22c9dbf82c49, type: 3}
       propertyPath: m_Name
@@ -9623,6 +9631,10 @@ PrefabInstance:
     - target: {fileID: 4173723339497881203, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: sceneViewId
       value: 23
+      objectReference: {fileID: 0}
+    - target: {fileID: 6132819073652675625, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
+      propertyPath: maxHp
+      value: 100
       objectReference: {fileID: 0}
     - target: {fileID: 6132819073652675625, guid: 772b8fd6dba824f4eab84dd0aa757faf, type: 3}
       propertyPath: phaseManager
