@@ -13,6 +13,7 @@ public class PlayerController : MonoBehaviourPun
     public int currentHealth;
     public float hitCooldownTime = 1.0f;
     private bool isHitCooldown = false;
+    public bool isDead = false;
 
     [Header("협동 플레이 역할 및 시각 효과")]
     public bool canUseEnergyBurst = true;
@@ -143,7 +144,6 @@ public class PlayerController : MonoBehaviourPun
     private Transform currentAnchor;
 
     [Header("검 공격(Attack) 설정 - 좌클릭 (단타)")]
-    // ⭐ [추가됨] 인스펙터에서 조절 가능한 평타 데미지!
     public int attackDamage = 10;
     public float attackCooldown = 0.4f;
     private float nextAttackTime = 0f;
@@ -188,6 +188,8 @@ public class PlayerController : MonoBehaviourPun
     private Collider2D playerCollider;
     private GameObject currentOneWayPlatform;
 
+    private Coroutine followCameraCoroutine;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -197,6 +199,7 @@ public class PlayerController : MonoBehaviourPun
 
         currentHealth = maxHealth;
         currentHoverTime = hoverMaxTime;
+        isDead = false;
 
         SpriteRenderer mySr = GetComponent<SpriteRenderer>();
         if (mySr != null) mySr.sortingOrder = 5;
@@ -347,6 +350,16 @@ public class PlayerController : MonoBehaviourPun
                 transform.position = currentAnchor.position + new Vector3(0, anchorYOffset, 0);
             return;
         }
+
+        if (!isDead && vcam != null)
+        {
+            if (vcam.Follow != transform)
+            {
+                vcam.Follow = transform;
+            }
+        }
+
+        if (isDead) return;
 
         if (framingTransposer != null)
         {
@@ -637,10 +650,13 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncPlayerVisibility(bool isVisible)
     {
-        SpriteRenderer mySr = GetComponent<SpriteRenderer>();
-        if (mySr != null) mySr.enabled = isVisible;
-        if (auraSprite != null) auraSprite.enabled = isVisible;
-        if (playerNameText != null) playerNameText.enabled = isVisible;
+        if (!isDead)
+        {
+            SpriteRenderer mySr = GetComponent<SpriteRenderer>();
+            if (mySr != null) mySr.enabled = isVisible;
+            if (auraSprite != null) auraSprite.enabled = isVisible;
+            if (playerNameText != null) playerNameText.enabled = isVisible;
+        }
     }
 
     [PunRPC]
@@ -760,6 +776,7 @@ public class PlayerController : MonoBehaviourPun
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (!photonView.IsMine) return;
+        if (isDead) return;
 
         if (((1 << collision.gameObject.layer) & fogLayer) != 0)
             TeleportToSafePosition();
@@ -768,14 +785,13 @@ public class PlayerController : MonoBehaviourPun
     private void OnCollisionStay2D(Collision2D collision)
     {
         if (!photonView.IsMine) return;
+        if (isDead) return;
 
         DummyEnemy enemy = collision.gameObject.GetComponent<DummyEnemy>();
-        if (enemy != null)
-            TakeDamage(enemy.touchDamage);
+        if (enemy != null) TakeDamage(enemy.touchDamage);
 
         SimpleMonster simpleMonster = collision.gameObject.GetComponent<SimpleMonster>();
-        if (simpleMonster != null)
-            TakeDamage(simpleMonster.touchDamage);
+        if (simpleMonster != null) TakeDamage(simpleMonster.touchDamage);
 
         if (collision.gameObject.CompareTag("OneWay"))
         {
@@ -786,6 +802,7 @@ public class PlayerController : MonoBehaviourPun
     private void OnCollisionExit2D(Collision2D collision)
     {
         if (!photonView.IsMine) return;
+        if (isDead) return;
 
         if (collision.gameObject.CompareTag("OneWay"))
         {
@@ -858,12 +875,9 @@ public class PlayerController : MonoBehaviourPun
     void TryInvincibility()
     {
         string skillName = canUseEnergyBurst ? "빛의 보호막" : "그림자 잠행";
-
         Debug.Log($"🛡️ [무적기 발동] {skillName} 활성화! ({invincibleDuration}초)");
-
         StartCoroutine(InvincibleCooldownRoutine());
         StartCoroutine(InvincibleRoutine(invincibleDuration));
-
         if (PhotonNetwork.IsConnected)
             photonView.RPC("SyncInvincibleVisual", RpcTarget.Others, invincibleDuration);
     }
@@ -885,8 +899,7 @@ public class PlayerController : MonoBehaviourPun
     {
         isInvincible = true;
 
-        if (currentInvincibleVFX != null)
-            currentInvincibleVFX.SetActive(true);
+        if (currentInvincibleVFX != null) currentInvincibleVFX.SetActive(true);
 
         float origIntensity = auraLight != null ? auraLight.intensity : 0.6f;
         if (auraLight != null) auraLight.intensity = 2.0f;
@@ -895,9 +908,7 @@ public class PlayerController : MonoBehaviourPun
 
         isInvincible = false;
 
-        if (currentInvincibleVFX != null)
-            currentInvincibleVFX.SetActive(false);
-
+        if (currentInvincibleVFX != null) currentInvincibleVFX.SetActive(false);
         if (auraLight != null) auraLight.intensity = origIntensity;
     }
 
@@ -976,14 +987,8 @@ public class PlayerController : MonoBehaviourPun
             darkPV.transform.position = lightPos;
             lightPV.transform.position = darkPos;
 
-            if (darkPV.IsMine)
-            {
-                if (darkPc.vcam != null) darkPc.vcam.OnTargetObjectWarped(darkPV.transform, lightPos - darkPos);
-            }
-            if (lightPV.IsMine)
-            {
-                if (lightPc.vcam != null) lightPc.vcam.OnTargetObjectWarped(lightPV.transform, darkPos - lightPos);
-            }
+            if (darkPV.IsMine && darkPc.vcam != null) darkPc.vcam.OnTargetObjectWarped(darkPV.transform, lightPos - darkPos);
+            if (lightPV.IsMine && lightPc.vcam != null) lightPc.vcam.OnTargetObjectWarped(lightPV.transform, darkPos - lightPos);
         }
     }
 
@@ -1061,8 +1066,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐==========================================⭐
-    // 수정된 '그림자 구속(Q)' 타격 판정 로직입니다! (에러 해결 완료)
     [PunRPC]
     void SyncShadowBind(int targetViewID, float duration, Vector3 exactPos)
     {
@@ -1073,38 +1076,26 @@ public class PlayerController : MonoBehaviourPun
             if (crystal != null) crystal.ApplyBind(duration, exactPos);
 
             DummyEnemy dummy = targetPV.GetComponent<DummyEnemy>();
-            if (dummy != null)
-            {
-                dummy.ApplyBind(duration, exactPos);
-            }
+            if (dummy != null) dummy.ApplyBind(duration, exactPos);
 
             SimpleMonster simpleMonster = targetPV.GetComponent<SimpleMonster>();
-            if (simpleMonster != null)
-            {
-                simpleMonster.ApplyBind(duration, exactPos);
-            }
+            if (simpleMonster != null) simpleMonster.ApplyBind(duration, exactPos);
 
             BindableObject bindable = targetPV.GetComponent<BindableObject>();
-            if (bindable != null)
-            {
-                bindable.ApplyBind(duration, exactPos);
-            }
+            if (bindable != null) bindable.ApplyBind(duration, exactPos);
 
-            // ⭐ [수정된 부분] BossArmController 대신 매니저를 호출하여 바인드 명령을 내립니다!
             BossArmController arm = targetPV.GetComponent<BossArmController>();
             if (arm != null)
             {
                 BossPatternManager bm = FindObjectOfType<BossPatternManager>();
                 if (bm != null)
                 {
-                    // 오브젝트 이름에 "Left"가 들어가면 왼팔로 인식
                     bool isLeft = targetPV.gameObject.name.Contains("Left");
                     bm.BindBossArm(isLeft, duration);
                 }
             }
         }
     }
-    // ⭐==========================================⭐
 
     void TryEnergyBurst()
     {
@@ -1115,7 +1106,6 @@ public class PlayerController : MonoBehaviourPun
     IEnumerator EnergyBurstRoutine()
     {
         canBurst = false;
-
         isBursting = true;
         rb.velocity = Vector2.zero;
 
@@ -1129,30 +1119,26 @@ public class PlayerController : MonoBehaviourPun
         foreach (Collider2D hit in hitAnchors)
         {
             MovingAnchor anchor = hit.GetComponent<MovingAnchor>();
-            if (anchor != null && anchor.photonView != null)
-                anchor.photonView.RPC("ActivateAnchor", RpcTarget.All);
+            if (anchor != null && anchor.photonView != null) anchor.photonView.RPC("ActivateAnchor", RpcTarget.All);
         }
 
         Collider2D[] hitGhosts = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, ghostLayer);
         foreach (Collider2D hit in hitGhosts)
         {
             GhostPlatform ghost = hit.GetComponent<GhostPlatform>();
-            if (ghost != null && ghost.photonView != null)
-                ghost.photonView.RPC("ActivatePlatform", RpcTarget.All);
+            if (ghost != null && ghost.photonView != null) ghost.photonView.RPC("ActivatePlatform", RpcTarget.All);
         }
 
         Collider2D[] hitFogs = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, fogLayer);
         foreach (Collider2D hit in hitFogs)
         {
             BlackFog fog = hit.GetComponent<BlackFog>();
-            if (fog != null && fog.photonView != null)
-                fog.photonView.RPC("ClearFog", RpcTarget.All);
+            if (fog != null && fog.photonView != null) fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
         yield return new WaitForSeconds(burstRecoveryTime);
 
         isBursting = false;
-
         yield return new WaitForSeconds(burstCooldown);
         canBurst = true;
     }
@@ -1166,7 +1152,6 @@ public class PlayerController : MonoBehaviourPun
     IEnumerator BurstVisualCoroutine(float duration)
     {
         if (anim != null) anim.SetTrigger("doEnergyBurst");
-
         yield return new WaitForSeconds(burstChargeTime);
 
         if (burstLight != null)
@@ -1177,30 +1162,23 @@ public class PlayerController : MonoBehaviourPun
 
         yield return new WaitForSeconds(duration);
 
-        if (burstLight != null)
-            burstLight.intensity = 0f;
+        if (burstLight != null) burstLight.intensity = 0f;
     }
 
     public void TakeDamage(int damage)
     {
         if (!photonView.IsMine) return;
-
-        if (isInvincible)
-        {
-            return;
-        }
-
-        if (isHitCooldown) return;
+        if (isDead) return;
+        if (isInvincible || isHitCooldown) return;
 
         currentHealth -= damage;
-
         Debug.Log($"🩸 [플레이어 피격] 받은 데미지: {damage} | 남은 체력: {currentHealth} / {maxHealth}");
 
         photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
 
         if (currentHealth <= 0)
         {
-            Debug.Log("💀 [플레이어 사망] 체력이 0이 되어 쓰러졌습니다.");
+            Debug.Log("💀 [플레이어 사망] 관전 모드로 전환합니다.");
             Die();
         }
         else
@@ -1234,9 +1212,86 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    [PunRPC]
+    void SyncIsDead(bool deadState)
+    {
+        isDead = deadState;
+    }
+
+    // ⭐ [수정된 핵심 코드] 함수 실행 순서를 완전히 바꿔서 타이밍 꼬임을 원천 차단!
     void Die()
     {
+        isDead = true;
+        photonView.RPC("SyncIsDead", RpcTarget.Others, true);
+
+        // 1. 관전자(유령) 변신부터 최우선으로 확실하게 박아둡니다.
+        photonView.RPC("RPC_SetSpectatorMode", RpcTarget.All, true);
+
+        if (followCameraCoroutine != null) StopCoroutine(followCameraCoroutine);
+        followCameraCoroutine = StartCoroutine(FollowSurvivorRoutine());
+
+        // 2. 나 자신을 관전자로 바꾸는 모든 세팅이 끝난 뒤에, 
+        // 제일 마지막으로 매니저에게 "나 죽었어" 라고 보고합니다!
+        BossPhaseManager bossManager = FindObjectOfType<BossPhaseManager>();
+        if (bossManager != null)
+        {
+            bossManager.photonView.RPC("RPC_ReportPlayerDeath", RpcTarget.All, photonView.ViewID);
+        }
+    }
+
+    [PunRPC]
+    void RPC_SetSpectatorMode(bool isSpectator)
+    {
+        if (playerCollider != null) playerCollider.enabled = !isSpectator;
+
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
+        if (sr != null) sr.enabled = !isSpectator;
+
+        if (auraSprite != null) auraSprite.enabled = !isSpectator;
+        if (auraLight != null) auraLight.enabled = !isSpectator;
+        if (playerNameText != null) playerNameText.enabled = !isSpectator;
+
+        if (rb != null)
+        {
+            rb.simulated = !isSpectator;
+            rb.velocity = Vector2.zero;
+        }
+    }
+
+    IEnumerator FollowSurvivorRoutine()
+    {
+        yield return new WaitForSeconds(1.0f);
+
+        PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
+        foreach (var p in allPlayers)
+        {
+            if (!p.photonView.IsMine && !p.isDead)
+            {
+                if (vcam != null)
+                {
+                    vcam.Follow = p.transform;
+                    Debug.Log($"🎥 {p.playerNameText.text}를 관전합니다!");
+                }
+                break;
+            }
+        }
+    }
+
+    public void ReviveAndTeleport()
+    {
+        if (followCameraCoroutine != null) StopCoroutine(followCameraCoroutine);
+
+        isDead = false;
         currentHealth = maxHealth;
+        photonView.RPC("SyncIsDead", RpcTarget.Others, false);
+
+        photonView.RPC("RPC_SetSpectatorMode", RpcTarget.All, false);
+
+        if (photonView.IsMine && vcam != null)
+        {
+            vcam.Follow = transform;
+        }
+
         TeleportToSafePosition();
     }
 
@@ -1254,8 +1309,7 @@ public class PlayerController : MonoBehaviourPun
     void SyncGrabAnchor(int anchorViewID)
     {
         PhotonView anchorPV = PhotonView.Find(anchorViewID);
-        if (anchorPV != null)
-            SyncGrabAnchorLocal(anchorPV.transform);
+        if (anchorPV != null) SyncGrabAnchorLocal(anchorPV.transform);
     }
 
     void SyncGrabAnchorLocal(Transform anchor)
@@ -1312,23 +1366,13 @@ public class PlayerController : MonoBehaviourPun
                     if (crystal != null) crystal.TakeDamage(10);
 
                     DummyEnemy dummy = enemy.GetComponent<DummyEnemy>();
-                    if (dummy != null)
-                    {
-                        dummy.TakeDamage(5);
-                    }
+                    if (dummy != null) dummy.TakeDamage(5);
 
                     SimpleMonster simpleMonster = enemy.GetComponent<SimpleMonster>();
-                    if (simpleMonster != null)
-                    {
-                        simpleMonster.TakeDamage(5);
-                    }
+                    if (simpleMonster != null) simpleMonster.TakeDamage(5);
 
                     BossArmController arm = enemy.GetComponent<BossArmController>();
-                    if (arm != null)
-                    {
-                        // ⭐ [수정된 부분] 10 대신에 attackDamage로 변경!
-                        arm.TakeDamage(attackDamage);
-                    }
+                    if (arm != null) arm.TakeDamage(attackDamage);
 
                     alreadyHitEnemies.Add(enemy.gameObject);
                 }
@@ -1345,9 +1389,7 @@ public class PlayerController : MonoBehaviourPun
         nextAttackTime = Time.time + attackCooldown;
 
         rb.velocity = new Vector2(0f, rb.velocity.y);
-
         anim.SetTrigger("doAttack2");
-
         photonView.RPC("SyncAttackAnimation", RpcTarget.Others);
 
         if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
@@ -1362,6 +1404,7 @@ public class PlayerController : MonoBehaviourPun
     void FixedUpdate()
     {
         if (!photonView.IsMine) return;
+        if (isDead) return;
 
         if (isAnchored) { rb.velocity = Vector2.zero; return; }
         if (isAttacking && !isLunging) return;
@@ -1400,9 +1443,7 @@ public class PlayerController : MonoBehaviourPun
     {
         isAttacking = false;
         isLunging = false;
-
         anim.ResetTrigger("doAttack2");
-
         photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
     }
 
@@ -1429,8 +1470,7 @@ public class PlayerController : MonoBehaviourPun
         RaycastHit2D hit = Physics2D.Raycast(transform.position, Vector2.down, groundCheckDistance, groundLayer);
         isGrounded = hit.collider != null && rb.velocity.y <= 0.1f;
 
-        if (isGrounded)
-            currentHoverTime = hoverMaxTime;
+        if (isGrounded) currentHoverTime = hoverMaxTime;
     }
 
     void UpdateAnimations()
@@ -1438,7 +1478,6 @@ public class PlayerController : MonoBehaviourPun
         anim.SetBool("isRunning", horizontalInput != 0 && isGrounded && !isAttacking);
         anim.SetBool("isGrounded", isGrounded);
         anim.SetFloat("yVelocity", rb.velocity.y);
-
         anim.SetBool("isHovering", isHovering);
     }
 
@@ -1475,13 +1514,10 @@ public class PlayerController : MonoBehaviourPun
         Gizmos.color = new Color(0.6f, 0f, 1f, 0.8f);
 
         float direction = isFacingRight ? 1f : -1f;
-
         Vector3 iaijutsuStartPos = transform.position;
         Vector3 iaijutsuEndPos = iaijutsuStartPos + new Vector3(direction * iaijutsuDashPower * iaijutsuDuration, 0f, 0f);
-
         Vector2 iaiBoxCenter = (iaijutsuStartPos + iaijutsuEndPos) / 2f;
         Vector2 iaiBoxSize = new Vector2(Mathf.Abs(iaijutsuEndPos.x - iaijutsuStartPos.x) + iaijutsuExtraWidth, iaijutsuHitboxHeight);
-
         Gizmos.DrawWireCube(iaiBoxCenter, iaiBoxSize);
 
         Vector3 midPoint = (iaijutsuStartPos + iaijutsuEndPos) / 2f + new Vector3(0f, iaijutsuYOffset, 0f);
@@ -1511,7 +1547,6 @@ public class PlayerController : MonoBehaviourPun
         }
 
         respawnPosition = new Vector3(targetPos.x, targetPos.y, 0f);
-
         transform.position = respawnPosition;
         if (rb != null) rb.velocity = Vector2.zero;
 
@@ -1522,20 +1557,27 @@ public class PlayerController : MonoBehaviourPun
     void SyncTeleport(Vector3 targetPos)
     {
         gameObject.SetActive(true);
-        var sr = GetComponent<SpriteRenderer>();
-        if (sr != null) sr.enabled = true;
-        if (anim != null) anim.enabled = true;
+
+        if (!isDead)
+        {
+            var sr = GetComponent<SpriteRenderer>();
+            if (sr != null) sr.enabled = true;
+            if (anim != null) anim.enabled = true;
+        }
 
         Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, 0f);
         transform.position = fixedPos;
 
-        if (photonView.IsMine && vcam != null)
+        if (photonView.IsMine && vcam != null && !isDead)
+        {
+            vcam.Follow = transform;
             vcam.OnTargetObjectWarped(transform, fixedPos - transform.position);
+        }
 
         if (rb != null)
         {
             rb.velocity = Vector2.zero;
-            if (!photonView.IsMine)
+            if (!photonView.IsMine || isDead)
             {
                 rb.bodyType = RigidbodyType2D.Kinematic;
                 rb.gravityScale = 0f;

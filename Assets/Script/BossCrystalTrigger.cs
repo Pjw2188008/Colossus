@@ -23,13 +23,21 @@ public class BossCrystalTrigger : MonoBehaviourPun
     [Header("카메라 흔들림 연출 설정")]
     [Tooltip("지진이 지속되며 보스 시작을 대기하는 시간입니다.")]
     public float shakeDuration = 1.5f;
-    // (안내) shakeMagnitude 변수는 삭제했습니다! 이제 지진 강도는 에디터의 Impulse Source 컴포넌트에서 직접 조절합니다.
 
     private bool isPlayerInRange = false;
     private bool hasTriggered = false;
 
     void Start()
     {
+        if (interactUI != null) interactUI.SetActive(false);
+    }
+
+    // ⭐ [신규 추가] 오브젝트가 꺼졌다가 다시 켜질 때(리셋될 때) 무조건 실행되는 함수!
+    void OnEnable()
+    {
+        // 모든 상태를 쌩얼(?)로 초기화해서 다시 F키를 누를 수 있게 만듭니다.
+        hasTriggered = false;
+        isPlayerInRange = false;
         if (interactUI != null) interactUI.SetActive(false);
     }
 
@@ -63,7 +71,7 @@ public class BossCrystalTrigger : MonoBehaviourPun
     {
         Debug.Log("🌋 [연출 시작] 우르르쾅쾅! 지진 발생!");
 
-        // 1. ⭐ 시네머신 전용 카메라 흔들림 (Impulse) 발생!
+        // 1. 시네머신 전용 카메라 흔들림 (Impulse) 발생!
         CinemachineImpulseSource impulseSource = GetComponent<CinemachineImpulseSource>();
         if (impulseSource != null)
         {
@@ -87,6 +95,8 @@ public class BossCrystalTrigger : MonoBehaviourPun
         }
 
         // 4. 상호작용했던 시작용 수정은 파괴 (비활성화)
+        // 나중에 보스전 실패 시 매니저가 이 녀석을 다시 SetActive(true)로 살려줍니다.
+        // 그러면 위에 추가한 OnEnable()이 실행되면서 완벽하게 리셋됩니다!
         gameObject.SetActive(false);
     }
 

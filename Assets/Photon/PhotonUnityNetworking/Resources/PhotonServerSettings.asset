@@ -96,6 +96,11 @@ MonoBehaviour:
   - RPC_BossDefeated
   - RPC_MoveTentacle
   - RPC_WarningAndSpawnTentacle
+  - RPC_ClearWipeEffect
+  - RPC_ResetBossRoom
+  - RPC_ReportPlayerDeath
+  - RPC_SetSpectatorMode
+  - SyncIsDead
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

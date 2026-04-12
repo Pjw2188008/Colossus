@@ -14,6 +14,9 @@ public class BossPatternManager : MonoBehaviourPun
     public float spawnHeightY = 15f;
     public float spawnMinY = 0f;
 
+    // ⭐ [신규] 전멸기 준비 중일 때 모든 패턴을 취소시키기 위한 스위치
+    private bool isWipeoutPreparing = false;
+
     // ==========================================
     // 🪨 기존 1페이즈 패턴들
     // ==========================================
@@ -118,9 +121,7 @@ public class BossPatternManager : MonoBehaviourPun
     public float tentacleGroundWaitTime = 2.0f;
     public float tentacleEmbedDepth = 1.5f;
 
-    [Tooltip("경고선의 두께(너비)입니다. 실제 촉수 이미지의 두께와 비슷하게 숫자를 올려서 맞춰주세요!")]
     public float tentacleWarningWidth = 1.5f;
-
     public int tentacleMaxHP = 1000;
     public int tentacleDamage = 30;
 
@@ -193,6 +194,8 @@ public class BossPatternManager : MonoBehaviourPun
     [PunRPC]
     void RPC_StartPhase2()
     {
+        isWipeoutPreparing = false;
+
         if (PhotonNetwork.IsMasterClient)
         {
             if (p2DualSlamCoroutine == null)
@@ -247,9 +250,6 @@ public class BossPatternManager : MonoBehaviourPun
         }
     }
 
-    // ==================================================
-    // 👊 2페이즈: 구역별 양팔 루틴
-    // ==================================================
     IEnumerator P2DualArmSlamRoutine()
     {
         while (true)
@@ -452,9 +452,6 @@ public class BossPatternManager : MonoBehaviourPun
         currentArm.SetActive(false);
     }
 
-    // ==================================================
-    // 🦑 [신규] 2.5페이즈 촉수 타겟팅 패턴 로직
-    // ==================================================
     [PunRPC]
     void RPC_StartTentaclePhase()
     {
@@ -486,25 +483,23 @@ public class BossPatternManager : MonoBehaviourPun
             for (int i = 0; i < spawnCount; i++)
             {
                 GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-                
+
                 if (players.Length > 0)
                 {
                     GameObject target = players[Random.Range(0, players.Length)];
-                    
+
                     if (target != null)
                     {
                         Vector3 targetPos = target.transform.position;
-
                         float randomAngle = Random.Range(30f, 150f) * Mathf.Deg2Rad;
                         float distance = 25f;
-
                         Vector3 startPos = targetPos + new Vector3(Mathf.Cos(randomAngle), Mathf.Sin(randomAngle), 0f) * distance;
 
                         photonView.RPC("RPC_WarningAndSpawnTentacle", RpcTarget.All, startPos, targetPos);
                     }
                 }
 
-                if (i < spawnCount - 1) 
+                if (i < spawnCount - 1)
                 {
                     yield return new WaitForSeconds(0.3f);
                 }
@@ -549,10 +544,10 @@ public class BossPatternManager : MonoBehaviourPun
 
         lr.SetPosition(0, startPos);
         lr.SetPosition(1, endPos);
-        
+
         lr.startWidth = tentacleWarningWidth;
         lr.endWidth = tentacleWarningWidth;
-        
+
         lr.material = new Material(Shader.Find("Sprites/Default"));
         lr.startColor = new Color(1f, 0f, 0f, 0.4f);
         lr.endColor = new Color(1f, 0f, 0f, 0.4f);
@@ -703,15 +698,104 @@ public class BossPatternManager : MonoBehaviourPun
     }
 
     // ==================================================
-    // ⭐ 바인드 스킬 (서버 절대 시간 동기화)
+    // ⭐ [완벽 수정본] 전멸기 및 보스 방 리셋 전용 청소 로직
     // ==================================================
+    public void StopAllPatternsForWipeout()
+    {
+        isWipeoutPreparing = true;
+
+        // 1. 1페이즈 패턴 중지
+        StopRockPattern();
+        StopLaserPattern();
+        StopArmSlamPattern();
+        StopSweepPattern();
+
+        if (activeArm != null) activeArm.SetActive(false);
+        if (activeSweep != null) activeSweep.SetActive(false);
+
+        // ⭐ 2. [신규] 2페이즈 및 2.5페이즈 패턴 완전 중지 및 변수 초기화
+        if (p2DualSlamCoroutine != null) { StopCoroutine(p2DualSlamCoroutine); p2DualSlamCoroutine = null; }
+        if (tentaclePatternCoroutine != null) { StopCoroutine(tentaclePatternCoroutine); tentaclePatternCoroutine = null; }
+
+        // 양팔 숨기고 체력 100% 회복! (다음 트라이를 위해)
+        if (p2LeftArm != null)
+        {
+            p2LeftArm.SetActive(false);
+            BossArmController script = p2LeftArm.GetComponent<BossArmController>();
+            if (script != null) script.currentHealth = script.maxHealth;
+        }
+        if (p2RightArm != null)
+        {
+            p2RightArm.SetActive(false);
+            BossArmController script = p2RightArm.GetComponent<BossArmController>();
+            if (script != null) script.currentHealth = script.maxHealth;
+        }
+
+        // 보스 페이즈 상태도 깔끔하게 팩토리 리셋
+        hasPhase2Started = false;
+        isTentaclePhase = false;
+        tentaclesKilled = 0;
+        isLeftArmGrounded = false;
+        isRightArmGrounded = false;
+        leftArmBindEndTime = 0;
+        rightArmBindEndTime = 0;
+
+        if (bossFaceRenderer != null && facePhase1 != null)
+        {
+            bossFaceRenderer.sprite = facePhase1;
+        }
+
+        // ⭐ 3. [신규] 화면에 징그럽게 남은 코루틴 찌꺼기(경고선, 촉수) 모두 삭제
+        if (PhotonNetwork.IsMasterClient)
+        {
+            BossArmController[] allArms = FindObjectsOfType<BossArmController>();
+            foreach (var arm in allArms)
+            {
+                // 본체 양팔이 아닌 녀석 = 스폰된 잉여 촉수
+                if (arm.gameObject != p2LeftArm && arm.gameObject != p2RightArm)
+                {
+                    PhotonView pv = arm.GetComponent<PhotonView>();
+                    if (pv != null && pv.IsMine) PhotonNetwork.Destroy(arm.gameObject);
+                }
+            }
+        }
+
+        // 코루틴 중단으로 파괴되지 못한 빨간 경고선/박스들 이름으로 싹 다 찾아내서 삭제!
+        string[] warningNames = { "TentacleWarningLine", "P2ArmSlamWarning", "SweepPerfectWarning", "ArmSlamPerfectWarning" };
+        foreach (string wName in warningNames)
+        {
+            GameObject w;
+            while ((w = GameObject.Find(wName)) != null)
+            {
+                w.name = "DestroyedWarning"; // 무한루프 방지
+                Destroy(w);
+            }
+        }
+    }
+
+    public void TriggerWipeoutPrep()
+    {
+        if (bossBodyAnimator != null)
+        {
+            bossBodyAnimator.SetTrigger("doWipeoutPrep");
+        }
+    }
+
+    public void TriggerIdle()
+    {
+        isWipeoutPreparing = false;
+
+        if (bossBodyAnimator != null)
+        {
+            bossBodyAnimator.SetTrigger("doIdle");
+        }
+    }
+
     public void BindBossArm(bool isLeft, float duration)
     {
         GameObject currentArm = isLeft ? p2LeftArm : p2RightArm;
 
-        if (currentArm == null || !currentArm.activeSelf)
-            return;
-
+        if (currentArm == null || !currentArm.activeSelf) return;
         if (isLeft && !isLeftArmGrounded) return;
         if (!isLeft && !isRightArmGrounded) return;
 
@@ -752,27 +836,192 @@ public class BossPatternManager : MonoBehaviourPun
         if (sr != null) sr.color = Color.white;
     }
 
-    // 1페이즈 패턴 루틴들
-    public void StartRockPattern() { if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && rockPatternCoroutine == null) rockPatternCoroutine = StartCoroutine(RockSpawnRoutine()); }
+    public void StartRockPattern()
+    {
+        isWipeoutPreparing = false;
+        if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && rockPatternCoroutine == null) rockPatternCoroutine = StartCoroutine(RockSpawnRoutine());
+    }
     public void StopRockPattern() { if (rockPatternCoroutine != null) { StopCoroutine(rockPatternCoroutine); rockPatternCoroutine = null; } }
     IEnumerator RockSpawnRoutine() { while (true) { float randomX = Random.Range(spawnMinX.position.x, spawnMaxX.position.x); Vector3 spawnPos = new Vector3(randomX, spawnHeightY, 0f); photonView.RPC("RPC_WarnAndSpawnRock", RpcTarget.All, spawnPos); yield return new WaitForSeconds(rockSpawnInterval); } }
-    [PunRPC] void RPC_WarnAndSpawnRock(Vector3 spawnPos) { StartCoroutine(WarnAndSpawnRoutine(spawnPos)); }
-    IEnumerator WarnAndSpawnRoutine(Vector3 spawnPos) { GameObject warningObj = null; if (warningPrefab != null) { Vector3 wPos = spawnPos; RaycastHit2D hit = Physics2D.Raycast(spawnPos, Vector2.down, 100f, groundLayer); if (hit.collider != null) wPos = hit.point; warningObj = Instantiate(warningPrefab, wPos + Vector3.up * 0.1f, Quaternion.identity); } yield return new WaitForSeconds(warningDelay); if (warningObj != null) Destroy(warningObj); if (rockPrefab != null) Instantiate(rockPrefab, spawnPos, Quaternion.identity); }
-    public void StartLaserPattern() { if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && laserPatternCoroutine == null) laserPatternCoroutine = StartCoroutine(LaserPatternRoutine()); }
+
+    [PunRPC]
+    void RPC_WarnAndSpawnRock(Vector3 spawnPos)
+    {
+        if (isWipeoutPreparing) return;
+        StartCoroutine(WarnAndSpawnRoutine(spawnPos));
+    }
+    IEnumerator WarnAndSpawnRoutine(Vector3 spawnPos)
+    {
+        GameObject warningObj = null;
+        if (warningPrefab != null) { Vector3 wPos = spawnPos; RaycastHit2D hit = Physics2D.Raycast(spawnPos, Vector2.down, 100f, groundLayer); if (hit.collider != null) wPos = hit.point; warningObj = Instantiate(warningPrefab, wPos + Vector3.up * 0.1f, Quaternion.identity); }
+
+        yield return new WaitForSeconds(warningDelay);
+
+        if (isWipeoutPreparing) { if (warningObj != null) Destroy(warningObj); yield break; }
+
+        if (warningObj != null) Destroy(warningObj);
+        if (rockPrefab != null) Instantiate(rockPrefab, spawnPos, Quaternion.identity);
+    }
+
+    public void StartLaserPattern()
+    {
+        isWipeoutPreparing = false;
+        if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && laserPatternCoroutine == null) laserPatternCoroutine = StartCoroutine(LaserPatternRoutine());
+    }
     public void StopLaserPattern() { if (laserPatternCoroutine != null) { StopCoroutine(laserPatternCoroutine); laserPatternCoroutine = null; } }
     IEnumerator LaserPatternRoutine() { while (true) { yield return new WaitForSeconds(laserPatternInterval); Vector3[] starts = new Vector3[laserCountPerWave]; Vector3[] ends = new Vector3[laserCountPerWave]; float minX = spawnMinX.position.x; float maxX = spawnMaxX.position.x; float minY = spawnMinY; float maxY = spawnHeightY; for (int i = 0; i < laserCountPerWave; i++) { int type = Random.Range(0, 4); Vector3 sPos = Vector3.zero; Vector3 dir = Vector3.zero; switch (type) { case 0: sPos = new Vector3(Random.Range(minX, maxX), maxY, 0f); dir = Vector3.down; break; case 1: bool L2R = Random.value > 0.5f; sPos = new Vector3(L2R ? minX : maxX, Random.Range(minY, maxY), 0f); dir = L2R ? Vector3.right : Vector3.left; break; case 2: sPos = new Vector3(Random.Range(minX, maxX), maxY, 0f); dir = new Vector3(Random.Range(-1f, 1f), -1f, 0f).normalized; break; case 3: bool leftWall = Random.value > 0.5f; sPos = new Vector3(leftWall ? minX : maxX, Random.Range(minY, maxY), 0f); dir = new Vector3(leftWall ? 1f : -1f, Random.Range(-0.8f, 0.8f), 0f).normalized; break; } starts[i] = sPos; ends[i] = CalculateEndPosInsideBox(sPos, dir, minX, maxX, minY, maxY); } photonView.RPC("RPC_FireOmniLasers", RpcTarget.All, starts, ends); } }
     Vector3 CalculateEndPosInsideBox(Vector3 start, Vector3 dir, float minX, float maxX, float minY, float maxY) { float t = 100f; if (dir.x > 0) t = Mathf.Min(t, (maxX - start.x) / dir.x); else if (dir.x < 0) t = Mathf.Min(t, (minX - start.x) / dir.x); if (dir.y > 0) t = Mathf.Min(t, (maxY - start.y) / dir.y); else if (dir.y < 0) t = Mathf.Min(t, (minY - start.y) / dir.y); return start + dir * t; }
-    [PunRPC] void RPC_FireOmniLasers(Vector3[] starts, Vector3[] ends) { for (int i = 0; i < starts.Length; i++) { if (i < laserPool.Count && laserPool[i] != null) laserPool[i].FireLaser(starts[i], ends[i], laserTelegraphTime, laserDuration); } }
-    public void StartArmSlamPattern() { if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && slamPatternCoroutine == null) slamPatternCoroutine = StartCoroutine(ArmSlamPatternRoutine()); }
+
+    [PunRPC]
+    void RPC_FireOmniLasers(Vector3[] starts, Vector3[] ends)
+    {
+        if (isWipeoutPreparing) return;
+        for (int i = 0; i < starts.Length; i++) { if (i < laserPool.Count && laserPool[i] != null) laserPool[i].FireLaser(starts[i], ends[i], laserTelegraphTime, laserDuration); }
+    }
+
+    public void StartArmSlamPattern()
+    {
+        isWipeoutPreparing = false;
+        if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && slamPatternCoroutine == null) slamPatternCoroutine = StartCoroutine(ArmSlamPatternRoutine());
+    }
     public void StopArmSlamPattern() { if (slamPatternCoroutine != null) { StopCoroutine(slamPatternCoroutine); slamPatternCoroutine = null; } }
     IEnumerator ArmSlamPatternRoutine() { while (true) { yield return new WaitForSeconds(slamPatternInterval); GameObject[] players = GameObject.FindGameObjectsWithTag("Player"); if (players.Length > 0) { GameObject target = players[Random.Range(0, players.Length)]; float targetX = target.transform.position.x; float actualWidth = armSprite != null ? armSprite.bounds.size.x * armPrefabScale.x : armPrefabScale.x; float halfWidth = actualWidth / 2f; targetX = Mathf.Clamp(targetX, spawnMinX.position.x + halfWidth, spawnMaxX.position.x - halfWidth); photonView.RPC("RPC_ExecuteArmSlam", RpcTarget.All, targetX); } } }
-    [PunRPC] void RPC_ExecuteArmSlam(float targetX) { StartCoroutine(ArmSlamExecutionRoutine(targetX)); }
-    IEnumerator ArmSlamExecutionRoutine(float targetX) { if (activeArm == null) yield break; Vector3 groundPos = new Vector3(targetX, spawnMinY, 0f); RaycastHit2D hit = Physics2D.Raycast(new Vector3(targetX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer); if (hit.collider != null) groundPos = hit.point; float actualHeight = armSprite != null ? armSprite.bounds.size.y * armPrefabScale.y : armPrefabScale.y; float targetY = groundPos.y + (actualHeight / 2f) + armSlamYOffset; Vector3 targetPos = new Vector3(targetX, targetY, 0f); GameObject warningBox = new GameObject("ArmSlamPerfectWarning"); warningBox.transform.position = targetPos; SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>(); if (armSprite != null) { warningSr.sprite = armSprite; } warningSr.color = new Color(1f, 0f, 0f, 0.4f); warningSr.sortingOrder = 10; warningBox.transform.localScale = armPrefabScale; yield return new WaitForSeconds(slamWarningDelay); if (warningBox != null) Destroy(warningBox); activeArm.transform.position = new Vector3(targetX, spawnHeightY + 15f, 0f); activeArm.SetActive(true); while (Vector3.Distance(activeArm.transform.position, targetPos) > 0.01f) { activeArm.transform.position = Vector3.MoveTowards(activeArm.transform.position, targetPos, slamSpeed * Time.deltaTime); yield return null; } activeArm.transform.position = targetPos; yield return new WaitForSeconds(0.5f); Vector3 exitPos = new Vector3(targetX, spawnHeightY + 15f, 0f); while (Vector3.Distance(activeArm.transform.position, exitPos) > 0.1f) { activeArm.transform.position = Vector3.MoveTowards(activeArm.transform.position, exitPos, returnSpeed * Time.deltaTime); yield return null; } activeArm.SetActive(false); }
-    public void StartSweepPattern() { if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && sweepPatternCoroutine == null) sweepPatternCoroutine = StartCoroutine(SweepPatternRoutine()); }
+
+    [PunRPC]
+    void RPC_ExecuteArmSlam(float targetX)
+    {
+        if (isWipeoutPreparing) return;
+        StartCoroutine(ArmSlamExecutionRoutine(targetX));
+    }
+    IEnumerator ArmSlamExecutionRoutine(float targetX)
+    {
+        if (activeArm == null) yield break;
+        Vector3 groundPos = new Vector3(targetX, spawnMinY, 0f);
+        RaycastHit2D hit = Physics2D.Raycast(new Vector3(targetX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer);
+        if (hit.collider != null) groundPos = hit.point;
+        float actualHeight = armSprite != null ? armSprite.bounds.size.y * armPrefabScale.y : armPrefabScale.y;
+        float targetY = groundPos.y + (actualHeight / 2f) + armSlamYOffset;
+        Vector3 targetPos = new Vector3(targetX, targetY, 0f);
+        GameObject warningBox = new GameObject("ArmSlamPerfectWarning");
+        warningBox.transform.position = targetPos;
+        SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>();
+        if (armSprite != null) { warningSr.sprite = armSprite; }
+        warningSr.color = new Color(1f, 0f, 0f, 0.4f);
+        warningSr.sortingOrder = 10;
+        warningBox.transform.localScale = armPrefabScale;
+
+        yield return new WaitForSeconds(slamWarningDelay);
+
+        if (isWipeoutPreparing) { if (warningBox != null) Destroy(warningBox); yield break; }
+
+        if (warningBox != null) Destroy(warningBox);
+        activeArm.transform.position = new Vector3(targetX, spawnHeightY + 15f, 0f);
+        activeArm.SetActive(true);
+
+        while (Vector3.Distance(activeArm.transform.position, targetPos) > 0.01f)
+        {
+            if (isWipeoutPreparing) { activeArm.SetActive(false); yield break; }
+            activeArm.transform.position = Vector3.MoveTowards(activeArm.transform.position, targetPos, slamSpeed * Time.deltaTime);
+            yield return null;
+        }
+        activeArm.transform.position = targetPos;
+
+        yield return new WaitForSeconds(0.5f);
+
+        Vector3 exitPos = new Vector3(targetX, spawnHeightY + 15f, 0f);
+        while (Vector3.Distance(activeArm.transform.position, exitPos) > 0.1f)
+        {
+            if (isWipeoutPreparing) { activeArm.SetActive(false); yield break; }
+            activeArm.transform.position = Vector3.MoveTowards(activeArm.transform.position, exitPos, returnSpeed * Time.deltaTime);
+            yield return null;
+        }
+        activeArm.SetActive(false);
+    }
+
+    public void StartSweepPattern()
+    {
+        isWipeoutPreparing = false;
+        if ((!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) && sweepPatternCoroutine == null) sweepPatternCoroutine = StartCoroutine(SweepPatternRoutine());
+    }
     public void StopSweepPattern() { if (sweepPatternCoroutine != null) { StopCoroutine(sweepPatternCoroutine); sweepPatternCoroutine = null; } }
     IEnumerator SweepPatternRoutine() { while (true) { yield return new WaitForSeconds(sweepPatternInterval); bool isLeftToRight = Random.value > 0.5f; bool isTopSweep = Random.value > 0.5f; photonView.RPC("RPC_ExecuteSweep", RpcTarget.All, isLeftToRight, isTopSweep); } }
-    [PunRPC] void RPC_ExecuteSweep(bool isLeftToRight, bool isTopSweep) { StartCoroutine(SweepExecutionRoutine(isLeftToRight, isTopSweep)); }
-    IEnumerator SweepExecutionRoutine(bool isLeftToRight, bool isTopSweep) { if (activeSweep == null) yield break; float roomWidth = Mathf.Abs(spawnMaxX.position.x - spawnMinX.position.x); float centerX = (spawnMaxX.position.x + spawnMinX.position.x) / 2f; Vector3 groundPos = new Vector3(centerX, spawnMinY, 0f); RaycastHit2D hit = Physics2D.Raycast(new Vector3(centerX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer); if (hit.collider != null) groundPos = hit.point; float targetY = 0f; if (isTopSweep) targetY = groundPos.y + (sweepPrefabScale.y / 2f) + topSweepYOffset; else targetY = groundPos.y + (sweepPrefabScale.y / 2f) + sweepYOffset; GameObject warningBox = new GameObject("SweepPerfectWarning"); warningBox.transform.position = new Vector3(centerX, targetY, 0f); SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>(); SpriteRenderer sweepSr = activeSweep.GetComponent<SpriteRenderer>(); if (sweepSr != null) warningSr.sprite = sweepSr.sprite; warningSr.color = new Color(1f, 0f, 0f, 0.35f); warningSr.sortingOrder = 10; float spriteNativeWidth = warningSr.sprite != null ? warningSr.sprite.bounds.size.x : 1f; warningBox.transform.localScale = new Vector3(roomWidth / spriteNativeWidth, sweepPrefabScale.y, 1f); yield return new WaitForSeconds(sweepWarningDelay); if (warningBox != null) Destroy(warningBox); float padding = sweepPrefabScale.x; float startX = isLeftToRight ? spawnMinX.position.x - padding : spawnMaxX.position.x + padding; float endX = isLeftToRight ? spawnMaxX.position.x + padding : spawnMinX.position.x - padding; Vector3 startPos = new Vector3(startX, targetY, 0f); Vector3 endPos = new Vector3(endX, targetY, 0f); activeSweep.transform.position = startPos; activeSweep.SetActive(true); while (Vector3.Distance(activeSweep.transform.position, endPos) > 0.01f) { activeSweep.transform.position = Vector3.MoveTowards(activeSweep.transform.position, endPos, sweepSpeed * Time.deltaTime); yield return null; } activeSweep.SetActive(false); }
+
+    [PunRPC]
+    void RPC_ExecuteSweep(bool isLeftToRight, bool isTopSweep)
+    {
+        if (isWipeoutPreparing) return;
+        StartCoroutine(SweepExecutionRoutine(isLeftToRight, isTopSweep));
+    }
+    IEnumerator SweepExecutionRoutine(bool isLeftToRight, bool isTopSweep)
+    {
+        if (activeSweep == null) yield break;
+
+        float roomWidth = Mathf.Abs(spawnMaxX.position.x - spawnMinX.position.x);
+        float centerX = (spawnMaxX.position.x + spawnMinX.position.x) / 2f;
+        Vector3 groundPos = new Vector3(centerX, spawnMinY, 0f);
+        RaycastHit2D hit = Physics2D.Raycast(new Vector3(centerX, spawnHeightY, 0f), Vector2.down, 100f, groundLayer);
+        if (hit.collider != null) groundPos = hit.point;
+
+        float sweepHeight = sweepPrefabScale.y;
+        SpriteRenderer sweepSr = activeSweep.GetComponent<SpriteRenderer>();
+        Vector2 spritePivot = new Vector2(0.5f, 0.5f);
+
+        if (sweepSr != null && sweepSr.sprite != null)
+        {
+            sweepHeight = sweepSr.sprite.bounds.size.y * activeSweep.transform.localScale.y;
+            spritePivot = new Vector2(0.5f, sweepSr.sprite.pivot.y / sweepSr.sprite.rect.height);
+        }
+
+        float targetY = 0f;
+        if (isTopSweep) targetY = groundPos.y + (sweepHeight / 2f) + topSweepYOffset;
+        else targetY = groundPos.y + (sweepHeight / 2f) + sweepYOffset;
+
+        GameObject warningBox = new GameObject("SweepPerfectWarning");
+        warningBox.transform.position = new Vector3(centerX, targetY, 0f);
+        SpriteRenderer warningSr = warningBox.AddComponent<SpriteRenderer>();
+
+        Texture2D rectTex = new Texture2D(1, 1);
+        rectTex.SetPixel(0, 0, Color.white);
+        rectTex.Apply();
+
+        Sprite rectSprite = Sprite.Create(rectTex, new Rect(0, 0, 1, 1), spritePivot, 1f);
+
+        warningSr.sprite = rectSprite;
+        warningSr.color = new Color(1f, 0f, 0f, 0.35f);
+        warningSr.sortingOrder = 10;
+        warningBox.transform.localScale = new Vector3(roomWidth, sweepHeight, 1f);
+
+        yield return new WaitForSeconds(sweepWarningDelay);
+
+        if (isWipeoutPreparing)
+        {
+            Destroy(rectTex);
+            Destroy(rectSprite);
+            if (warningBox != null) Destroy(warningBox);
+            yield break;
+        }
+
+        Destroy(rectTex);
+        Destroy(rectSprite);
+        if (warningBox != null) Destroy(warningBox);
+
+        float padding = sweepPrefabScale.x;
+        float startX = isLeftToRight ? spawnMinX.position.x - padding : spawnMaxX.position.x + padding;
+        float endX = isLeftToRight ? spawnMaxX.position.x + padding : spawnMinX.position.x - padding;
+        Vector3 startPos = new Vector3(startX, targetY, 0f);
+        Vector3 endPos = new Vector3(endX, targetY, 0f);
+
+        activeSweep.transform.position = startPos;
+        activeSweep.SetActive(true);
+
+        while (Vector3.Distance(activeSweep.transform.position, endPos) > 0.01f)
+        {
+            if (isWipeoutPreparing) { activeSweep.SetActive(false); yield break; }
+            activeSweep.transform.position = Vector3.MoveTowards(activeSweep.transform.position, endPos, sweepSpeed * Time.deltaTime);
+            yield return null;
+        }
+        activeSweep.SetActive(false);
+    }
 
     private void OnDrawGizmos()
     {
@@ -797,7 +1046,6 @@ public class BossPatternManager : MonoBehaviourPun
             Vector3 rightArea = new Vector3((curCenter + maxX) / 2f, (spawnMinY + spawnHeightY) / 2f, 0);
             Gizmos.DrawCube(rightArea, new Vector3(Mathf.Abs(maxX - curCenter), spawnHeightY - spawnMinY, 0));
 
-            // 🦑 기즈모: 관통형 물리 검사 적용 및 [두께(Width) 박스 추가]
             Vector3 bossCenter = bossCenterOrigin != null ? bossCenterOrigin.position : new Vector3(curCenter, spawnHeightY, 0f);
             Vector3 floorCenter = new Vector3(curCenter, spawnMinY, 0f);
 
@@ -825,31 +1073,25 @@ public class BossPatternManager : MonoBehaviourPun
 
             Vector3 previewEmbedPos = previewHit + previewDir * tentacleEmbedDepth;
 
-            // --- ⭐ 신규: 경고선 두께(Width)를 사각형 박스로 그려줍니다! ---
-            // 레이저 방향에 수직(직각)인 벡터를 구합니다.
             Vector3 perp = new Vector3(-previewDir.y, previewDir.x, 0f).normalized;
             float halfW = tentacleWarningWidth / 2f;
 
-            // 사각형의 4개 꼭짓점 계산
             Vector3 startLeft = bossCenter + perp * halfW;
             Vector3 startRight = bossCenter - perp * halfW;
             Vector3 endLeft = previewEmbedPos + perp * halfW;
             Vector3 endRight = previewEmbedPos - perp * halfW;
 
-            // 두께 영역 그리기 (반투명 빨간색)
             Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
-            Gizmos.DrawLine(startLeft, endLeft);   // 왼쪽 테두리
-            Gizmos.DrawLine(startRight, endRight); // 오른쪽 테두리
-            Gizmos.DrawLine(startLeft, startRight); // 위쪽 뚜껑
-            Gizmos.DrawLine(endLeft, endRight);     // 아래쪽 바닥
+            Gizmos.DrawLine(startLeft, endLeft);
+            Gizmos.DrawLine(startRight, endRight);
+            Gizmos.DrawLine(startLeft, startRight);
+            Gizmos.DrawLine(endLeft, endRight);
 
-            // -------------------------------------------------------------
-
-            Gizmos.color = new Color(1f, 0f, 1f, 0.5f); // 중앙 기준선 (연한 마젠타)
+            Gizmos.color = new Color(1f, 0f, 1f, 0.5f);
             Gizmos.DrawLine(bossCenter, previewHit);
             Gizmos.DrawWireSphere(previewHit, 0.5f);
 
-            Gizmos.color = Color.red; // 파고드는 깊이 선 (빨강)
+            Gizmos.color = Color.red;
             Gizmos.DrawLine(previewHit, previewEmbedPos);
             Gizmos.DrawSphere(previewEmbedPos, 0.5f);
         }

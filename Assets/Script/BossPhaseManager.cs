@@ -13,15 +13,21 @@ public class BossPhaseManager : MonoBehaviourPun
     public GameObject crystal2;
     public GameObject crystal3;
 
+    [Header("보스전 시작 트리거")]
+    [Tooltip("전투를 시작할 때 F키를 누르는 상호작용 오브젝트(수정)를 여기에 넣어주세요! 실패 시 자동으로 다시 나타납니다.")]
+    public GameObject startTriggerObject;
+
     [Header("전멸기(즉사기) 설정")]
     public float wipeDelay = 5.0f;
     public GameObject safeZonePrefab;
     public GameObject wipeEffectPrefab;
 
+    [Tooltip("전멸기 이펙트가 화면에 머무는 최대 시간(초)입니다. (안전 판정 시 조기 삭제됨)")]
+    public float wipeEffectDuration = 5.0f;
+
     [Tooltip("안전구역이 바닥에서 얼마나 떠 있을지 세밀하게 조절합니다 (0이면 바닥에 딱 붙음)")]
     public float safeZoneYOffset = 0.5f;
 
-    // ⭐ [신규] 전멸기 이펙트 위치 조절 변수!
     [Tooltip("전멸기 이펙트가 소환될 위치를 맵 중앙을 기준으로 조절합니다. (씬 뷰의 주황색 기즈모 확인)")]
     public Vector3 wipeEffectOffset = Vector3.zero;
 
@@ -29,8 +35,10 @@ public class BossPhaseManager : MonoBehaviourPun
     public float phase2TransitionDelay = 3.0f;
 
     private GameObject currentSafeZone;
-
+    private GameObject activeWipeEffect;
     private bool anyPlayerDiedDuringWipeout = false;
+
+    private List<int> deadPlayerViewIDs = new List<int>();
 
     void Start()
     {
@@ -107,12 +115,9 @@ public class BossPhaseManager : MonoBehaviourPun
 
         if (patternManager != null)
         {
-            patternManager.StopRockPattern();
-            patternManager.StopLaserPattern();
-            patternManager.StopArmSlamPattern();
-            patternManager.StopSweepPattern();
-
+            patternManager.StopAllPatternsForWipeout();
             patternManager.SetInstantKillFace(true);
+            patternManager.TriggerWipeoutPrep();
         }
 
         if (PhotonNetwork.IsMasterClient)
@@ -153,10 +158,11 @@ public class BossPhaseManager : MonoBehaviourPun
 
         yield return new WaitForSeconds(1.0f);
 
+        photonView.RPC("RPC_ClearWipeEffect", RpcTarget.All);
+
         if (anyPlayerDiedDuringWipeout)
         {
-            Debug.Log("💀 [실패] 생존하지 못한 인원이 있습니다. 1페이즈를 재시작합니다.");
-            photonView.RPC("RPC_RestartPhase1", RpcTarget.All);
+            // 전멸 판정은 이제 RPC_ReportPlayerDeath가 알아서 하므로 여기선 대기!
         }
         else
         {
@@ -185,19 +191,19 @@ public class BossPhaseManager : MonoBehaviourPun
                     sr.color = newColor;
                 }
             }
-
-            Debug.Log("🛡️ [안전구역] 맵 중앙에 생성됨! 5초 뒤 전멸기가 터집니다!");
-        }
-        else
-        {
-            Debug.LogError("🚨 [오류] BossPhaseManager에 Safe Zone Prefab이 비어있습니다!! 프리팹을 넣어주세요!");
         }
     }
 
+    // ⭐ [수정된 핵심 로직] 전멸기가 터질 때 모두가 구역 안에 있는지 확인!
     [PunRPC]
     void RPC_ExecuteWipeout()
     {
         Debug.Log("💥 [전멸기 발동] 콰광!!");
+
+        if (patternManager != null)
+        {
+            patternManager.TriggerIdle();
+        }
 
         if (wipeEffectPrefab != null)
         {
@@ -208,11 +214,24 @@ public class BossPhaseManager : MonoBehaviourPun
                 float centerX = (patternManager.spawnMaxX.position.x + patternManager.spawnMinX.position.x) / 2f;
                 float centerY = (patternManager.spawnHeightY + patternManager.spawnMinY) / 2f;
 
-                // ⭐ 오프셋을 더해서 최종 소환 위치 결정!
                 wipeoutPos = new Vector3(centerX, centerY, 0f) + wipeEffectOffset;
             }
 
-            Instantiate(wipeEffectPrefab, wipeoutPos, Quaternion.identity);
+            activeWipeEffect = Instantiate(wipeEffectPrefab, wipeoutPos, Quaternion.identity);
+            Destroy(activeWipeEffect, wipeEffectDuration);
+        }
+
+        // 1. 안전구역 안에 있는 플레이어 수를 셉니다.
+        int safePlayerCount = 0;
+        BossSafeZone safeZoneScript = null;
+
+        if (currentSafeZone != null)
+        {
+            safeZoneScript = currentSafeZone.GetComponent<BossSafeZone>();
+            if (safeZoneScript != null)
+            {
+                safePlayerCount = safeZoneScript.safePlayers.Count;
+            }
         }
 
         PlayerController myPlayer = null;
@@ -229,16 +248,25 @@ public class BossPhaseManager : MonoBehaviourPun
         {
             bool isSafe = false;
 
-            if (currentSafeZone != null)
+            // 2. 현재 방에 있는 모든 인원(보통 2명)이 들어와야만 성공으로 인정합니다.
+            // (혼자 테스트할 때는 1명만 확인)
+            int requiredPlayers = PhotonNetwork.CurrentRoom.PlayerCount;
+
+            if (safeZoneScript != null && safePlayerCount >= requiredPlayers)
             {
-                BossSafeZone safeZoneScript = currentSafeZone.GetComponent<BossSafeZone>();
-                if (safeZoneScript != null && safeZoneScript.safePlayers.Contains(myPlayer))
+                // 요구 인원수를 모두 채웠고, 내 캐릭터도 그 안에 있다면 생존!
+                if (safeZoneScript.safePlayers.Contains(myPlayer))
                 {
                     isSafe = true;
-                    Debug.Log("🛡️ 안전구역에 있어 즉사기를 피했습니다!");
+                    Debug.Log("🛡️ 안전구역에 팀원 모두가 모여 즉사기를 완벽하게 피했습니다!");
                 }
             }
+            else if (safeZoneScript != null && safePlayerCount > 0 && safePlayerCount < requiredPlayers)
+            {
+                Debug.Log($"⚠️ [협동 실패] 안전구역에 {safePlayerCount}명만 들어왔습니다! 전멸기를 막지 못해 모두 즉사합니다!");
+            }
 
+            // 3. 생존 조건을 만족하지 못하면 무조건 죽습니다! (관전 중이 아니라면)
             if (!isSafe)
             {
                 myPlayer.TakeDamage(9999);
@@ -253,6 +281,16 @@ public class BossPhaseManager : MonoBehaviourPun
     }
 
     [PunRPC]
+    void RPC_ClearWipeEffect()
+    {
+        if (activeWipeEffect != null)
+        {
+            Destroy(activeWipeEffect);
+            activeWipeEffect = null;
+        }
+    }
+
+    [PunRPC]
     void RPC_ReportDeath()
     {
         if (PhotonNetwork.IsMasterClient)
@@ -262,17 +300,60 @@ public class BossPhaseManager : MonoBehaviourPun
     }
 
     [PunRPC]
-    void RPC_RestartPhase1()
+    public void RPC_ReportPlayerDeath(int viewID)
     {
-        Debug.Log("🔄 [패턴 실패] 보스가 수정을 복구합니다! 1페이즈 재시작!");
+        if (!deadPlayerViewIDs.Contains(viewID))
+        {
+            deadPlayerViewIDs.Add(viewID);
+            Debug.Log($"💀 [사망] 플레이어 {viewID} 쓰러짐! (현재 사망자: {deadPlayerViewIDs.Count}명 / 전체: {PhotonNetwork.CurrentRoom.PlayerCount}명)");
+        }
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            if (deadPlayerViewIDs.Count >= PhotonNetwork.CurrentRoom.PlayerCount)
+            {
+                Debug.Log("🚨 [전멸] 모든 플레이어가 사망했습니다! 보스방을 초기화합니다.");
+                photonView.RPC("RPC_ResetBossRoom", RpcTarget.All);
+            }
+        }
+    }
+
+    public void FailBossFight()
+    {
+        if (!PhotonNetwork.IsMasterClient) return;
+        photonView.RPC("RPC_ResetBossRoom", RpcTarget.All);
+    }
+
+    [PunRPC]
+    void RPC_ResetBossRoom()
+    {
+        Debug.Log("🔄 [전투 실패] 플레이어가 전멸했습니다! 보스와 맵을 대기 상태로 초기화합니다.");
+
+        deadPlayerViewIDs.Clear();
 
         if (patternManager != null)
         {
+            patternManager.StopAllPatternsForWipeout();
             patternManager.SetInstantKillFace(false);
+            patternManager.TriggerIdle();
         }
 
         ResetAllCrystals();
-        StartPhase1();
+        RPC_ClearWipeEffect();
+
+        if (startTriggerObject != null)
+        {
+            startTriggerObject.SetActive(true);
+        }
+
+        PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
+        foreach (PlayerController pc in allPlayers)
+        {
+            if (pc.photonView.IsMine)
+            {
+                pc.ReviveAndTeleport();
+            }
+        }
     }
 
     [PunRPC]
@@ -301,7 +382,6 @@ public class BossPhaseManager : MonoBehaviourPun
 
             Vector3 targetPos = new Vector3(centerX, groundY + safeZoneYOffset, 0f);
 
-            // 안전구역 기즈모
             Gizmos.color = Color.red;
             Gizmos.DrawSphere(new Vector3(centerX, groundY, 0f), 0.2f);
             Gizmos.color = Color.yellow;
@@ -309,18 +389,15 @@ public class BossPhaseManager : MonoBehaviourPun
             Gizmos.color = Color.cyan;
             Gizmos.DrawWireSphere(targetPos, 1.5f);
 
-            // ⭐ [신규] 전멸기(즉사기) 이펙트 스폰 위치 기즈모
             float centerY = (patternManager.spawnHeightY + patternManager.spawnMinY) / 2f;
             Vector3 centerPos = new Vector3(centerX, centerY, 0f);
             Vector3 wipeoutFinalPos = centerPos + wipeEffectOffset;
 
-            // 중앙에서 이동하는 경로를 점선(혹은 얇은 선)으로 표시
-            Gizmos.color = new Color(1f, 0.5f, 0f, 0.4f); // 반투명 주황색
+            Gizmos.color = new Color(1f, 0.5f, 0f, 0.4f);
             Gizmos.DrawLine(centerPos, wipeoutFinalPos);
 
-            // 최종 이펙트 소환 위치 표시 (주황색 십자선 + 커다란 원)
-            Gizmos.color = new Color(1f, 0.5f, 0f, 1f); // 진한 주황색
-            Gizmos.DrawWireSphere(wipeoutFinalPos, 2.0f); // 이펙트 범위 가이드
+            Gizmos.color = new Color(1f, 0.5f, 0f, 1f);
+            Gizmos.DrawWireSphere(wipeoutFinalPos, 2.0f);
             Gizmos.DrawLine(wipeoutFinalPos + Vector3.up * 1f, wipeoutFinalPos + Vector3.down * 1f);
             Gizmos.DrawLine(wipeoutFinalPos + Vector3.left * 1f, wipeoutFinalPos + Vector3.right * 1f);
         }
