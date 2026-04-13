@@ -395,7 +395,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 071771497ae3d45478580a3f4f528792, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 400
+  maxHealth: 3000
   currentHealth: 0
   hitCooldownTime: 1
   isDead: 0
@@ -408,10 +408,10 @@ MonoBehaviour:
   playerNameText: {fileID: 5728301472759894357}
   ultimateSwordPrefab: {fileID: 6409181378707068424, guid: 7e0dbe56aead03b46b13ec6929be545a, type: 3}
   ultimateSwordCount: 5
-  ultimateCooldown: 60
+  ultimateCooldown: 5
   swordSpawnPoints:
   - {fileID: 2921715680743518211}
-  iaijutsuCooldown: 60
+  iaijutsuCooldown: 5
   iaijutsuPrepTime: 0.3
   iaijutsuDashPower: 35
   iaijutsuDuration: 0.2
@@ -427,7 +427,7 @@ MonoBehaviour:
   isInvincible: 0
   hoverMaxTime: 2
   isHovering: 0
-  bindCooldown: 10
+  bindCooldown: 5
   bindDuration: 5
   bindCastDelay: 0.5
   bindBoxSize: {x: 6.03, y: 2.9}
@@ -436,7 +436,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 6144
   burstLight: {fileID: 1626277967666415799}
-  burstCooldown: 10
+  burstCooldown: 5
   burstDuration: 0.5
   flashIntensity: 5
   flashRadius: 2
@@ -458,7 +458,7 @@ MonoBehaviour:
   afterImagePrefab: {fileID: 2340097832873178271, guid: 5b16847c478d4424886881dc3d33d0cd, type: 3}
   afterImageInterval: 0.05
   interactionOffset: {x: 0, y: 0.5}
-  flashBoxSize: {x: 5.73, y: 3.53}
+  flashBoxSize: {x: 6.37, y: 4.28}
   grabBoxSize: {x: 1.37, y: 7.65}
   ghostLayer:
     serializedVersion: 2

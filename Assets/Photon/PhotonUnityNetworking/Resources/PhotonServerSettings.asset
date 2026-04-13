@@ -101,6 +101,13 @@ MonoBehaviour:
   - RPC_ReportPlayerDeath
   - RPC_SetSpectatorMode
   - SyncIsDead
+  - RPC_ExecuteFinalWipeout
+  - RPC_ExecutePhase1Wipeout
+  - RPC_StartFinalPhase
+  - RPC_ToggleFinalSafeZone
+  - RPC_TogglePhase1SafeZone
+  - RPC_InitTentacleHealth
+  - RPC_WarningAndMoveTentacle
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

@@ -14,7 +14,6 @@ public class BossPatternManager : MonoBehaviourPun
     public float spawnHeightY = 15f;
     public float spawnMinY = 0f;
 
-    // ⭐ [신규] 전멸기 준비 중일 때 모든 패턴을 취소시키기 위한 스위치
     private bool isWipeoutPreparing = false;
 
     // ==========================================
@@ -71,16 +70,12 @@ public class BossPatternManager : MonoBehaviourPun
     public GameObject p2LeftArm;
     public GameObject p2RightArm;
 
-    [Tooltip("애니메이션을 만든 보스 본체 오브젝트의 Animator를 넣어주세요.")]
     public Animator bossBodyAnimator;
 
     [Header("👀 보스 얼굴 상태 설정")]
     public SpriteRenderer bossFaceRenderer;
-    [Tooltip("1페이즈 기본 (3번째 이미지 - 눈 감음)")]
     public Sprite facePhase1;
-    [Tooltip("1페이즈 즉사기 (2번째 이미지 - 눈 발광)")]
     public Sprite faceInstantKill;
-    [Tooltip("2페이즈 시작 (1번째 이미지 - 눈 뜸)")]
     public Sprite facePhase2;
 
     public float p2SlamWarningDelay = 1.5f;
@@ -110,7 +105,6 @@ public class BossPatternManager : MonoBehaviourPun
     // 🦑 [신규] 2.5페이즈 발악: 촉수 찌르기 패턴
     // ==========================================
     [Header("🦑 2.5페이즈: 촉수 찌르기 패턴 (주먹 파괴 후)")]
-    [Tooltip("반드시 'Resources' 폴더에 들어있는 촉수 프리팹을 연결해주세요!")]
     public GameObject tentaclePrefab;
     public Transform bossCenterOrigin;
 
@@ -131,6 +125,8 @@ public class BossPatternManager : MonoBehaviourPun
 
     private bool isTentaclePhase = false;
     private Coroutine tentaclePatternCoroutine;
+
+    private List<GameObject> activeTentacles = new List<GameObject>();
 
     void Awake()
     {
@@ -415,10 +411,7 @@ public class BossPatternManager : MonoBehaviourPun
 
         if (armScript != null) armScript.canDealDamage = false;
 
-        if (bossBodyAnimator != null)
-        {
-            bossBodyAnimator.SetTrigger("doIdle");
-        }
+        TriggerIdle();
 
         if (isLeft) isLeftArmGrounded = true;
         else isRightArmGrounded = true;
@@ -455,39 +448,96 @@ public class BossPatternManager : MonoBehaviourPun
     [PunRPC]
     void RPC_StartTentaclePhase()
     {
-        Debug.Log("🦑 [발악 패턴] 양팔이 모두 파괴되었습니다! 촉수 패턴 시작!");
+        Debug.Log("🦑 [2.5페이즈] 양팔 파괴! 촉수 패턴을 시작합니다!");
         SetInstantKillFace(true);
 
-        if (bossBodyAnimator != null)
-        {
-            bossBodyAnimator.SetTrigger("doTentaclePhase");
-        }
+        if (bossBodyAnimator != null) bossBodyAnimator.SetTrigger("doTentaclePhase");
 
         if (PhotonNetwork.IsMasterClient)
         {
             if (tentaclePatternCoroutine != null) StopCoroutine(tentaclePatternCoroutine);
-            tentaclePatternCoroutine = StartCoroutine(TentaclePatternRoutine());
+            tentaclePatternCoroutine = StartCoroutine(TentacleSetupAndRoutine());
         }
     }
 
-    IEnumerator TentaclePatternRoutine()
+    [PunRPC]
+    void RPC_InitTentacleHealth(int viewID, int maxHP)
+    {
+        StartCoroutine(InitTentacleRoutine(viewID, maxHP));
+    }
+
+    IEnumerator InitTentacleRoutine(int viewID, int maxHP)
+    {
+        PhotonView pv = null;
+        float waitTimer = 0f;
+        while (pv == null && waitTimer < 2.0f)
+        {
+            pv = PhotonView.Find(viewID);
+            if (pv == null)
+            {
+                waitTimer += Time.deltaTime;
+                yield return null;
+            }
+        }
+        if (pv != null)
+        {
+            BossArmController arm = pv.GetComponent<BossArmController>();
+            if (arm != null)
+            {
+                arm.maxHealth = maxHP;
+                arm.currentHealth = maxHP;
+            }
+        }
+    }
+
+    IEnumerator TentacleSetupAndRoutine()
     {
         yield return new WaitForSeconds(2.0f);
+
+        activeTentacles.Clear();
+
+        for (int i = 0; i < requiredTentacleKills; i++)
+        {
+            if (tentaclePrefab != null)
+            {
+                GameObject t = PhotonNetwork.Instantiate(tentaclePrefab.name, new Vector3(0, spawnMinY - 50f, 0), Quaternion.identity);
+                int tViewID = t.GetComponent<PhotonView>().ViewID;
+                photonView.RPC("RPC_InitTentacleHealth", RpcTarget.AllBuffered, tViewID, tentacleMaxHP);
+                activeTentacles.Add(t);
+            }
+        }
 
         while (true)
         {
             yield return new WaitForSeconds(tentaclePatternInterval);
 
+            List<GameObject> available = new List<GameObject>();
+            foreach (var t in activeTentacles)
+            {
+                if (t != null)
+                {
+                    BossArmController arm = t.GetComponent<BossArmController>();
+                    if (arm != null && arm.currentHealth > 0 && t.transform.position.y < spawnMinY - 20f)
+                    {
+                        available.Add(t);
+                    }
+                }
+            }
+
+            if (available.Count == 0) continue;
+
             int spawnCount = Random.value > 0.5f ? 1 : 2;
+            spawnCount = Mathf.Min(spawnCount, available.Count);
 
             for (int i = 0; i < spawnCount; i++)
             {
-                GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+                GameObject selected = available[i];
+                int tViewID = selected.GetComponent<PhotonView>().ViewID;
 
+                GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
                 if (players.Length > 0)
                 {
                     GameObject target = players[Random.Range(0, players.Length)];
-
                     if (target != null)
                     {
                         Vector3 targetPos = target.transform.position;
@@ -495,25 +545,24 @@ public class BossPatternManager : MonoBehaviourPun
                         float distance = 25f;
                         Vector3 startPos = targetPos + new Vector3(Mathf.Cos(randomAngle), Mathf.Sin(randomAngle), 0f) * distance;
 
-                        photonView.RPC("RPC_WarningAndSpawnTentacle", RpcTarget.All, startPos, targetPos);
+                        selected.transform.position = startPos;
+
+                        photonView.RPC("RPC_WarningAndMoveTentacle", RpcTarget.All, tViewID, startPos, targetPos);
                     }
                 }
 
-                if (i < spawnCount - 1)
-                {
-                    yield return new WaitForSeconds(0.3f);
-                }
+                if (i < spawnCount - 1) yield return new WaitForSeconds(0.3f);
             }
         }
     }
 
     [PunRPC]
-    void RPC_WarningAndSpawnTentacle(Vector3 startPos, Vector3 targetPos)
+    void RPC_WarningAndMoveTentacle(int viewID, Vector3 startPos, Vector3 targetPos)
     {
-        StartCoroutine(WarningAndSpawnRoutine(startPos, targetPos));
+        StartCoroutine(WarningAndMoveRoutine(viewID, startPos, targetPos));
     }
 
-    IEnumerator WarningAndSpawnRoutine(Vector3 startPos, Vector3 targetPos)
+    IEnumerator WarningAndMoveRoutine(int viewID, Vector3 startPos, Vector3 targetPos)
     {
         Vector3 direction = (targetPos - startPos).normalized;
         Vector3 groundHitPos = targetPos;
@@ -556,24 +605,6 @@ public class BossPatternManager : MonoBehaviourPun
         yield return new WaitForSeconds(tentacleWarningDelay);
         if (warningLineObj != null) Destroy(warningLineObj);
 
-        if (PhotonNetwork.IsMasterClient)
-        {
-            if (tentaclePrefab != null)
-            {
-                GameObject tentacle = PhotonNetwork.Instantiate(tentaclePrefab.name, startPos, Quaternion.identity);
-                PhotonView tView = tentacle.GetComponent<PhotonView>();
-
-                if (tView != null)
-                {
-                    photonView.RPC("RPC_MoveTentacle", RpcTarget.All, tView.ViewID, startPos, groundHitPos);
-                }
-            }
-        }
-    }
-
-    [PunRPC]
-    void RPC_MoveTentacle(int viewID, Vector3 startPos, Vector3 groundHitPos)
-    {
         StartCoroutine(MoveTentacleRoutine(viewID, startPos, groundHitPos));
     }
 
@@ -594,6 +625,8 @@ public class BossPatternManager : MonoBehaviourPun
         if (tentacleView == null) yield break;
         GameObject tentacle = tentacleView.gameObject;
 
+        tentacle.transform.position = startPos;
+
         Vector3 direction = (groundHitPos - startPos).normalized;
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
         tentacle.transform.rotation = Quaternion.Euler(0, 0, angle);
@@ -601,8 +634,6 @@ public class BossPatternManager : MonoBehaviourPun
         BossArmController armScript = tentacle.GetComponent<BossArmController>();
         if (armScript != null)
         {
-            armScript.maxHealth = tentacleMaxHP;
-            armScript.currentHealth = tentacleMaxHP;
             armScript.canDealDamage = true;
         }
 
@@ -652,6 +683,11 @@ public class BossPatternManager : MonoBehaviourPun
                 }
                 yield return null;
             }
+
+            if (tentacle != null && !isKilledByPlayer)
+            {
+                tentacle.transform.position = new Vector3(0, spawnMinY - 50f, 0);
+            }
         }
 
         if (isKilledByPlayer)
@@ -659,14 +695,11 @@ public class BossPatternManager : MonoBehaviourPun
             if (PhotonNetwork.IsMasterClient)
             {
                 photonView.RPC("RPC_AddTentacleKill", RpcTarget.All);
-                if (tentacle != null) PhotonNetwork.Destroy(tentacle);
             }
-        }
-        else
-        {
-            if (PhotonNetwork.IsMasterClient && tentacle != null)
+
+            if (tentacle != null)
             {
-                PhotonNetwork.Destroy(tentacle);
+                tentacle.transform.position = new Vector3(0, spawnMinY - 50f, 0);
             }
         }
     }
@@ -679,14 +712,18 @@ public class BossPatternManager : MonoBehaviourPun
 
         if (PhotonNetwork.IsMasterClient && tentaclesKilled >= requiredTentacleKills)
         {
-            photonView.RPC("RPC_BossDefeated", RpcTarget.All);
+            BossPhaseManager phaseManager = FindObjectOfType<BossPhaseManager>();
+            if (phaseManager != null)
+            {
+                phaseManager.StartFinalPhase();
+            }
         }
     }
 
     [PunRPC]
-    void RPC_BossDefeated()
+    public void RPC_BossDefeated()
     {
-        Debug.Log("🎉 [게임 클리어] 보스의 모든 촉수를 파괴하고 완벽하게 토벌했습니다!!");
+        Debug.Log("🎉 [게임 클리어] 보스의 모든 패턴을 파훼하고 완벽하게 토벌했습니다!!");
         SetInstantKillFace(false);
 
         if (tentaclePatternCoroutine != null) StopCoroutine(tentaclePatternCoroutine);
@@ -697,14 +734,11 @@ public class BossPatternManager : MonoBehaviourPun
         }
     }
 
-    // ==================================================
-    // ⭐ [완벽 수정본] 전멸기 및 보스 방 리셋 전용 청소 로직
-    // ==================================================
+    // ⭐ [핵심 1] 이 함수는 이제 '패턴만' 멈춥니다. 기억(페이즈)은 지우지 않습니다!
     public void StopAllPatternsForWipeout()
     {
         isWipeoutPreparing = true;
 
-        // 1. 1페이즈 패턴 중지
         StopRockPattern();
         StopLaserPattern();
         StopArmSlamPattern();
@@ -713,11 +747,26 @@ public class BossPatternManager : MonoBehaviourPun
         if (activeArm != null) activeArm.SetActive(false);
         if (activeSweep != null) activeSweep.SetActive(false);
 
-        // ⭐ 2. [신규] 2페이즈 및 2.5페이즈 패턴 완전 중지 및 변수 초기화
         if (p2DualSlamCoroutine != null) { StopCoroutine(p2DualSlamCoroutine); p2DualSlamCoroutine = null; }
         if (tentaclePatternCoroutine != null) { StopCoroutine(tentaclePatternCoroutine); tentaclePatternCoroutine = null; }
 
-        // 양팔 숨기고 체력 100% 회복! (다음 트라이를 위해)
+        string[] warningNames = { "TentacleWarningLine", "P2ArmSlamWarning", "SweepPerfectWarning", "ArmSlamPerfectWarning" };
+        foreach (string wName in warningNames)
+        {
+            GameObject w;
+            while ((w = GameObject.Find(wName)) != null)
+            {
+                w.name = "DestroyedWarning";
+                Destroy(w);
+            }
+        }
+    }
+
+    // ⭐ [핵심 2] 전멸 실패 시, 보스방을 처음부터 다시 시작하기 위한 "진짜 초기화" 함수!
+    public void FullResetBossRoom()
+    {
+        StopAllPatternsForWipeout();
+
         if (p2LeftArm != null)
         {
             p2LeftArm.SetActive(false);
@@ -731,7 +780,7 @@ public class BossPatternManager : MonoBehaviourPun
             if (script != null) script.currentHealth = script.maxHealth;
         }
 
-        // 보스 페이즈 상태도 깔끔하게 팩토리 리셋
+        // 여기서 확실하게 기억을 리셋!
         hasPhase2Started = false;
         isTentaclePhase = false;
         tentaclesKilled = 0;
@@ -745,30 +794,22 @@ public class BossPatternManager : MonoBehaviourPun
             bossFaceRenderer.sprite = facePhase1;
         }
 
-        // ⭐ 3. [신규] 화면에 징그럽게 남은 코루틴 찌꺼기(경고선, 촉수) 모두 삭제
         if (PhotonNetwork.IsMasterClient)
         {
+            foreach (var t in activeTentacles)
+            {
+                if (t != null && t.GetComponent<PhotonView>().IsMine) PhotonNetwork.Destroy(t);
+            }
+            activeTentacles.Clear();
+
             BossArmController[] allArms = FindObjectsOfType<BossArmController>();
             foreach (var arm in allArms)
             {
-                // 본체 양팔이 아닌 녀석 = 스폰된 잉여 촉수
                 if (arm.gameObject != p2LeftArm && arm.gameObject != p2RightArm)
                 {
                     PhotonView pv = arm.GetComponent<PhotonView>();
                     if (pv != null && pv.IsMine) PhotonNetwork.Destroy(arm.gameObject);
                 }
-            }
-        }
-
-        // 코루틴 중단으로 파괴되지 못한 빨간 경고선/박스들 이름으로 싹 다 찾아내서 삭제!
-        string[] warningNames = { "TentacleWarningLine", "P2ArmSlamWarning", "SweepPerfectWarning", "ArmSlamPerfectWarning" };
-        foreach (string wName in warningNames)
-        {
-            GameObject w;
-            while ((w = GameObject.Find(wName)) != null)
-            {
-                w.name = "DestroyedWarning"; // 무한루프 방지
-                Destroy(w);
             }
         }
     }
@@ -777,7 +818,31 @@ public class BossPatternManager : MonoBehaviourPun
     {
         if (bossBodyAnimator != null)
         {
-            bossBodyAnimator.SetTrigger("doWipeoutPrep");
+            bossBodyAnimator.ResetTrigger("doFinalPhase");
+            bossBodyAnimator.ResetTrigger("doIdle");
+            bossBodyAnimator.ResetTrigger("doFinalIdle");
+            bossBodyAnimator.ResetTrigger("doWipeoutPrep");
+
+            if (tentaclesKilled >= requiredTentacleKills)
+            {
+                bossBodyAnimator.SetTrigger("doFinalIdle");
+            }
+            else
+            {
+                bossBodyAnimator.SetTrigger("doWipeoutPrep");
+            }
+        }
+    }
+
+    public void TriggerFinalPhaseAnimation()
+    {
+        if (bossBodyAnimator != null)
+        {
+            bossBodyAnimator.ResetTrigger("doFinalIdle");
+            bossBodyAnimator.ResetTrigger("doWipeoutPrep");
+            bossBodyAnimator.ResetTrigger("doIdle");
+
+            bossBodyAnimator.SetTrigger("doFinalPhase");
         }
     }
 
@@ -787,7 +852,19 @@ public class BossPatternManager : MonoBehaviourPun
 
         if (bossBodyAnimator != null)
         {
-            bossBodyAnimator.SetTrigger("doIdle");
+            bossBodyAnimator.ResetTrigger("doFinalPhase");
+            bossBodyAnimator.ResetTrigger("doFinalIdle");
+            bossBodyAnimator.ResetTrigger("doWipeoutPrep");
+            bossBodyAnimator.ResetTrigger("doIdle");
+
+            if (tentaclesKilled >= requiredTentacleKills)
+            {
+                bossBodyAnimator.SetTrigger("doFinalIdle");
+            }
+            else
+            {
+                bossBodyAnimator.SetTrigger("doIdle");
+            }
         }
     }
 
