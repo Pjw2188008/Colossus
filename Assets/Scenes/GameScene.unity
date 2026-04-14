@@ -8330,6 +8330,7 @@ MonoBehaviour:
   facePhase1: {fileID: 21300000, guid: 938d81a972ee38944aa4ae5e7a829bed, type: 3}
   faceInstantKill: {fileID: 21300000, guid: 4de0622786e5b7c4789b905bb4e78d1e, type: 3}
   facePhase2: {fileID: 21300000, guid: a84252765bda19646ab2d9dc6b1688ae, type: 3}
+  faceDefeated: {fileID: 21300000, guid: 70518d5a3d5db6f4a9f7f943a509477e, type: 3}
   p2SlamWarningDelay: 1.5
   p2SlamSpeed: 60
   p2ReturnSpeed: 15

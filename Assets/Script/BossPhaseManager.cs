@@ -44,6 +44,9 @@ public class BossPhaseManager : MonoBehaviourPun
 
     private List<int> deadPlayerViewIDs = new List<int>();
 
+    // ⭐ [신규 추가] 보스가 이미 죽었는지 확인하는 클리어 스위치
+    private bool isGameCleared = false;
+
     void Start()
     {
         ResetAllCrystals();
@@ -177,7 +180,6 @@ public class BossPhaseManager : MonoBehaviourPun
             patternManager.TriggerIdle();
         }
 
-        // 1페이즈에서는 기존처럼 이펙트 프리팹을 소환합니다.
         SpawnWipeEffectLocal();
 
         BossSafeZone safeZoneScript = phase1SafeZone != null ? phase1SafeZone.GetComponent<BossSafeZone>() : null;
@@ -262,6 +264,10 @@ public class BossPhaseManager : MonoBehaviourPun
         }
 
         Debug.Log("🎉 [기믹 파훼 성공] 4연속 즉사기를 모두 견뎌냈습니다! 보스 토벌 완료!");
+
+        // ⭐ [핵심 추가] 게임 클리어 스위치 온! 이제 남은 잔여 공격에 유저가 죽어도 방이 리셋되지 않습니다.
+        isGameCleared = true;
+
         if (patternManager != null)
         {
             patternManager.photonView.RPC("RPC_BossDefeated", RpcTarget.All);
@@ -301,7 +307,7 @@ public class BossPhaseManager : MonoBehaviourPun
             patternManager.TriggerFinalPhaseAnimation();
         }
 
-        // ⭐ [수정 완료] 3페이즈 발악 패턴에서는 기존 이펙트 프리팹을 생성하지 않도록 삭제(주석 처리)했습니다!
+        // 3페이즈 발악 패턴에서는 기존 이펙트 프리팹을 생성하지 않도록 삭제(주석 처리)했습니다!
         // SpawnWipeEffectLocal();
 
         GameObject activeZone = null;
@@ -361,6 +367,9 @@ public class BossPhaseManager : MonoBehaviourPun
     [PunRPC]
     public void RPC_ReportPlayerDeath(int viewID)
     {
+        // ⭐ [핵심 추가] 이미 보스를 잡고 연출이 진행 중이라면, 사망 처리를 무시합니다! (억울한 전멸 방지)
+        if (isGameCleared) return;
+
         if (!deadPlayerViewIDs.Contains(viewID))
         {
             deadPlayerViewIDs.Add(viewID);
@@ -387,6 +396,8 @@ public class BossPhaseManager : MonoBehaviourPun
     void RPC_ResetBossRoom()
     {
         Debug.Log("🔄 [전투 실패] 플레이어가 전멸했습니다! 보스와 맵을 대기 상태로 초기화합니다.");
+
+        isGameCleared = false; // ⭐ 리셋 시 클리어 상태도 초기화해줍니다.
 
         if (phase1WipeoutCoroutine != null) StopCoroutine(phase1WipeoutCoroutine);
         if (finalWipeoutCoroutine != null) StopCoroutine(finalWipeoutCoroutine);

@@ -77,6 +77,8 @@ public class BossPatternManager : MonoBehaviourPun
     public Sprite facePhase1;
     public Sprite faceInstantKill;
     public Sprite facePhase2;
+    [Tooltip("보스 처치 시 고정될 얼굴 (BossDie4)")]
+    public Sprite faceDefeated; // ⭐ 신규 추가
 
     public float p2SlamWarningDelay = 1.5f;
     public float p2SlamSpeed = 60f;
@@ -720,6 +722,7 @@ public class BossPatternManager : MonoBehaviourPun
         }
     }
 
+    // ⭐ [핵심 추가] 게임 클리어 시 사망 애니메이션 실행
     [PunRPC]
     public void RPC_BossDefeated()
     {
@@ -730,11 +733,23 @@ public class BossPatternManager : MonoBehaviourPun
 
         if (bossBodyAnimator != null)
         {
+            // 혹시 남아있을지 모르는 다른 명령들 깔끔하게 청소!
+            bossBodyAnimator.ResetTrigger("doFinalPhase");
+            bossBodyAnimator.ResetTrigger("doFinalIdle");
+            bossBodyAnimator.ResetTrigger("doWipeoutPrep");
+            bossBodyAnimator.ResetTrigger("doIdle");
+
+            // 사망 애니메이션 트리거!
             bossBodyAnimator.SetTrigger("doDie");
+        }
+
+        // 애니메이션이 끝난 후에도 얼굴을 계속 유지시키기 위해 스크립트로도 쐐기 박기
+        if (bossFaceRenderer != null && faceDefeated != null)
+        {
+            bossFaceRenderer.sprite = faceDefeated;
         }
     }
 
-    // ⭐ [핵심 1] 이 함수는 이제 '패턴만' 멈춥니다. 기억(페이즈)은 지우지 않습니다!
     public void StopAllPatternsForWipeout()
     {
         isWipeoutPreparing = true;
@@ -762,7 +777,6 @@ public class BossPatternManager : MonoBehaviourPun
         }
     }
 
-    // ⭐ [핵심 2] 전멸 실패 시, 보스방을 처음부터 다시 시작하기 위한 "진짜 초기화" 함수!
     public void FullResetBossRoom()
     {
         StopAllPatternsForWipeout();
@@ -780,7 +794,6 @@ public class BossPatternManager : MonoBehaviourPun
             if (script != null) script.currentHealth = script.maxHealth;
         }
 
-        // 여기서 확실하게 기억을 리셋!
         hasPhase2Started = false;
         isTentaclePhase = false;
         tentaclesKilled = 0;
