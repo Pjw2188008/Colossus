@@ -108,6 +108,8 @@ MonoBehaviour:
   - RPC_TogglePhase1SafeZone
   - RPC_InitTentacleHealth
   - RPC_WarningAndMoveTentacle
+  - RPC_TeleportToSeparateRooms
+  - RPC_DisableTrigger
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
