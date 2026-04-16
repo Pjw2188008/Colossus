@@ -110,6 +110,7 @@ MonoBehaviour:
   - RPC_WarningAndMoveTentacle
   - RPC_TeleportToSeparateRooms
   - RPC_DisableTrigger
+  - RPC_FlipBoss
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
