@@ -126,6 +126,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 3
   attackRange: 2
+  attackCooldown: 3
+  hitSize: {x: 1.8, y: 0.88}
+  hitOffset: {x: 0.86, y: 0.99}
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 256
   roomMinX: {fileID: 0}
   roomMaxX: {fileID: 0}
   roomMinY: {fileID: 0}
@@ -203,8 +209,8 @@ CapsuleCollider2D:
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0.059993744, y: 2.7385192}
-  m_Size: {x: 3.522705, y: 5.6029615}
+  m_Offset: {x: 0.10475922, y: 0.9180565}
+  m_Size: {x: 1.2844315, y: 1.9620361}
   m_Direction: 0
 --- !u!50 &-7906427684845506580
 Rigidbody2D:
@@ -251,6 +257,9 @@ MonoBehaviour:
   - Type: 4
     SynchronizeType: 0
     Name: isMoving
+  - Type: 9
+    SynchronizeType: 0
+    Name: doSlash
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0

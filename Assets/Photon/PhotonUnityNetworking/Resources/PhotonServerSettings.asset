@@ -111,6 +111,7 @@ MonoBehaviour:
   - RPC_TeleportToSeparateRooms
   - RPC_DisableTrigger
   - RPC_FlipBoss
+  - RPC_TriggerSlash
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

@@ -7,6 +7,20 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public float moveSpeed = 3f;
     public float attackRange = 2f; // 이 거리 안에 들어오면 멈춥니다.
 
+    [Header("공격 설정 (n초마다 가로베기)")]
+    [Tooltip("공격 쿨타임 (초)")]
+    public float attackCooldown = 3.0f;
+    private float lastAttackTime = 0f;
+
+    // ⭐ [수정됨] 피격 판정 범위 및 기즈모 설정 (사각형)
+    [Header("피격 판정 (히트박스) 설정")]
+    [Tooltip("데미지가 들어가는 사각형의 크기 (가로, 세로)입니다.")]
+    public Vector2 hitSize = new Vector2(3f, 1f);
+    [Tooltip("보스 중심점 기준 공격 위치 (X, Y) 오프셋입니다.")]
+    public Vector2 hitOffset = new Vector2(1.5f, 0.5f);
+    [Tooltip("플레이어 레이어를 선택하세요.")]
+    public LayerMask playerLayer;
+
     [Header("방 범위 설정 (빈 오브젝트 연결)")]
     [Tooltip("방의 가장 왼쪽 끝 위치")]
     public Transform roomMinX;
@@ -39,12 +53,18 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (targetPlayer != null)
         {
-            // ⭐ 수정됨: Y축 높낮이를 무시하고 오직 X축 수평 거리만 계산합니다.
+            // Y축 높낮이를 무시하고 오직 X축 수평 거리만 계산합니다.
             float horizontalDistance = Mathf.Abs(transform.position.x - targetPlayer.position.x);
 
-            if (horizontalDistance > attackRange)
+            // [조건 변경] 사거리 안에 들어왔고, 쿨타임도 찼다면 바로 공격!
+            if (horizontalDistance <= attackRange && Time.time >= lastAttackTime + attackCooldown)
             {
-                // ⭐ 수정됨: 목표 위치의 Y값을 보스의 현재 Y값으로 고정하여 지면 이동만 하도록 처리합니다.
+                ExecuteSlashAttack();
+            }
+            // 사거리 밖이면 무조건 쫓아갑니다.
+            else if (horizontalDistance > attackRange)
+            {
+                // 1. 플레이어를 향해 걷기 (이동할 목표 위치 계산)
                 Vector2 groundTargetPos = new Vector2(targetPlayer.position.x, transform.position.y);
                 Vector2 nextPos = Vector2.MoveTowards(transform.position, groundTargetPos, moveSpeed * Time.deltaTime);
 
@@ -55,12 +75,10 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                     nextPos.y = Mathf.Clamp(nextPos.y, roomMinY.position.y, roomMaxY.position.y);
 
                 // 좌우 플립(Flip) 방향 반전 적용
-                // 다음 X 좌표가 현재 X 좌표보다 작으면 왼쪽으로 가는 중 (원본이 왼쪽을 보므로 flipX = false)
                 if (nextPos.x < transform.position.x)
                 {
                     isFacingLeft = false;
                 }
-                // 다음 X 좌표가 현재 X 좌표보다 크면 오른쪽으로 가는 중 (오른쪽을 보게 하려면 flipX = true)
                 else if (nextPos.x > transform.position.x)
                 {
                     isFacingLeft = true;
@@ -77,7 +95,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             }
             else
             {
-                // 멈췄을 때 바라보는 방향도 반전 적용
+                // 2. 사거리 안이지만 쿨타임이 안 돌아서 멈춰있을 때 (대기 상태)
                 if (targetPlayer.position.x < transform.position.x)
                     isFacingLeft = false;
                 else if (targetPlayer.position.x > transform.position.x)
@@ -87,14 +105,54 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
                 // 애니메이션 멈춤
                 anim.SetBool("isMoving", false);
-
-                // (나중에 여기에 기본 공격 로직 추가)
             }
         }
         else
         {
             // 타겟이 없으면 얌전히 대기
             anim.SetBool("isMoving", false);
+        }
+    }
+
+    void ExecuteSlashAttack()
+    {
+        lastAttackTime = Time.time; // 쿨타임 리셋
+
+        anim.SetBool("isMoving", false); // 걷기 멈춤
+        photonView.RPC("RPC_TriggerSlash", RpcTarget.All); // 모든 화면에 공격 애니메이션 신호 쏘기!
+    }
+
+    [PunRPC]
+    void RPC_TriggerSlash()
+    {
+        if (anim != null)
+        {
+            anim.SetTrigger("doSlash"); // 아까 설정한 애니메이터 파라미터 작동
+        }
+        Debug.Log("⚔️ 보스가 가로베기를 시전합니다!");
+    }
+
+    // ⭐ [수정됨] 애니메이션 이벤트에서 호출할 피격 판정 함수
+    public void CheckHit()
+    {
+        // 피격 처리는 한 번만 일어나야 하므로 방장만 계산합니다.
+        if (!PhotonNetwork.IsMasterClient) return;
+
+        // 원본 이미지가 왼쪽을 보느냐 오른쪽을 보느냐에 따라 방향이 달라질 수 있습니다.
+        // 현재 로직상 isFacingLeft가 true이면 오른쪽을 보고 있는 상태이므로 오프셋 적용을 맞춥니다.
+        float direction = isFacingLeft ? 1f : -1f;
+
+        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(hitOffset.x * direction, hitOffset.y);
+
+        // ⭐ 사각형 범위 내의 모든 플레이어 감지 (OverlapBoxAll 사용)
+        Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(finalHitPos, hitSize, 0f, playerLayer);
+
+        foreach (Collider2D player in hitPlayers)
+        {
+            Debug.Log($"💥 {player.name}에게 가로베기 명중!");
+
+            // 나중에 여기에 실제 플레이어 데미지 함수를 연결하시면 됩니다.
+            // 예: player.GetComponent<PlayerController>().TakeDamage(20);
         }
     }
 
@@ -149,9 +207,10 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // 유니티 씬(Scene) 화면에서 방의 범위를 초록색 박스로 보여줍니다.
+    // ⭐ [수정됨] 유니티 씬(Scene) 화면에서 방 범위와 '사각형 공격 기즈모'를 동시에 보여줍니다.
     private void OnDrawGizmos()
     {
+        // 1. 방 범위 (초록색 네모)
         if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
         {
             Gizmos.color = Color.green;
@@ -162,5 +221,16 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
             Gizmos.DrawWireCube(center, new Vector3(width, height, 0f));
         }
+
+        // 2. 공격 피격 판정 범위 (빨간색 사각형)
+        // 에디터 모드에서는 SpriteRenderer의 상태로, 플레이 중일 때는 스크립트의 방향 값으로 기준을 잡습니다.
+        float direction = (sr != null && sr.flipX) ? 1f : -1f;
+        if (Application.isPlaying) direction = isFacingLeft ? 1f : -1f;
+
+        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(hitOffset.x * direction, hitOffset.y);
+
+        Gizmos.color = new Color(1f, 0f, 0f, 0.5f); // 약간 투명한 빨간색
+        // ⭐ DrawWireSphere 대신 DrawWireCube를 사용합니다.
+        Gizmos.DrawWireCube(finalHitPos, new Vector3(hitSize.x, hitSize.y, 0f));
     }
 }
