@@ -644,6 +644,10 @@ public class PlayerController : MonoBehaviourPun
 
             BossArmController arm = enemy.GetComponent<BossArmController>();
             if (arm != null) arm.TakeDamage(iaijutsuDamage);
+
+            // [추가된 부분] 그림자 발도 시 보스 본체 타격
+            BossBehavior boss = enemy.GetComponent<BossBehavior>();
+            if (boss != null) boss.TakeDamage(iaijutsuDamage);
         }
     }
 
@@ -1218,20 +1222,16 @@ public class PlayerController : MonoBehaviourPun
         isDead = deadState;
     }
 
-    // ⭐ [수정된 핵심 코드] 함수 실행 순서를 완전히 바꿔서 타이밍 꼬임을 원천 차단!
     void Die()
     {
         isDead = true;
         photonView.RPC("SyncIsDead", RpcTarget.Others, true);
 
-        // 1. 관전자(유령) 변신부터 최우선으로 확실하게 박아둡니다.
         photonView.RPC("RPC_SetSpectatorMode", RpcTarget.All, true);
 
         if (followCameraCoroutine != null) StopCoroutine(followCameraCoroutine);
         followCameraCoroutine = StartCoroutine(FollowSurvivorRoutine());
 
-        // 2. 나 자신을 관전자로 바꾸는 모든 세팅이 끝난 뒤에, 
-        // 제일 마지막으로 매니저에게 "나 죽었어" 라고 보고합니다!
         BossPhaseManager bossManager = FindObjectOfType<BossPhaseManager>();
         if (bossManager != null)
         {
@@ -1373,6 +1373,10 @@ public class PlayerController : MonoBehaviourPun
 
                     BossArmController arm = enemy.GetComponent<BossArmController>();
                     if (arm != null) arm.TakeDamage(attackDamage);
+
+                    // [추가된 부분] 일반 검 공격 시 보스 본체 타격
+                    BossBehavior boss = enemy.GetComponent<BossBehavior>();
+                    if (boss != null) boss.TakeDamage(attackDamage);
 
                     alreadyHitEnemies.Add(enemy.gameObject);
                 }
