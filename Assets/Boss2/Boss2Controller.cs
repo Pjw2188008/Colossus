@@ -10,9 +10,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [Header("공격 설정 (n초마다 가로베기)")]
     [Tooltip("공격 쿨타임 (초)")]
     public float attackCooldown = 3.0f;
+
+    // 가로베기 데미지 설정
+    [Tooltip("가로베기 공격이 플레이어에게 입히는 데미지 수치입니다.")]
+    public int slashDamage = 20;
     private float lastAttackTime = 0f;
 
-    // ⭐ [수정됨] 피격 판정 범위 및 기즈모 설정 (사각형)
+    // 피격 판정 범위 및 기즈모 설정 (사각형)
     [Header("피격 판정 (히트박스) 설정")]
     [Tooltip("데미지가 들어가는 사각형의 크기 (가로, 세로)입니다.")]
     public Vector2 hitSize = new Vector2(3f, 1f);
@@ -38,7 +42,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     // 보스가 현재 바라보는 방향을 저장 (멀티 동기화용)
     private bool isFacingLeft = false;
 
-    void Start()
+    // ⭐ [수정됨] 통신 타이밍 이슈 해결을 위해 Start 대신 Awake 사용!
+    void Awake()
     {
         anim = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();
@@ -56,7 +61,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             // Y축 높낮이를 무시하고 오직 X축 수평 거리만 계산합니다.
             float horizontalDistance = Mathf.Abs(transform.position.x - targetPlayer.position.x);
 
-            // [조건 변경] 사거리 안에 들어왔고, 쿨타임도 찼다면 바로 공격!
+            // 사거리 안에 들어왔고, 쿨타임도 찼다면 바로 공격!
             if (horizontalDistance <= attackRange && Time.time >= lastAttackTime + attackCooldown)
             {
                 ExecuteSlashAttack();
@@ -91,7 +96,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                 transform.position = nextPos;
 
                 // 애니메이션 스위치 ON (걷기)
-                anim.SetBool("isMoving", true);
+                if (anim != null) anim.SetBool("isMoving", true);
             }
             else
             {
@@ -104,13 +109,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                 sr.flipX = isFacingLeft;
 
                 // 애니메이션 멈춤
-                anim.SetBool("isMoving", false);
+                if (anim != null) anim.SetBool("isMoving", false);
             }
         }
         else
         {
             // 타겟이 없으면 얌전히 대기
-            anim.SetBool("isMoving", false);
+            if (anim != null) anim.SetBool("isMoving", false);
         }
     }
 
@@ -118,7 +123,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         lastAttackTime = Time.time; // 쿨타임 리셋
 
-        anim.SetBool("isMoving", false); // 걷기 멈춤
+        if (anim != null) anim.SetBool("isMoving", false); // 걷기 멈춤
         photonView.RPC("RPC_TriggerSlash", RpcTarget.All); // 모든 화면에 공격 애니메이션 신호 쏘기!
     }
 
@@ -132,7 +137,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         Debug.Log("⚔️ 보스가 가로베기를 시전합니다!");
     }
 
-    // ⭐ [수정됨] 애니메이션 이벤트에서 호출할 피격 판정 함수
+    // 애니메이션 이벤트에서 호출할 피격 판정 및 데미지 적용 함수
     public void CheckHit()
     {
         // 피격 처리는 한 번만 일어나야 하므로 방장만 계산합니다.
@@ -144,15 +149,20 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(hitOffset.x * direction, hitOffset.y);
 
-        // ⭐ 사각형 범위 내의 모든 플레이어 감지 (OverlapBoxAll 사용)
+        // 사각형 범위 내의 모든 플레이어 감지 (OverlapBoxAll 사용)
         Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(finalHitPos, hitSize, 0f, playerLayer);
 
         foreach (Collider2D player in hitPlayers)
         {
-            Debug.Log($"💥 {player.name}에게 가로베기 명중!");
+            Debug.Log($"💥 {player.name}에게 가로베기 명중! {slashDamage}의 데미지를 줍니다.");
 
-            // 나중에 여기에 실제 플레이어 데미지 함수를 연결하시면 됩니다.
-            // 예: player.GetComponent<PlayerController>().TakeDamage(20);
+            // 맞은 플레이어 오브젝트에서 PlayerController 스크립트를 가져와 데미지를 입힙니다.
+            PlayerController pc = player.GetComponent<PlayerController>();
+
+            if (pc != null)
+            {
+                pc.TakeDamage(slashDamage);
+            }
         }
     }
 
@@ -186,20 +196,26 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // 멀티플레이 환경에서 다른 참가자들에게 방향과 걷기 상태를 부드럽게 전달!
+    // ⭐ [수정됨] 멀티플레이 환경에서 다른 참가자들에게 방향과 걷기 상태를 안전하게(Null 체크) 부드럽게 전달!
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting) // 방장일 때: 내 상태를 보냄
         {
-            stream.SendNext(anim.GetBool("isMoving"));
+            // anim이 아직 연결 안 되었을 수도 있으므로 안전하게 방어 (Null 에러 방지)
+            bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false;
+            stream.SendNext(isMoving);
+
             stream.SendNext(isFacingLeft); // 플립 상태 전송
         }
         else // 참가자일 때: 방장이 보낸 상태를 받음
         {
-            anim.SetBool("isMoving", (bool)stream.ReceiveNext());
-            isFacingLeft = (bool)stream.ReceiveNext(); // 플립 상태 수신
+            bool receivedIsMoving = (bool)stream.ReceiveNext();
+            if (anim != null)
+            {
+                anim.SetBool("isMoving", receivedIsMoving);
+            }
 
-            // 참가자 화면에서도 받은 방향대로 뒤집어줌!
+            isFacingLeft = (bool)stream.ReceiveNext(); // 플립 상태 수신
             if (sr != null)
             {
                 sr.flipX = isFacingLeft;
@@ -207,7 +223,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ⭐ [수정됨] 유니티 씬(Scene) 화면에서 방 범위와 '사각형 공격 기즈모'를 동시에 보여줍니다.
+    // 유니티 씬(Scene) 화면에서 방 범위와 '사각형 공격 기즈모'를 동시에 보여줍니다.
     private void OnDrawGizmos()
     {
         // 1. 방 범위 (초록색 네모)
@@ -230,7 +246,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(hitOffset.x * direction, hitOffset.y);
 
         Gizmos.color = new Color(1f, 0f, 0f, 0.5f); // 약간 투명한 빨간색
-        // ⭐ DrawWireSphere 대신 DrawWireCube를 사용합니다.
+        // DrawWireSphere 대신 DrawWireCube를 사용합니다.
         Gizmos.DrawWireCube(finalHitPos, new Vector3(hitSize.x, hitSize.y, 0f));
     }
 }

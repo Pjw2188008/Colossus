@@ -1069,7 +1069,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ [수정된 핵심 코드] 구속 스킬 동기화 처리
     [PunRPC]
     void SyncShadowBind(int targetViewID, float duration, Vector3 exactPos)
     {
@@ -1099,7 +1098,6 @@ public class PlayerController : MonoBehaviourPun
                 }
             }
 
-            // 💡 보스 본체에도 구속(Bind) 명령 전달
             BossBehavior boss = targetPV.GetComponent<BossBehavior>();
             if (boss != null) boss.ApplyBind(duration, exactPos);
         }
@@ -1173,39 +1171,50 @@ public class PlayerController : MonoBehaviourPun
         if (burstLight != null) burstLight.intensity = 0f;
     }
 
+    // ==========================================
+    // ⭐ [핵심 수정] 데미지 처리 함수
+    // ==========================================
     public void TakeDamage(int damage)
     {
-        if (!photonView.IsMine) return;
-        if (isDead) return;
-        if (isInvincible || isHitCooldown) return;
+        // 🚨 기존에 있던 if (!photonView.IsMine) return; 부분을 삭제했습니다!
+        // 방장(보스)이 2P를 때렸을 때도 데미지가 전달될 수 있도록 
+        // 무조건 RPC를 통해 "모든 클라이언트 화면에" 데미지 처리 신호를 보냅니다.
+        photonView.RPC("RPC_ApplyDamage", RpcTarget.All, damage);
+    }
+
+    [PunRPC]
+    public void RPC_ApplyDamage(int damage)
+    {
+        // 모든 사람의 화면에서 죽었는지, 무적인지 똑같이 검사합니다.
+        if (isDead || isInvincible || isHitCooldown) return;
 
         currentHealth -= damage;
-        Debug.Log($"🩸 [플레이어 피격] 받은 데미지: {damage} | 남은 체력: {currentHealth} / {maxHealth}");
+        Debug.Log($"🩸 [{playerNameText.text}] 피격! 받은 데미지: {damage} | 남은 체력: {currentHealth} / {maxHealth}");
 
-        photonView.RPC("SyncPlayerHitVisual", RpcTarget.All);
+        // 피격 시각 효과 실행
+        StartCoroutine(PlayerHitVisualRoutine());
 
         if (currentHealth <= 0)
         {
-            Debug.Log("💀 [플레이어 사망] 관전 모드로 전환합니다.");
-            Die();
+            // 체력이 0이 되었을 때, '진짜 자신의 화면'에서만 사망 절차(관전 모드 등)를 시작합니다.
+            if (photonView.IsMine)
+            {
+                Debug.Log("💀 [플레이어 사망] 관전 모드로 전환합니다.");
+                Die();
+            }
         }
         else
         {
             StartCoroutine(HitCooldownRoutine());
         }
     }
+    // ==========================================
 
     IEnumerator HitCooldownRoutine()
     {
         isHitCooldown = true;
         yield return new WaitForSeconds(hitCooldownTime);
         isHitCooldown = false;
-    }
-
-    [PunRPC]
-    void SyncPlayerHitVisual()
-    {
-        StartCoroutine(PlayerHitVisualRoutine());
     }
 
     IEnumerator PlayerHitVisualRoutine()

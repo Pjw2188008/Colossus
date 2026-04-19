@@ -395,7 +395,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 071771497ae3d45478580a3f4f528792, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 3000
+  maxHealth: 2000
   currentHealth: 0
   hitCooldownTime: 1
   isDead: 0
