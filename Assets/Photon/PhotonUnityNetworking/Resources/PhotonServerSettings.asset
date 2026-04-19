@@ -115,6 +115,11 @@ MonoBehaviour:
   - SyncChangeState
   - SyncFlip
   - RPC_ApplyDamage
+  - RPC_TriggerSlam
+  - RPC_LaserFire
+  - RPC_LaserWarning
+  - RPC_SpawnSingleLaser
+  - RPC_TriggerWaveSlam
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

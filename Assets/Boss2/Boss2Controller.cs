@@ -1,252 +1,427 @@
 ﻿using UnityEngine;
 using Photon.Pun;
+using System.Collections;
+using System.Collections.Generic;
 
 public class Boss2Controller : MonoBehaviourPun, IPunObservable
 {
     [Header("보스 이동 설정")]
     public float moveSpeed = 3f;
-    public float attackRange = 2f; // 이 거리 안에 들어오면 멈춥니다.
+    public float attackRange = 2f;
 
-    [Header("공격 설정 (n초마다 가로베기)")]
-    [Tooltip("공격 쿨타임 (초)")]
+    [Header("근접 공격 설정 (베기/찍기)")]
     public float attackCooldown = 3.0f;
-
-    // 가로베기 데미지 설정
-    [Tooltip("가로베기 공격이 플레이어에게 입히는 데미지 수치입니다.")]
-    public int slashDamage = 20;
     private float lastAttackTime = 0f;
 
-    // 피격 판정 범위 및 기즈모 설정 (사각형)
-    [Header("피격 판정 (히트박스) 설정")]
-    [Tooltip("데미지가 들어가는 사각형의 크기 (가로, 세로)입니다.")]
-    public Vector2 hitSize = new Vector2(3f, 1f);
-    [Tooltip("보스 중심점 기준 공격 위치 (X, Y) 오프셋입니다.")]
-    public Vector2 hitOffset = new Vector2(1.5f, 0.5f);
-    [Tooltip("플레이어 레이어를 선택하세요.")]
+    [Header("1. 가로베기(Slash) 설정")]
+    public int slashDamage = 20;
+    public Vector2 slashHitSize = new Vector2(3f, 1f);
+    public Vector2 slashHitOffset = new Vector2(1.5f, 0.5f);
+
+    [Header("2. 내려찍기(Slam) 설정")]
+    public int slamDamage = 35;
+    public Vector2 slamHitSize = new Vector2(1.5f, 3f);
+    public Vector2 slamHitOffset = new Vector2(1.0f, 0f);
+
+    [Header("3. 파동 내려찍기(Wave Slam) 설정 (독립 쿨타임)")]
+    public float waveCooldown = 8.0f;
+    public int waveDamage = 25;
+    public float shockwaveSpeed = 7f;
+    public GameObject shockwavePrefab;
+    public float waveSpawnYOffset = -1.0f;
+    private float lastWaveTime = 0f;
+
+    [Header("4. 레이저 폭격(Barrage) 설정 (독립 쿨타임)")]
+    public int laserDamage = 30;
+    public float laserBarrageCooldown = 12.0f;
+    public float laserBarrageDuration = 5.0f;
+    public float laserSpawnInterval = 0.5f;
+    public int lasersPerSpawn = 1;
+    public float laserWarningTime = 1.0f;
+
+    [Header("레이저 시각 효과 (VFX)")]
+    public GameObject laserWarningPrefab;
+    public GameObject laserFirePrefab;
+
+    [Header("피격 판정 레이어")]
     public LayerMask playerLayer;
 
-    [Header("방 범위 설정 (빈 오브젝트 연결)")]
-    [Tooltip("방의 가장 왼쪽 끝 위치")]
+    [Header("방 범위 설정")]
     public Transform roomMinX;
-    [Tooltip("방의 가장 오른쪽 끝 위치")]
     public Transform roomMaxX;
-    [Tooltip("방의 가장 아래쪽(바닥) 위치")]
     public Transform roomMinY;
-    [Tooltip("방의 가장 위쪽(천장) 위치")]
     public Transform roomMaxY;
 
     private Animator anim;
     private SpriteRenderer sr;
     private Transform targetPlayer;
-
-    // 보스가 현재 바라보는 방향을 저장 (멀티 동기화용)
     private bool isFacingLeft = false;
 
-    // ⭐ [수정됨] 통신 타이밍 이슈 해결을 위해 Start 대신 Awake 사용!
+    private float lastLaserBarrageTime = 0f;
+    private bool isLaserBarraging = false;
+
+    private float autoLaserBaseLength = 1f;
+    private float autoLaserThickness = 1f;
+
+    // ⭐ [핵심 추가] 현재 진행 중인 패턴의 '진짜 타겟' 번호를 기억합니다.
+    private int currentTargetId = -1;
+
+    public class LaserGizmoData
+    {
+        public Vector3 pos;
+        public float angle;
+        public float length;
+        public bool isFiring;
+    }
+    private List<LaserGizmoData> activeLasers = new List<LaserGizmoData>();
+
     void Awake()
     {
         anim = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();
+
+        if (laserFirePrefab != null)
+        {
+            SpriteRenderer prefabSr = laserFirePrefab.GetComponent<SpriteRenderer>();
+            if (prefabSr != null)
+            {
+                autoLaserBaseLength = prefabSr.bounds.size.x;
+                autoLaserThickness = prefabSr.bounds.size.y;
+                if (autoLaserBaseLength <= 0f) autoLaserBaseLength = 1f;
+            }
+        }
     }
 
     void Update()
     {
-        // 💡 보스의 움직임과 방향 판단은 무조건 방장(MasterClient)만 수행합니다!
         if (!PhotonNetwork.IsMasterClient) return;
 
         FindTargetInMyRoom();
 
+        if (Time.time >= lastLaserBarrageTime + laserBarrageCooldown && !isLaserBarraging)
+        {
+            StartCoroutine(LaserBarrageMasterRoutine());
+        }
+
+        if (Time.time >= lastWaveTime + waveCooldown)
+        {
+            lastWaveTime = Time.time;
+            lastAttackTime = Time.time;
+
+            if (anim != null) anim.SetBool("isMoving", false);
+
+            int realTargetId = GetRandomTargetActorNumber();
+            photonView.RPC("RPC_TriggerWaveSlam", RpcTarget.All, realTargetId);
+            return;
+        }
+
         if (targetPlayer != null)
         {
-            // Y축 높낮이를 무시하고 오직 X축 수평 거리만 계산합니다.
             float horizontalDistance = Mathf.Abs(transform.position.x - targetPlayer.position.x);
 
-            // 사거리 안에 들어왔고, 쿨타임도 찼다면 바로 공격!
             if (horizontalDistance <= attackRange && Time.time >= lastAttackTime + attackCooldown)
             {
-                ExecuteSlashAttack();
+                ExecuteRandomAttack();
             }
-            // 사거리 밖이면 무조건 쫓아갑니다.
             else if (horizontalDistance > attackRange)
             {
-                // 1. 플레이어를 향해 걷기 (이동할 목표 위치 계산)
                 Vector2 groundTargetPos = new Vector2(targetPlayer.position.x, transform.position.y);
                 Vector2 nextPos = Vector2.MoveTowards(transform.position, groundTargetPos, moveSpeed * Time.deltaTime);
 
-                // 보스가 방 범위를 벗어나지 못하도록 가둡니다.
-                if (roomMinX != null && roomMaxX != null)
-                    nextPos.x = Mathf.Clamp(nextPos.x, roomMinX.position.x, roomMaxX.position.x);
-                if (roomMinY != null && roomMaxY != null)
-                    nextPos.y = Mathf.Clamp(nextPos.y, roomMinY.position.y, roomMaxY.position.y);
+                if (roomMinX != null && roomMaxX != null) nextPos.x = Mathf.Clamp(nextPos.x, roomMinX.position.x, roomMaxX.position.x);
+                if (roomMinY != null && roomMaxY != null) nextPos.y = Mathf.Clamp(nextPos.y, roomMinY.position.y, roomMaxY.position.y);
 
-                // 좌우 플립(Flip) 방향 반전 적용
-                if (nextPos.x < transform.position.x)
-                {
-                    isFacingLeft = false;
-                }
-                else if (nextPos.x > transform.position.x)
-                {
-                    isFacingLeft = true;
-                }
+                if (nextPos.x < transform.position.x) isFacingLeft = false;
+                else if (nextPos.x > transform.position.x) isFacingLeft = true;
 
-                // 방장의 화면에서 먼저 뒤집습니다.
                 sr.flipX = isFacingLeft;
-
-                // 실제 이동 적용
                 transform.position = nextPos;
 
-                // 애니메이션 스위치 ON (걷기)
                 if (anim != null) anim.SetBool("isMoving", true);
             }
             else
             {
-                // 2. 사거리 안이지만 쿨타임이 안 돌아서 멈춰있을 때 (대기 상태)
-                if (targetPlayer.position.x < transform.position.x)
-                    isFacingLeft = false;
-                else if (targetPlayer.position.x > transform.position.x)
-                    isFacingLeft = true;
+                if (targetPlayer.position.x < transform.position.x) isFacingLeft = false;
+                else if (targetPlayer.position.x > transform.position.x) isFacingLeft = true;
 
                 sr.flipX = isFacingLeft;
-
-                // 애니메이션 멈춤
                 if (anim != null) anim.SetBool("isMoving", false);
             }
         }
         else
         {
-            // 타겟이 없으면 얌전히 대기
             if (anim != null) anim.SetBool("isMoving", false);
         }
     }
 
-    void ExecuteSlashAttack()
+    int GetRandomTargetActorNumber()
     {
-        lastAttackTime = Time.time; // 쿨타임 리셋
-
-        if (anim != null) anim.SetBool("isMoving", false); // 걷기 멈춤
-        photonView.RPC("RPC_TriggerSlash", RpcTarget.All); // 모든 화면에 공격 애니메이션 신호 쏘기!
-    }
-
-    [PunRPC]
-    void RPC_TriggerSlash()
-    {
-        if (anim != null)
-        {
-            anim.SetTrigger("doSlash"); // 아까 설정한 애니메이터 파라미터 작동
-        }
-        Debug.Log("⚔️ 보스가 가로베기를 시전합니다!");
-    }
-
-    // 애니메이션 이벤트에서 호출할 피격 판정 및 데미지 적용 함수
-    public void CheckHit()
-    {
-        // 피격 처리는 한 번만 일어나야 하므로 방장만 계산합니다.
-        if (!PhotonNetwork.IsMasterClient) return;
-
-        // 원본 이미지가 왼쪽을 보느냐 오른쪽을 보느냐에 따라 방향이 달라질 수 있습니다.
-        // 현재 로직상 isFacingLeft가 true이면 오른쪽을 보고 있는 상태이므로 오프셋 적용을 맞춥니다.
-        float direction = isFacingLeft ? 1f : -1f;
-
-        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(hitOffset.x * direction, hitOffset.y);
-
-        // 사각형 범위 내의 모든 플레이어 감지 (OverlapBoxAll 사용)
-        Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(finalHitPos, hitSize, 0f, playerLayer);
-
-        foreach (Collider2D player in hitPlayers)
-        {
-            Debug.Log($"💥 {player.name}에게 가로베기 명중! {slashDamage}의 데미지를 줍니다.");
-
-            // 맞은 플레이어 오브젝트에서 PlayerController 스크립트를 가져와 데미지를 입힙니다.
-            PlayerController pc = player.GetComponent<PlayerController>();
-
-            if (pc != null)
-            {
-                pc.TakeDamage(slashDamage);
-            }
-        }
-    }
-
-    // 내 방에 있는 플레이어만 찾기
-    void FindTargetInMyRoom()
-    {
+        int targetId = PhotonNetwork.LocalPlayer.ActorNumber;
         GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-        float minDistance = Mathf.Infinity;
-        targetPlayer = null;
+        List<int> playersInRoom = new List<int>();
 
-        // 범위가 설정되어 있지 않으면 타겟을 찾지 않습니다.
-        if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null) return;
-
-        foreach (GameObject p in players)
+        if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
         {
-            Vector3 pPos = p.transform.position;
-
-            // 플레이어가 설정한 '내 방 안'에 있는지 확인합니다.
-            bool isInsideRoom = pPos.x >= roomMinX.position.x && pPos.x <= roomMaxX.position.x &&
-                                pPos.y >= roomMinY.position.y && pPos.y <= roomMaxY.position.y;
-
-            if (isInsideRoom)
+            foreach (GameObject p in players)
             {
-                float dist = Vector2.Distance(transform.position, pPos);
-                if (dist < minDistance)
+                Vector3 pPos = p.transform.position;
+                if (pPos.x >= roomMinX.position.x && pPos.x <= roomMaxX.position.x &&
+                    pPos.y >= roomMinY.position.y && pPos.y <= roomMaxY.position.y)
                 {
-                    minDistance = dist;
-                    targetPlayer = p.transform;
+                    PhotonView pView = p.GetComponent<PhotonView>();
+                    if (pView != null) playersInRoom.Add(pView.Owner.ActorNumber);
                 }
             }
         }
+
+        if (playersInRoom.Count > 0)
+        {
+            targetId = playersInRoom[Random.Range(0, playersInRoom.Count)];
+        }
+        return targetId;
     }
 
-    // ⭐ [수정됨] 멀티플레이 환경에서 다른 참가자들에게 방향과 걷기 상태를 안전하게(Null 체크) 부드럽게 전달!
-    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    void ExecuteRandomAttack()
     {
-        if (stream.IsWriting) // 방장일 때: 내 상태를 보냄
-        {
-            // anim이 아직 연결 안 되었을 수도 있으므로 안전하게 방어 (Null 에러 방지)
-            bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false;
-            stream.SendNext(isMoving);
+        lastAttackTime = Time.time;
+        if (anim != null) anim.SetBool("isMoving", false);
 
-            stream.SendNext(isFacingLeft); // 플립 상태 전송
-        }
-        else // 참가자일 때: 방장이 보낸 상태를 받음
-        {
-            bool receivedIsMoving = (bool)stream.ReceiveNext();
-            if (anim != null)
-            {
-                anim.SetBool("isMoving", receivedIsMoving);
-            }
+        int randomPattern = Random.Range(0, 2);
+        int realTargetId = GetRandomTargetActorNumber();
 
-            isFacingLeft = (bool)stream.ReceiveNext(); // 플립 상태 수신
-            if (sr != null)
-            {
-                sr.flipX = isFacingLeft;
-            }
+        if (randomPattern == 0) photonView.RPC("RPC_TriggerSlash", RpcTarget.All, realTargetId);
+        else photonView.RPC("RPC_TriggerSlam", RpcTarget.All, realTargetId);
+    }
+
+    [PunRPC]
+    void RPC_TriggerSlash(int realTargetId)
+    {
+        if (anim == null) return;
+        currentTargetId = realTargetId; // ⭐ 받은 타겟 번호 저장
+        if (PhotonNetwork.LocalPlayer.ActorNumber == realTargetId) anim.SetTrigger("doSlash");
+        else anim.SetTrigger("doFakeSlash");
+    }
+
+    [PunRPC]
+    void RPC_TriggerSlam(int realTargetId)
+    {
+        if (anim == null) return;
+        currentTargetId = realTargetId; // ⭐ 받은 타겟 번호 저장
+        if (PhotonNetwork.LocalPlayer.ActorNumber == realTargetId) anim.SetTrigger("doSlam");
+        else anim.SetTrigger("doFakeSlam");
+    }
+
+    [PunRPC]
+    void RPC_TriggerWaveSlam(int realTargetId)
+    {
+        if (anim == null) return;
+        currentTargetId = realTargetId; // ⭐ 받은 타겟 번호 저장
+        if (PhotonNetwork.LocalPlayer.ActorNumber == realTargetId) anim.SetTrigger("doWaveSlam");
+        else anim.SetTrigger("doFakeWaveSlam");
+    }
+
+    public void SpawnShockwave()
+    {
+        if (shockwavePrefab == null) return;
+        Vector3 spawnPos = transform.position + new Vector3(0f, waveSpawnYOffset, 0f);
+
+        // ⭐ 파동을 소환할 때, 내 클라이언트가 '진짜 타겟'인지 아닌지 판별해서 스크립트에 넘겨줍니다!
+        bool isRealTarget = (PhotonNetwork.LocalPlayer.ActorNumber == currentTargetId);
+
+        GameObject waveRight = Instantiate(shockwavePrefab, spawnPos, Quaternion.identity);
+        BossShockwave scriptRight = waveRight.GetComponent<BossShockwave>();
+        if (scriptRight != null) scriptRight.Setup(1f, waveDamage, shockwaveSpeed, playerLayer, isRealTarget);
+
+        GameObject waveLeft = Instantiate(shockwavePrefab, spawnPos, Quaternion.identity);
+        BossShockwave scriptLeft = waveLeft.GetComponent<BossShockwave>();
+        if (scriptLeft != null) scriptLeft.Setup(-1f, waveDamage, shockwaveSpeed, playerLayer, isRealTarget);
+    }
+
+    // ==========================================
+    // ⭐ [수정됨] 데미지 판정 권한 교체 (방장 -> 진짜 타겟 당사자)
+    // ==========================================
+    public void CheckHit()
+    {
+        // 방장 여부가 아니라, '내가 현재 타겟인가?'로 판정합니다.
+        if (PhotonNetwork.LocalPlayer.ActorNumber != currentTargetId) return;
+
+        float direction = isFacingLeft ? 1f : -1f;
+        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slashHitOffset.y);
+        Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(finalHitPos, slashHitSize, 0f, playerLayer);
+        foreach (Collider2D player in hitPlayers)
+        {
+            PlayerController pc = player.GetComponent<PlayerController>();
+            if (pc != null) pc.TakeDamage(slashDamage);
         }
     }
 
-    // 유니티 씬(Scene) 화면에서 방 범위와 '사각형 공격 기즈모'를 동시에 보여줍니다.
+    public void CheckSlamHit()
+    {
+        // 방장 여부가 아니라, '내가 현재 타겟인가?'로 판정합니다.
+        if (PhotonNetwork.LocalPlayer.ActorNumber != currentTargetId) return;
+
+        float direction = isFacingLeft ? 1f : -1f;
+        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y);
+        Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(finalHitPos, slamHitSize, 0f, playerLayer);
+        foreach (Collider2D player in hitPlayers)
+        {
+            PlayerController pc = player.GetComponent<PlayerController>();
+            if (pc != null) pc.TakeDamage(slamDamage);
+        }
+    }
+    // ==========================================
+
+    IEnumerator LaserBarrageMasterRoutine()
+    {
+        isLaserBarraging = true;
+        lastLaserBarrageTime = Time.time;
+        float timer = 0f;
+
+        while (timer < laserBarrageDuration)
+        {
+            for (int i = 0; i < lasersPerSpawn; i++)
+            {
+                float angle = Random.Range(0f, 360f);
+                float rx = transform.position.x;
+                float ry = transform.position.y;
+
+                if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
+                {
+                    float dirX = Mathf.Cos(angle * Mathf.Deg2Rad);
+                    float dirY = Mathf.Sin(angle * Mathf.Deg2Rad);
+
+                    float minSafeX = roomMinX.position.x;
+                    float maxSafeX = roomMaxX.position.x;
+                    if (dirX > 0) maxSafeX -= dirX * autoLaserBaseLength;
+                    else minSafeX -= dirX * autoLaserBaseLength;
+
+                    float minSafeY = roomMinY.position.y;
+                    float maxSafeY = roomMaxY.position.y;
+                    if (dirY > 0) maxSafeY -= dirY * autoLaserBaseLength;
+                    else minSafeY -= dirY * autoLaserBaseLength;
+
+                    if (minSafeX > maxSafeX) { float mid = (minSafeX + maxSafeX) / 2f; minSafeX = mid; maxSafeX = mid; }
+                    if (minSafeY > maxSafeY) { float mid = (minSafeY + maxSafeY) / 2f; minSafeY = mid; maxSafeY = mid; }
+
+                    rx = Random.Range(minSafeX, maxSafeX);
+                    ry = Random.Range(minSafeY, maxSafeY);
+                }
+
+                Vector3 spawnPos = new Vector3(rx, ry, 0f);
+                float finalLength = 20f;
+
+                if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
+                {
+                    float dirX = Mathf.Cos(angle * Mathf.Deg2Rad);
+                    float dirY = Mathf.Sin(angle * Mathf.Deg2Rad);
+
+                    float tX = float.MaxValue;
+                    if (Mathf.Abs(dirX) > 0.0001f) tX = dirX > 0 ? (roomMaxX.position.x - rx) / dirX : (roomMinX.position.x - rx) / dirX;
+
+                    float tY = float.MaxValue;
+                    if (Mathf.Abs(dirY) > 0.0001f) tY = dirY > 0 ? (roomMaxY.position.y - ry) / dirY : (roomMinY.position.y - ry) / dirY;
+
+                    finalLength = Mathf.Min(tX, tY);
+                }
+
+                photonView.RPC("RPC_SpawnSingleLaser", RpcTarget.All, spawnPos, angle, finalLength);
+            }
+
+            yield return new WaitForSeconds(laserSpawnInterval);
+            timer += laserSpawnInterval;
+        }
+
+        isLaserBarraging = false;
+    }
+
+    [PunRPC]
+    void RPC_SpawnSingleLaser(Vector3 pos, float angle, float length)
+    {
+        StartCoroutine(SingleLaserRoutine(pos, angle, length));
+    }
+
+    IEnumerator SingleLaserRoutine(Vector3 pos, float angle, float length)
+    {
+        LaserGizmoData gizmo = new LaserGizmoData { pos = pos, angle = angle, length = length, isFiring = false };
+        activeLasers.Add(gizmo);
+
+        GameObject warningObj = null;
+        if (laserWarningPrefab != null)
+        {
+            warningObj = Instantiate(laserWarningPrefab, pos, Quaternion.Euler(0, 0, angle));
+            float scaleRatio = length / autoLaserBaseLength;
+            warningObj.transform.localScale = new Vector3(warningObj.transform.localScale.x * scaleRatio, warningObj.transform.localScale.y, 1f);
+        }
+
+        yield return new WaitForSeconds(laserWarningTime);
+
+        if (warningObj != null) Destroy(warningObj);
+        gizmo.isFiring = true;
+
+        GameObject fireObj = null;
+        if (laserFirePrefab != null)
+        {
+            fireObj = Instantiate(laserFirePrefab, pos, Quaternion.Euler(0, 0, angle));
+            float scaleRatio = length / autoLaserBaseLength;
+            fireObj.transform.localScale = new Vector3(fireObj.transform.localScale.x * scaleRatio, fireObj.transform.localScale.y, 1f);
+            Destroy(fireObj, 0.3f);
+        }
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            float dirX = Mathf.Cos(angle * Mathf.Deg2Rad);
+            float dirY = Mathf.Sin(angle * Mathf.Deg2Rad);
+            Vector2 boxCenter = (Vector2)pos + new Vector2(dirX, dirY) * (length / 2f);
+            Vector2 actualBoxSize = new Vector2(length, autoLaserThickness);
+
+            Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(boxCenter, actualBoxSize, angle, playerLayer);
+            foreach (Collider2D player in hitPlayers)
+            {
+                PlayerController pc = player.GetComponent<PlayerController>();
+                if (pc != null) pc.TakeDamage(laserDamage);
+            }
+        }
+
+        yield return new WaitForSeconds(0.3f);
+        activeLasers.Remove(gizmo);
+    }
+
+    void FindTargetInMyRoom() { GameObject[] players = GameObject.FindGameObjectsWithTag("Player"); float minDistance = Mathf.Infinity; targetPlayer = null; if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null) return; foreach (GameObject p in players) { Vector3 pPos = p.transform.position; bool isInsideRoom = pPos.x >= roomMinX.position.x && pPos.x <= roomMaxX.position.x && pPos.y >= roomMinY.position.y && pPos.y <= roomMaxY.position.y; if (isInsideRoom) { float dist = Vector2.Distance(transform.position, pPos); if (dist < minDistance) { minDistance = dist; targetPlayer = p.transform; } } } }
+
+    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info) { if (stream.IsWriting) { bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false; stream.SendNext(isMoving); stream.SendNext(isFacingLeft); } else { bool receivedIsMoving = (bool)stream.ReceiveNext(); if (anim != null) { anim.SetBool("isMoving", receivedIsMoving); } isFacingLeft = (bool)stream.ReceiveNext(); if (sr != null) { sr.flipX = isFacingLeft; } } }
+
     private void OnDrawGizmos()
     {
-        // 1. 방 범위 (초록색 네모)
-        if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
-        {
-            Gizmos.color = Color.green;
+        if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null) { Gizmos.color = Color.green; float width = roomMaxX.position.x - roomMinX.position.x; float height = roomMaxY.position.y - roomMinY.position.y; Vector3 center = new Vector3(roomMinX.position.x + width / 2f, roomMinY.position.y + height / 2f, 0f); Gizmos.DrawWireCube(center, new Vector3(width, height, 0f)); }
 
-            float width = roomMaxX.position.x - roomMinX.position.x;
-            float height = roomMaxY.position.y - roomMinY.position.y;
-            Vector3 center = new Vector3(roomMinX.position.x + width / 2f, roomMinY.position.y + height / 2f, 0f);
-
-            Gizmos.DrawWireCube(center, new Vector3(width, height, 0f));
-        }
-
-        // 2. 공격 피격 판정 범위 (빨간색 사각형)
-        // 에디터 모드에서는 SpriteRenderer의 상태로, 플레이 중일 때는 스크립트의 방향 값으로 기준을 잡습니다.
         float direction = (sr != null && sr.flipX) ? 1f : -1f;
         if (Application.isPlaying) direction = isFacingLeft ? 1f : -1f;
 
-        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(hitOffset.x * direction, hitOffset.y);
+        Vector2 finalSlashPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slashHitOffset.y); Gizmos.color = new Color(1f, 0f, 0f, 0.5f); Gizmos.DrawWireCube(finalSlashPos, new Vector3(slashHitSize.x, slashHitSize.y, 0f));
+        Vector2 finalSlamPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y); Gizmos.color = new Color(0f, 0.5f, 1f, 0.5f); Gizmos.DrawWireCube(finalSlamPos, new Vector3(slamHitSize.x, slamHitSize.y, 0f));
 
-        Gizmos.color = new Color(1f, 0f, 0f, 0.5f); // 약간 투명한 빨간색
-        // DrawWireSphere 대신 DrawWireCube를 사용합니다.
-        Gizmos.DrawWireCube(finalHitPos, new Vector3(hitSize.x, hitSize.y, 0f));
+        Gizmos.color = Color.magenta;
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        if (Application.isPlaying && activeLasers.Count > 0)
+        {
+            for (int i = activeLasers.Count - 1; i >= 0; i--)
+            {
+                if (i >= activeLasers.Count) continue;
+                var lz = activeLasers[i];
+
+                Matrix4x4 oldMatrix = Gizmos.matrix;
+                Gizmos.matrix = Matrix4x4.TRS(lz.pos, Quaternion.Euler(0, 0, lz.angle), Vector3.one);
+
+                if (lz.isFiring) Gizmos.color = new Color(1f, 0f, 0f, 0.8f);
+                else Gizmos.color = new Color(1f, 0.9f, 0f, 0.4f);
+
+                Gizmos.DrawWireCube(new Vector3(lz.length / 2f, 0f, 0f), new Vector3(lz.length, autoLaserThickness, 0f));
+                Gizmos.color = Color.red;
+                Gizmos.DrawSphere(Vector3.zero, 0.3f);
+
+                Gizmos.matrix = oldMatrix;
+            }
+        }
     }
 }

@@ -127,8 +127,25 @@ MonoBehaviour:
   moveSpeed: 3
   attackRange: 2
   attackCooldown: 3
-  hitSize: {x: 1.8, y: 0.88}
-  hitOffset: {x: 0.86, y: 0.99}
+  slashDamage: 20
+  slashHitSize: {x: 2.25, y: 1}
+  slashHitOffset: {x: 1.46, y: 0.89}
+  slamDamage: 35
+  slamHitSize: {x: 0.88, y: 1.74}
+  slamHitOffset: {x: 0.73, y: 0.83}
+  waveCooldown: 8
+  waveDamage: 25
+  shockwaveSpeed: 7
+  shockwavePrefab: {fileID: 0}
+  waveSpawnYOffset: -1
+  laserDamage: 30
+  laserBarrageCooldown: 12
+  laserBarrageDuration: 5
+  laserSpawnInterval: 0.5
+  lasersPerSpawn: 1
+  laserWarningTime: 1
+  laserWarningPrefab: {fileID: 0}
+  laserFirePrefab: {fileID: 0}
   playerLayer:
     serializedVersion: 2
     m_Bits: 256
@@ -260,6 +277,12 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 0
     Name: doSlash
+  - Type: 9
+    SynchronizeType: 0
+    Name: doSlam
+  - Type: 9
+    SynchronizeType: 0
+    Name: doWaveSlam
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0
