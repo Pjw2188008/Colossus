@@ -170,6 +170,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5538107094300672416, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: sceneViewId
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5538107094300672416, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: ObservedComponents.Array.size
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8478502465763108097, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: m_Name
       value: boss3

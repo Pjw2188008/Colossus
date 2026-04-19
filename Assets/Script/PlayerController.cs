@@ -645,7 +645,6 @@ public class PlayerController : MonoBehaviourPun
             BossArmController arm = enemy.GetComponent<BossArmController>();
             if (arm != null) arm.TakeDamage(iaijutsuDamage);
 
-            // [추가된 부분] 그림자 발도 시 보스 본체 타격
             BossBehavior boss = enemy.GetComponent<BossBehavior>();
             if (boss != null) boss.TakeDamage(iaijutsuDamage);
         }
@@ -1070,6 +1069,7 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ⭐ [수정된 핵심 코드] 구속 스킬 동기화 처리
     [PunRPC]
     void SyncShadowBind(int targetViewID, float duration, Vector3 exactPos)
     {
@@ -1098,6 +1098,10 @@ public class PlayerController : MonoBehaviourPun
                     bm.BindBossArm(isLeft, duration);
                 }
             }
+
+            // 💡 보스 본체에도 구속(Bind) 명령 전달
+            BossBehavior boss = targetPV.GetComponent<BossBehavior>();
+            if (boss != null) boss.ApplyBind(duration, exactPos);
         }
     }
 
@@ -1374,7 +1378,6 @@ public class PlayerController : MonoBehaviourPun
                     BossArmController arm = enemy.GetComponent<BossArmController>();
                     if (arm != null) arm.TakeDamage(attackDamage);
 
-                    // [추가된 부분] 일반 검 공격 시 보스 본체 타격
                     BossBehavior boss = enemy.GetComponent<BossBehavior>();
                     if (boss != null) boss.TakeDamage(attackDamage);
 

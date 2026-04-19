@@ -112,6 +112,8 @@ MonoBehaviour:
   - RPC_DisableTrigger
   - RPC_FlipBoss
   - RPC_TriggerSlash
+  - SyncChangeState
+  - SyncFlip
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

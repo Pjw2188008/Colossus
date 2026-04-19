@@ -1,10 +1,12 @@
 using UnityEngine;
+using Photon.Pun;
+using System.Collections; // 구속 코루틴을 사용하기 위해 추가
 
-public class BossBehavior : MonoBehaviour
+public class BossBehavior : MonoBehaviourPun
 {
     [Header("체력 설정")]
-    public int maxHp = 100; // 보스의 최대 체력
-    private int currentHp; // 보스의 현재 체력
+    public int maxHp = 100;
+    private int currentHp;
 
     [Header("이동 설정")]
     public float moveSpeed = 3f;
@@ -13,11 +15,10 @@ public class BossBehavior : MonoBehaviour
     [Header("대기 설정")]
     public float idleDuration = 2f;
 
-    [Header("애니메이션 이름 (유니티 인스펙터 창에서도 꼭 확인하세요!)")]
+    [Header("애니메이션 이름")]
     public string walkAnimName = "boss3_run";
     public string idleAnimName = "boss3_Idle";
 
-    // 보스의 현재 상태 (대기, 걷기, 죽음)
     private enum BossState { Idle, Patrol, Dead }
     private BossState currentState;
 
@@ -25,24 +26,31 @@ public class BossBehavior : MonoBehaviour
     private bool isMovingRight = true;
     private float idleTimer = 0f;
 
+    // ? 구속 상태를 확인할 변수 추가
+    private bool isBound = false;
+
     private Animator animator;
 
     void Start()
     {
-        // 시작할 때 체력을 꽉 채워줍니다.
         currentHp = maxHp;
-
         startPosX = transform.position.x;
         animator = GetComponentInChildren<Animator>();
 
-        // 처음에 무조건 걷기 상태로 시작
-        ChangeState(BossState.Patrol);
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+        {
+            ChangeState(BossState.Patrol);
+        }
     }
 
     void Update()
     {
-        // 보스가 죽었으면 업데이트 로직을 실행하지 않음
         if (currentState == BossState.Dead) return;
+
+        // ? 구속(Bind) 상태일 때는 이동이나 타이머 로직이 완전히 멈춥니다!
+        if (isBound) return;
+
+        if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
         if (currentState == BossState.Patrol)
         {
@@ -86,7 +94,20 @@ public class BossBehavior : MonoBehaviour
 
     private void ChangeState(BossState newState)
     {
-        currentState = newState;
+        if (PhotonNetwork.IsConnected)
+        {
+            photonView.RPC("SyncChangeState", RpcTarget.All, (int)newState);
+        }
+        else
+        {
+            SyncChangeState((int)newState);
+        }
+    }
+
+    [PunRPC]
+    private void SyncChangeState(int stateIndex)
+    {
+        currentState = (BossState)stateIndex;
 
         if (animator != null && currentState != BossState.Dead)
         {
@@ -104,6 +125,19 @@ public class BossBehavior : MonoBehaviour
 
     private void Flip()
     {
+        if (PhotonNetwork.IsConnected)
+        {
+            photonView.RPC("SyncFlip", RpcTarget.All);
+        }
+        else
+        {
+            SyncFlip();
+        }
+    }
+
+    [PunRPC]
+    private void SyncFlip()
+    {
         isMovingRight = !isMovingRight;
 
         if (isMovingRight)
@@ -117,23 +151,60 @@ public class BossBehavior : MonoBehaviour
     }
 
     // ==========================================
-    // 체력 및 피격 관련 함수 (외부에서 호출 가능)
+    // ?? 구속(Bind) 및 피격 관련 함수 모음
     // ==========================================
 
     /// <summary>
-    /// 플레이어의 공격(총알, 칼 등)이 닿았을 때 다른 스크립트에서 이 함수를 호출해주세요.
-    /// 예시: bossBehavior.TakeDamage(10);
+    /// 플레이어의 그림자 구속 스킬이 맞았을 때 호출됩니다.
+    /// PlayerController의 SyncShadowBind에서 전 플레이어의 화면에 동시에 실행합니다.
     /// </summary>
-    /// <param name="damage">입을 데미지 양</param>
+    public void ApplyBind(float duration, Vector3 exactPos)
+    {
+        if (currentState == BossState.Dead) return;
+
+        // 원한다면 exactPos (스킬 적중 위치 중앙)로 보스를 살짝 당겨오는 연출을 추가할 수 있습니다.
+        // transform.position = exactPos; 
+
+        StartCoroutine(BindRoutine(duration));
+    }
+
+    private IEnumerator BindRoutine(float duration)
+    {
+        isBound = true;
+
+        // 애니메이션 재생 속도를 0으로 만들어 멈춘 것 같은 "얼음" 연출을 만듭니다.
+        if (animator != null) animator.speed = 0f;
+
+        yield return new WaitForSeconds(duration);
+
+        isBound = false;
+
+        // 구속 시간이 끝나면 애니메이션 속도를 다시 원래대로 되돌립니다.
+        if (animator != null) animator.speed = 1f;
+    }
+
     public void TakeDamage(int damage)
     {
-        // 이미 죽었다면 데미지를 받지 않음
+        if (currentState == BossState.Dead) return;
+
+        if (PhotonNetwork.IsConnected)
+        {
+            photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
+        }
+        else
+        {
+            SyncTakeDamage(damage);
+        }
+    }
+
+    [PunRPC]
+    private void SyncTakeDamage(int damage)
+    {
         if (currentState == BossState.Dead) return;
 
         currentHp -= damage;
         Debug.Log($"보스가 데미지를 입었습니다! 현재 체력: {currentHp}/{maxHp}");
 
-        // 체력이 0 이하로 떨어졌는지 확인
         if (currentHp <= 0)
         {
             Die();
@@ -144,15 +215,28 @@ public class BossBehavior : MonoBehaviour
     {
         Debug.Log("보스가 쓰러졌습니다!");
 
-        // 상태를 죽음으로 변경하여 더 이상 움직이지 않게 함
         currentState = BossState.Dead;
 
-        // 사망 애니메이션이 있다면 여기서 실행하세요 (예: animator.Play("boss_die");)
+        // 보스가 죽었을 때 멈춰있던 애니메이션도 풀어줍니다
+        if (animator != null) animator.speed = 1f;
 
-        // 충돌체(Collider)를 꺼서 시체에 더 이상 맞지 않게 하거나
-        // GetComponent<Collider2D>().enabled = false;
+        Collider2D bossCollider = GetComponent<Collider2D>();
+        if (bossCollider != null)
+        {
+            bossCollider.enabled = false;
+        }
 
-        // 보스 오브젝트를 완전히 삭제하려면 아래 코드 주석을 해제하세요.
-        // Destroy(gameObject, 1f); // 1초 뒤에 삭제
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+        {
+            Invoke("DestroyBossOnNetwork", 1f);
+        }
+    }
+
+    private void DestroyBossOnNetwork()
+    {
+        if (gameObject != null)
+        {
+            PhotonNetwork.Destroy(gameObject);
+        }
     }
 }
