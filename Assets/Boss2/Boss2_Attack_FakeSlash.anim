@@ -21,9 +21,13 @@ AnimationClip:
   - serializedVersion: 2
     curve:
     - time: 0
-      value: {fileID: 1043488190, guid: 6e8e205c8178fa04790529d7a16a8354, type: 3}
+      value: {fileID: 344231437, guid: 6e8e205c8178fa04790529d7a16a8354, type: 3}
+    - time: 0.25
+      value: {fileID: 1166709759, guid: da5abf52a2751944ea6f4cc9f2dcff4a, type: 3}
     - time: 0.5
-      value: {fileID: 771850349, guid: e12d5cb3bc15b354e940147ba58f0e96, type: 3}
+      value: {fileID: 1166709759, guid: da5abf52a2751944ea6f4cc9f2dcff4a, type: 3}
+    - time: 0.75
+      value: {fileID: 1166709759, guid: da5abf52a2751944ea6f4cc9f2dcff4a, type: 3}
     attribute: m_Sprite
     path: 
     classID: 212
@@ -46,14 +50,16 @@ AnimationClip:
       isIntCurve: 0
       isSerializeReferenceCurve: 0
     pptrCurveMapping:
-    - {fileID: 1043488190, guid: 6e8e205c8178fa04790529d7a16a8354, type: 3}
-    - {fileID: 771850349, guid: e12d5cb3bc15b354e940147ba58f0e96, type: 3}
+    - {fileID: 344231437, guid: 6e8e205c8178fa04790529d7a16a8354, type: 3}
+    - {fileID: 1166709759, guid: da5abf52a2751944ea6f4cc9f2dcff4a, type: 3}
+    - {fileID: 1166709759, guid: da5abf52a2751944ea6f4cc9f2dcff4a, type: 3}
+    - {fileID: 1166709759, guid: da5abf52a2751944ea6f4cc9f2dcff4a, type: 3}
   m_AnimationClipSettings:
     serializedVersion: 2
     m_AdditiveReferencePoseClip: {fileID: 0}
     m_AdditiveReferencePoseTime: 0
     m_StartTime: 0
-    m_StopTime: 0.75
+    m_StopTime: 1
     m_OrientationOffsetY: 0
     m_Level: 0
     m_CycleOffset: 0
@@ -72,4 +78,11 @@ AnimationClip:
   m_EulerEditorCurves: []
   m_HasGenericRootTransform: 0
   m_HasMotionFloatCurves: 0
-  m_Events: []
+  m_Events:
+  - time: 0.75
+    functionName: FireCrossRoomImpact
+    data: 
+    objectReferenceParameter: {fileID: 0}
+    floatParameter: 0
+    intParameter: 0
+    messageOptions: 0

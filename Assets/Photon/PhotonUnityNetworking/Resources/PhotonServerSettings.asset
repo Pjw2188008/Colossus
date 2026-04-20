@@ -120,6 +120,14 @@ MonoBehaviour:
   - RPC_LaserWarning
   - RPC_SpawnSingleLaser
   - RPC_TriggerWaveSlam
+  - RPC_DoFakeSlam
+  - RPC_DoFakeSlash
+  - RPC_DoNormalSlam
+  - RPC_DoNormalSlash
+  - RPC_DoSlamImpact
+  - RPC_DoSlashImpact
+  - RPC_StartFakeSlam
+  - RPC_StartFakeSlash
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

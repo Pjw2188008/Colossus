@@ -2332,6 +2332,30 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[0].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[1].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[2].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[3].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[4].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[5].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3324294666428322540, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: sceneViewId
       value: 44
@@ -2357,12 +2381,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1865728727}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: fakeChance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserCount
       value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserDamage
       value: 15
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: waveCooldown
+      value: 900
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: lasersPerSpawn
@@ -12533,6 +12565,30 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[0].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[1].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[2].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[3].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[4].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5681927917102714054, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_SynchronizeParameters.Array.data[5].SynchronizeType
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3324294666428322540, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: sceneViewId
       value: 43
@@ -12558,12 +12614,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1468518007}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: fakeChance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserCount
       value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserDamage
       value: 15
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: waveCooldown
+      value: 900
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserHitSize.x

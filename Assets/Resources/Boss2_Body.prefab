@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 754481561316859431}
   - component: {fileID: -7906427684845506580}
   - component: {fileID: -5681927917102714054}
+  - component: {fileID: 5409886522380300093}
   m_Layer: 0
   m_Name: Boss2_Body
   m_TagString: Untagged
@@ -127,6 +128,8 @@ MonoBehaviour:
   moveSpeed: 3
   attackRange: 2
   attackCooldown: 3
+  lastAttackTime: 0
+  fakeChance: 30
   slashDamage: 20
   slashHitSize: {x: 2.25, y: 1}
   slashHitOffset: {x: 1.46, y: 0.89}
@@ -283,6 +286,30 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 0
     Name: doWaveSlam
+  - Type: 9
+    SynchronizeType: 0
+    Name: doFakeSlash
+  - Type: 9
+    SynchronizeType: 0
+    Name: doFakeSlam
+  - Type: 9
+    SynchronizeType: 0
+    Name: doSlashImpact
+  - Type: 9
+    SynchronizeType: 0
+    Name: doSlamImpact
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0
+--- !u!114 &5409886522380300093
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4597518067796413644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1ba21df66d7bbe40b2112e5ad3b7982, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 

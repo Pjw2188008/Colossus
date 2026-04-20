@@ -11,7 +11,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     [Header("근접 공격 설정 (베기/찍기)")]
     public float attackCooldown = 3.0f;
-    private float lastAttackTime = 0f;
+    public float lastAttackTime = 0f;
+
+    [Header("페이크 기믹 설정 (베기/찍기에만 적용)")]
+    [Range(0, 100)]
+    public int fakeChance = 30;
 
     [Header("1. 가로베기(Slash) 설정")]
     public int slashDamage = 20;
@@ -23,7 +27,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public Vector2 slamHitSize = new Vector2(1.5f, 3f);
     public Vector2 slamHitOffset = new Vector2(1.0f, 0f);
 
-    [Header("3. 파동 내려찍기(Wave Slam) 설정 (독립 쿨타임)")]
+    [Header("3. 파동 내려찍기(Wave Slam) 설정 (독립 쿨타임, 페이크 없음)")]
     public float waveCooldown = 8.0f;
     public int waveDamage = 25;
     public float shockwaveSpeed = 7f;
@@ -46,7 +50,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [Header("피격 판정 레이어")]
     public LayerMask playerLayer;
 
-    [Header("방 범위 설정")]
+    [Header("방 범위 설정 (이 보스가 활동할 방)")]
     public Transform roomMinX;
     public Transform roomMaxX;
     public Transform roomMinY;
@@ -63,8 +67,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     private float autoLaserBaseLength = 1f;
     private float autoLaserThickness = 1f;
 
-    // ⭐ [핵심 추가] 현재 진행 중인 패턴의 '진짜 타겟' 번호를 기억합니다.
-    private int currentTargetId = -1;
+    private int currentFakePattern = -1;
 
     public class LaserGizmoData
     {
@@ -77,8 +80,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     void Awake()
     {
-        anim = GetComponent<Animator>();
-        sr = GetComponent<SpriteRenderer>();
+        anim = GetComponentInChildren<Animator>();
+        sr = GetComponentInChildren<SpriteRenderer>();
 
         if (laserFirePrefab != null)
         {
@@ -110,8 +113,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
             if (anim != null) anim.SetBool("isMoving", false);
 
-            int realTargetId = GetRandomTargetActorNumber();
-            photonView.RPC("RPC_TriggerWaveSlam", RpcTarget.All, realTargetId);
+            photonView.RPC("RPC_TriggerWaveSlam", RpcTarget.All);
             return;
         }
 
@@ -134,7 +136,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                 if (nextPos.x < transform.position.x) isFacingLeft = false;
                 else if (nextPos.x > transform.position.x) isFacingLeft = true;
 
-                sr.flipX = isFacingLeft;
+                if (sr != null) sr.flipX = isFacingLeft;
                 transform.position = nextPos;
 
                 if (anim != null) anim.SetBool("isMoving", true);
@@ -144,7 +146,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                 if (targetPlayer.position.x < transform.position.x) isFacingLeft = false;
                 else if (targetPlayer.position.x > transform.position.x) isFacingLeft = true;
 
-                sr.flipX = isFacingLeft;
+                if (sr != null) sr.flipX = isFacingLeft;
                 if (anim != null) anim.SetBool("isMoving", false);
             }
         }
@@ -154,96 +156,98 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    int GetRandomTargetActorNumber()
-    {
-        int targetId = PhotonNetwork.LocalPlayer.ActorNumber;
-        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-        List<int> playersInRoom = new List<int>();
-
-        if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
-        {
-            foreach (GameObject p in players)
-            {
-                Vector3 pPos = p.transform.position;
-                if (pPos.x >= roomMinX.position.x && pPos.x <= roomMaxX.position.x &&
-                    pPos.y >= roomMinY.position.y && pPos.y <= roomMaxY.position.y)
-                {
-                    PhotonView pView = p.GetComponent<PhotonView>();
-                    if (pView != null) playersInRoom.Add(pView.Owner.ActorNumber);
-                }
-            }
-        }
-
-        if (playersInRoom.Count > 0)
-        {
-            targetId = playersInRoom[Random.Range(0, playersInRoom.Count)];
-        }
-        return targetId;
-    }
-
     void ExecuteRandomAttack()
     {
         lastAttackTime = Time.time;
         if (anim != null) anim.SetBool("isMoving", false);
 
         int randomPattern = Random.Range(0, 2);
-        int realTargetId = GetRandomTargetActorNumber();
+        bool isFake = Random.Range(0, 100) < fakeChance;
 
-        if (randomPattern == 0) photonView.RPC("RPC_TriggerSlash", RpcTarget.All, realTargetId);
-        else photonView.RPC("RPC_TriggerSlam", RpcTarget.All, realTargetId);
+        if (isFake)
+        {
+            Debug.Log($"[방장] [{gameObject.name}] 페이크 당첨! 페이크 애니메이션을 먼저 시작합니다.");
+
+            // ⭐ [유일하게 추가된 코드] 내가 페이크를 치는 동안 다른 보스가 평타를 치지 못하게 쿨타임을 강제로 밀어둡니다.
+            Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+            foreach (Boss2Controller otherBoss in allBosses)
+            {
+                if (otherBoss != this && otherBoss.gameObject.activeInHierarchy)
+                {
+                    otherBoss.lastAttackTime = Time.time + 5.0f;
+                }
+            }
+
+            if (randomPattern == 0) photonView.RPC("RPC_StartFakeSlash", RpcTarget.All);
+            else photonView.RPC("RPC_StartFakeSlam", RpcTarget.All);
+        }
+        else
+        {
+            Debug.Log($"[방장] [{gameObject.name}] 일반 공격 진행");
+            if (randomPattern == 0) photonView.RPC("RPC_DoNormalSlash", RpcTarget.All);
+            else photonView.RPC("RPC_DoNormalSlam", RpcTarget.All);
+        }
+    }
+
+    public void FireCrossRoomImpact()
+    {
+        if (!PhotonNetwork.IsMasterClient) return;
+
+        Debug.Log($"📡 [{gameObject.name}] 애니메이션 이벤트 감지! ➡️ 다른 방 보스에게 즉시 막타를 지시합니다!");
+
+        Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+        foreach (Boss2Controller otherBoss in allBosses)
+        {
+            if (otherBoss != this && otherBoss.gameObject.activeInHierarchy)
+            {
+                // 밀어뒀던 쿨타임을 막타 타이밍에 맞춰 다시 정상화해줍니다.
+                otherBoss.lastAttackTime = Time.time;
+
+                if (currentFakePattern == 0) otherBoss.photonView.RPC("RPC_DoSlashImpact", RpcTarget.All);
+                else if (currentFakePattern == 1) otherBoss.photonView.RPC("RPC_DoSlamImpact", RpcTarget.All);
+            }
+        }
     }
 
     [PunRPC]
-    void RPC_TriggerSlash(int realTargetId)
+    void RPC_StartFakeSlash()
     {
-        if (anim == null) return;
-        currentTargetId = realTargetId; // ⭐ 받은 타겟 번호 저장
-        if (PhotonNetwork.LocalPlayer.ActorNumber == realTargetId) anim.SetTrigger("doSlash");
-        else anim.SetTrigger("doFakeSlash");
+        currentFakePattern = 0;
+        if (anim != null) anim.SetTrigger("doFakeSlash");
     }
 
     [PunRPC]
-    void RPC_TriggerSlam(int realTargetId)
+    void RPC_StartFakeSlam()
     {
-        if (anim == null) return;
-        currentTargetId = realTargetId; // ⭐ 받은 타겟 번호 저장
-        if (PhotonNetwork.LocalPlayer.ActorNumber == realTargetId) anim.SetTrigger("doSlam");
-        else anim.SetTrigger("doFakeSlam");
+        currentFakePattern = 1;
+        if (anim != null) anim.SetTrigger("doFakeSlam");
     }
 
-    [PunRPC]
-    void RPC_TriggerWaveSlam(int realTargetId)
-    {
-        if (anim == null) return;
-        currentTargetId = realTargetId; // ⭐ 받은 타겟 번호 저장
-        if (PhotonNetwork.LocalPlayer.ActorNumber == realTargetId) anim.SetTrigger("doWaveSlam");
-        else anim.SetTrigger("doFakeWaveSlam");
-    }
+    [PunRPC] void RPC_DoNormalSlash() { if (anim != null) anim.SetTrigger("doSlash"); }
+    [PunRPC] void RPC_DoSlashImpact() { if (anim != null) anim.SetTrigger("doSlashImpact"); }
+
+    [PunRPC] void RPC_DoNormalSlam() { if (anim != null) anim.SetTrigger("doSlam"); }
+    [PunRPC] void RPC_DoSlamImpact() { if (anim != null) anim.SetTrigger("doSlamImpact"); }
+
+    [PunRPC] void RPC_TriggerWaveSlam() { if (anim != null) anim.SetTrigger("doWaveSlam"); }
 
     public void SpawnShockwave()
     {
         if (shockwavePrefab == null) return;
         Vector3 spawnPos = transform.position + new Vector3(0f, waveSpawnYOffset, 0f);
 
-        // ⭐ 파동을 소환할 때, 내 클라이언트가 '진짜 타겟'인지 아닌지 판별해서 스크립트에 넘겨줍니다!
-        bool isRealTarget = (PhotonNetwork.LocalPlayer.ActorNumber == currentTargetId);
-
         GameObject waveRight = Instantiate(shockwavePrefab, spawnPos, Quaternion.identity);
         BossShockwave scriptRight = waveRight.GetComponent<BossShockwave>();
-        if (scriptRight != null) scriptRight.Setup(1f, waveDamage, shockwaveSpeed, playerLayer, isRealTarget);
+        if (scriptRight != null) scriptRight.Setup(1f, waveDamage, shockwaveSpeed, playerLayer, PhotonNetwork.IsMasterClient);
 
         GameObject waveLeft = Instantiate(shockwavePrefab, spawnPos, Quaternion.identity);
         BossShockwave scriptLeft = waveLeft.GetComponent<BossShockwave>();
-        if (scriptLeft != null) scriptLeft.Setup(-1f, waveDamage, shockwaveSpeed, playerLayer, isRealTarget);
+        if (scriptLeft != null) scriptLeft.Setup(-1f, waveDamage, shockwaveSpeed, playerLayer, PhotonNetwork.IsMasterClient);
     }
 
-    // ==========================================
-    // ⭐ [수정됨] 데미지 판정 권한 교체 (방장 -> 진짜 타겟 당사자)
-    // ==========================================
     public void CheckHit()
     {
-        // 방장 여부가 아니라, '내가 현재 타겟인가?'로 판정합니다.
-        if (PhotonNetwork.LocalPlayer.ActorNumber != currentTargetId) return;
+        if (!PhotonNetwork.IsMasterClient) return;
 
         float direction = isFacingLeft ? 1f : -1f;
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slashHitOffset.y);
@@ -257,8 +261,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void CheckSlamHit()
     {
-        // 방장 여부가 아니라, '내가 현재 타겟인가?'로 판정합니다.
-        if (PhotonNetwork.LocalPlayer.ActorNumber != currentTargetId) return;
+        if (!PhotonNetwork.IsMasterClient) return;
 
         float direction = isFacingLeft ? 1f : -1f;
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y);
@@ -269,7 +272,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             if (pc != null) pc.TakeDamage(slamDamage);
         }
     }
-    // ==========================================
 
     IEnumerator LaserBarrageMasterRoutine()
     {
@@ -390,6 +392,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info) { if (stream.IsWriting) { bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false; stream.SendNext(isMoving); stream.SendNext(isFacingLeft); } else { bool receivedIsMoving = (bool)stream.ReceiveNext(); if (anim != null) { anim.SetBool("isMoving", receivedIsMoving); } isFacingLeft = (bool)stream.ReceiveNext(); if (sr != null) { sr.flipX = isFacingLeft; } } }
 
+    // ⭐ 기즈모는 기획자님이 주신 코드 그대로 유지했습니다.
     private void OnDrawGizmos()
     {
         if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null) { Gizmos.color = Color.green; float width = roomMaxX.position.x - roomMinX.position.x; float height = roomMaxY.position.y - roomMinY.position.y; Vector3 center = new Vector3(roomMinX.position.x + width / 2f, roomMinY.position.y + height / 2f, 0f); Gizmos.DrawWireCube(center, new Vector3(width, height, 0f)); }
