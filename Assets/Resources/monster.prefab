@@ -173,6 +173,12 @@ MonoBehaviour:
   moveSpeed: 2
   leftPoint: {fileID: 8657285748681028997}
   rightPoint: {fileID: 732944897962176093}
+  autoPatrolRange: 3
+  detectionRange: 3.78
+  chaseSpeed: 3.5
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 256
   isBound: 0
   bindChainsVFXPrefab: {fileID: 887831335968818267, guid: 41f464d512b016c4abe20dd2bdfa8abe, type: 3}
 --- !u!95 &6637616652332315159

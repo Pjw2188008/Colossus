@@ -1,23 +1,29 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using Photon.Pun;
-using System.Collections; // ±¸¼Ó ÄÚ·çÆ¾À» »ç¿ëÇÏ±â À§ÇØ Ãß°¡
+using System.Collections;
 
 public class BossBehavior : MonoBehaviourPun
 {
-    [Header("Ã¼·Â ¼³Á¤")]
+    [Header("ì²´ë ¥ ì„¤ì •")]
     public int maxHp = 100;
     private int currentHp;
 
-    [Header("ÀÌµ¿ ¼³Á¤")]
+    [Header("ì´ë™ ì„¤ì •")]
     public float moveSpeed = 3f;
     public float moveDistance = 5f;
 
-    [Header("´ë±â ¼³Á¤")]
+    [Header("ëŒ€ê¸° ì„¤ì •")]
     public float idleDuration = 2f;
 
-    [Header("¾Ö´Ï¸ŞÀÌ¼Ç ÀÌ¸§")]
+    [Header("ì• ë‹ˆë©”ì´ì…˜ ì´ë¦„")]
     public string walkAnimName = "boss3_run";
     public string idleAnimName = "boss3_Idle";
+
+    // â­ ëª¬ìŠ¤í„° ì†Œí™˜ ì„¤ì •
+    [Header("ëª¬ìŠ¤í„° ì†Œí™˜ ì„¤ì •")]
+    public string monsterPrefabName = "monster"; // Resources í´ë”ì— ìˆëŠ” ëª¬ìŠ¤í„° í”„ë¦¬íŒ¹ ì´ë¦„
+    public float spawnDistance = 1.5f; // ë³´ìŠ¤ ì•ìª½ì— ëª¬ìŠ¤í„°ê°€ ì†Œí™˜ë  ê°„ê²©
+    private bool hasSpawnedMonsters = false; // ì²´ë ¥ì´ ì ˆë°˜ì¼ ë•Œ í•œ ë²ˆë§Œ ì†Œí™˜í•˜ë„ë¡ ì²´í¬í•˜ëŠ” ë³€ìˆ˜
 
     private enum BossState { Idle, Patrol, Dead }
     private BossState currentState;
@@ -26,7 +32,6 @@ public class BossBehavior : MonoBehaviourPun
     private bool isMovingRight = true;
     private float idleTimer = 0f;
 
-    // ? ±¸¼Ó »óÅÂ¸¦ È®ÀÎÇÒ º¯¼ö Ãß°¡
     private bool isBound = false;
 
     private Animator animator;
@@ -47,7 +52,6 @@ public class BossBehavior : MonoBehaviourPun
     {
         if (currentState == BossState.Dead) return;
 
-        // ? ±¸¼Ó(Bind) »óÅÂÀÏ ¶§´Â ÀÌµ¿ÀÌ³ª Å¸ÀÌ¸Ó ·ÎÁ÷ÀÌ ¿ÏÀüÈ÷ ¸ØÃä´Ï´Ù!
         if (isBound) return;
 
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
@@ -151,19 +155,12 @@ public class BossBehavior : MonoBehaviourPun
     }
 
     // ==========================================
-    // ?? ±¸¼Ó(Bind) ¹× ÇÇ°İ °ü·Ã ÇÔ¼ö ¸ğÀ½
+    // ğŸ”— êµ¬ì†(Bind) ë° í”¼ê²© ê´€ë ¨ í•¨ìˆ˜ ëª¨ìŒ
     // ==========================================
 
-    /// <summary>
-    /// ÇÃ·¹ÀÌ¾îÀÇ ±×¸²ÀÚ ±¸¼Ó ½ºÅ³ÀÌ ¸Â¾ÒÀ» ¶§ È£ÃâµË´Ï´Ù.
-    /// PlayerControllerÀÇ SyncShadowBind¿¡¼­ Àü ÇÃ·¹ÀÌ¾îÀÇ È­¸é¿¡ µ¿½Ã¿¡ ½ÇÇàÇÕ´Ï´Ù.
-    /// </summary>
     public void ApplyBind(float duration, Vector3 exactPos)
     {
         if (currentState == BossState.Dead) return;
-
-        // ¿øÇÑ´Ù¸é exactPos (½ºÅ³ ÀûÁß À§Ä¡ Áß¾Ó)·Î º¸½º¸¦ »ìÂ¦ ´ç°Ü¿À´Â ¿¬ÃâÀ» Ãß°¡ÇÒ ¼ö ÀÖ½À´Ï´Ù.
-        // transform.position = exactPos; 
 
         StartCoroutine(BindRoutine(duration));
     }
@@ -172,14 +169,12 @@ public class BossBehavior : MonoBehaviourPun
     {
         isBound = true;
 
-        // ¾Ö´Ï¸ŞÀÌ¼Ç Àç»ı ¼Óµµ¸¦ 0À¸·Î ¸¸µé¾î ¸ØÃá °Í °°Àº "¾óÀ½" ¿¬ÃâÀ» ¸¸µì´Ï´Ù.
         if (animator != null) animator.speed = 0f;
 
         yield return new WaitForSeconds(duration);
 
         isBound = false;
 
-        // ±¸¼Ó ½Ã°£ÀÌ ³¡³ª¸é ¾Ö´Ï¸ŞÀÌ¼Ç ¼Óµµ¸¦ ´Ù½Ã ¿ø·¡´ë·Î µÇµ¹¸³´Ï´Ù.
         if (animator != null) animator.speed = 1f;
     }
 
@@ -203,7 +198,13 @@ public class BossBehavior : MonoBehaviourPun
         if (currentState == BossState.Dead) return;
 
         currentHp -= damage;
-        Debug.Log($"º¸½º°¡ µ¥¹ÌÁö¸¦ ÀÔ¾ú½À´Ï´Ù! ÇöÀç Ã¼·Â: {currentHp}/{maxHp}");
+        Debug.Log($"ë³´ìŠ¤ê°€ ë°ë¯¸ì§€ë¥¼ ì…ì—ˆìŠµë‹ˆë‹¤! í˜„ì¬ ì²´ë ¥: {currentHp}/{maxHp}");
+
+        // â­ ì²´ë ¥ì´ 50% ì´í•˜ê°€ ë˜ì—ˆê³ , ì•„ì§ ëª¬ìŠ¤í„°ë¥¼ ì†Œí™˜í•˜ì§€ ì•Šì•˜ë‹¤ë©´ ì†Œí™˜ ì‹¤í–‰!
+        if (currentHp <= maxHp / 2 && !hasSpawnedMonsters)
+        {
+            SpawnMonsters();
+        }
 
         if (currentHp <= 0)
         {
@@ -211,13 +212,34 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
+    // â­ ëª¬ìŠ¤í„° 3ë§ˆë¦¬ë¥¼ ì†Œí™˜í•˜ëŠ” í•¨ìˆ˜
+    private void SpawnMonsters()
+    {
+        hasSpawnedMonsters = true; // ë‹¤ì‹œ ì†Œí™˜ë˜ì§€ ì•Šë„ë¡ ë½(Lock)ì„ ê²ë‹ˆë‹¤.
+        Debug.Log("ë³´ìŠ¤ ì²´ë ¥ì´ ì ˆë°˜ ì´í•˜ì…ë‹ˆë‹¤! ë¶€í•˜ ëª¬ìŠ¤í„°ë¥¼ ì†Œí™˜í•©ë‹ˆë‹¤.");
+
+        // í¬í†¤ì„ í†µí•´ ëª¬ìŠ¤í„°ë¥¼ ìƒì„±í•˜ëŠ” ê²ƒì€ ì˜¤ì§ ë°©ì¥ë§Œ ìˆ˜í–‰í•©ë‹ˆë‹¤. (ë°©ì¥ì´ ë§Œë“¤ë©´ ë‹¤ë¥¸ ì‚¬ëŒ í™”ë©´ì—ë„ ìë™ìœ¼ë¡œ ìƒì„±ë¨)
+        if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
+
+        // ë³´ìŠ¤ê°€ í˜„ì¬ ë°”ë¼ë³´ê³  ìˆëŠ” ë°©í–¥ (ì˜¤ë¥¸ìª½ì´ë©´ 1, ì™¼ìª½ì´ë©´ -1)
+        float direction = isMovingRight ? 1f : -1f;
+
+        for (int i = 1; i <= 3; i++)
+        {
+            // ë³´ìŠ¤ ì•ìª½ìœ¼ë¡œ ìˆœì°¨ì ìœ¼ë¡œ ê±°ë¦¬ë¥¼ ë„ì›Œì„œ ì†Œí™˜ ìœ„ì¹˜ë¥¼ ì¡ìŠµë‹ˆë‹¤.
+            Vector3 spawnPos = transform.position + new Vector3(direction * (spawnDistance * i), 0f, 0f);
+
+            // ì£¼ì˜: í¬í†¤ ë„¤íŠ¸ì›Œí¬ë¡œ ìƒì„±í•  í”„ë¦¬íŒ¹ì€ ë°˜ë“œì‹œ "Resources" í´ë” ì•ˆì— ìˆì–´ì•¼ í•©ë‹ˆë‹¤!
+            PhotonNetwork.Instantiate(monsterPrefabName, spawnPos, Quaternion.identity);
+        }
+    }
+
     private void Die()
     {
-        Debug.Log("º¸½º°¡ ¾²·¯Á³½À´Ï´Ù!");
+        Debug.Log("ë³´ìŠ¤ê°€ ì“°ëŸ¬ì¡ŒìŠµë‹ˆë‹¤!");
 
         currentState = BossState.Dead;
 
-        // º¸½º°¡ Á×¾úÀ» ¶§ ¸ØÃçÀÖ´ø ¾Ö´Ï¸ŞÀÌ¼Çµµ Ç®¾îÁİ´Ï´Ù
         if (animator != null) animator.speed = 1f;
 
         Collider2D bossCollider = GetComponent<Collider2D>();

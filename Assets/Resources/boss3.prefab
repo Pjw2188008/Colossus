@@ -192,6 +192,8 @@ MonoBehaviour:
   idleDuration: 2
   walkAnimName: boss3_run
   idleAnimName: boss3_Idle
+  monsterPrefabName: monster
+  spawnDistance: 1
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0
