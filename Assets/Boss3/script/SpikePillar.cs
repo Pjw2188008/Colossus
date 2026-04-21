@@ -1,61 +1,87 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using System.Collections;
 
 public class SpikePillar : MonoBehaviour
 {
-    [Header("°¡½Ã ¼³Á¤")]
+    [Header("ê°€ì‹œ ì„¤ì •")]
     public int damage = 20;
-    public float riseSpeed = 15f; // ¼Ú¾Æ¿À¸£´Â ¼Óµµ
-    public float sinkSpeed = 10f; // µé¾î°¡´Â ¼Óµµ
-    public float stayTime = 0.5f; // ¼Ú¾Æ¿À¸¥ »óÅÂ·Î À¯ÁöµÇ´Â ½Ã°£
-    public float riseHeight = 2f; // ¶¥¿¡¼­ ¾ó¸¶³ª ³ôÀÌ ¿Ã¶ó¿ÃÁö
 
-    private Vector3 startPos;
-    private Vector3 targetPos;
+    [Tooltip("ìˆ«ìê°€ í´ìˆ˜ë¡ ë” ë¹ ë¥´ê³  ê°•í•˜ê²Œ ì†Ÿêµ¬ì¹©ë‹ˆë‹¤.")]
+    public float riseSpeed = 15f;
+    [Tooltip("ìˆ«ìê°€ í´ìˆ˜ë¡ ë” ë¹ ë¥´ê²Œ ë•…ìœ¼ë¡œ ë“¤ì–´ê°‘ë‹ˆë‹¤.")]
+    public float sinkSpeed = 12f;
+    [Tooltip("ê°€ì‹œê°€ ë•…ì†ì—ì„œ ì–¼ë§Œí¼ ì˜¬ë¼ì˜¬ì§€ ê²°ì •í•©ë‹ˆë‹¤.")]
+    public float riseHeight = 2.5f;
+
+    private Vector3 startPos;  // ë•…ì† ìœ„ì¹˜
+    private Vector3 targetPos; // ì†Ÿì•„ì˜¤ë¥¸ ìµœì¢… ìœ„ì¹˜
+    private bool isSinking = false;
 
     void Start()
     {
-        startPos = transform.position;
-        // ¸ñÇ¥ À§Ä¡´Â ÇöÀç À§Ä¡¿¡¼­ riseHeight¸¸Å­ À§·Î ¼³Á¤
-        targetPos = startPos + new Vector3(0, riseHeight, 0);
+        // ë³´ìŠ¤ê°€ ì§€ì •í•´ì¤€ í˜„ì¬ ìœ„ì¹˜ë¥¼ ìµœì¢… 'ëª©í‘œ ì§€ì 'ìœ¼ë¡œ ì¡ìŠµë‹ˆë‹¤.
+        targetPos = transform.position;
 
-        // »ı¼ºµÇÀÚ¸¶ÀÚ À§·Î ¼Ú¾Æ¿À¸£´Â ÄÚ·çÆ¾ ½ÃÀÛ
-        StartCoroutine(SpikeRoutine());
+        // ì‹œì‘ ìœ„ì¹˜ëŠ” ëª©í‘œ ì§€ì ì—ì„œ ë†’ì´(riseHeight)ë§Œí¼ ì•„ë˜(ë•…ì†)ë¡œ ì„¤ì •í•©ë‹ˆë‹¤.
+        startPos = targetPos - new Vector3(0, riseHeight, 0);
+
+        // ìƒì„±ë˜ìë§ˆì ë•…ì†ìœ¼ë¡œ ìˆ¨ê¹ë‹ˆë‹¤.
+        transform.position = startPos;
+
+        // ìœ„ë¡œ ì†Ÿì•„ì˜¤ë¥´ëŠ” ì• ë‹ˆë©”ì´ì…˜ ì‹œì‘!
+        StartCoroutine(RiseRoutine());
     }
 
-    IEnumerator SpikeRoutine()
+    IEnumerator RiseRoutine()
     {
-        // 1. À§·Î ¼Ú¾Æ¿À¸£±â
-        while (Vector3.Distance(transform.position, targetPos) > 0.01f)
+        // Vector3.Lerpë¥¼ ì‚¬ìš©í•˜ë©´ ì²˜ìŒì—” ì—„ì²­ ë¹ ë¥´ê³ , ëì—ì„œ ë¶€ë“œëŸ½ê²Œ ë©ˆì¶”ëŠ” ì—­ë™ì ì¸ ëŠë‚Œì„ ì¤ë‹ˆë‹¤.
+        while (Vector3.Distance(transform.position, targetPos) > 0.05f && !isSinking)
         {
-            transform.position = Vector3.MoveTowards(transform.position, targetPos, riseSpeed * Time.deltaTime);
+            transform.position = Vector3.Lerp(transform.position, targetPos, riseSpeed * Time.deltaTime);
             yield return null;
         }
 
-        // 2. ±× »óÅÂ·Î ´ë±â (µ¥¹ÌÁö ÁÖ´Â ½Ã°£)
-        yield return new WaitForSeconds(stayTime);
+        // ë‹¤ ì˜¬ë¼ì˜¤ë©´ ì˜¤ì°¨ ì—†ì´ ìœ„ì¹˜ë¥¼ ë”± ë§ì¶¥ë‹ˆë‹¤.
+        if (!isSinking) transform.position = targetPos;
+    }
 
-        // 3. ´Ù½Ã ¶¥À¸·Î µé¾î°¡±â
-        while (Vector3.Distance(transform.position, startPos) > 0.01f)
+    // â­ ë³´ìŠ¤ê°€ "ì´ì œ ì—†ì–´ì ¸!" í•  ë•Œ ë¶€ë¥´ëŠ” í•¨ìˆ˜
+    public void SinkAndDestroy()
+    {
+        if (!isSinking)
         {
-            transform.position = Vector3.MoveTowards(transform.position, startPos, sinkSpeed * Time.deltaTime);
+            isSinking = true;
+            StartCoroutine(SinkRoutine());
+        }
+    }
+
+    IEnumerator SinkRoutine()
+    {
+        // ë“¤ì–´ê°ˆ ë•ŒëŠ” ë‹¿ì•„ë„ ì•ˆ ì•„í”„ê²Œ ì½œë¼ì´ë”ë¥¼ ë•ë‹ˆë‹¤.
+        Collider2D col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+
+        // ë‹¤ì‹œ ë•…ì†(startPos)ìœ¼ë¡œ ì‘¥ ë“¤ì–´ê°‘ë‹ˆë‹¤.
+        while (Vector3.Distance(transform.position, startPos) > 0.05f)
+        {
+            transform.position = Vector3.Lerp(transform.position, startPos, sinkSpeed * Time.deltaTime);
             yield return null;
         }
 
-        // 4. ¿ÏÀüÈ÷ µé¾î°¡¸é ¿ÀºêÁ§Æ® »èÁ¦
+        // ì™„ì „íˆ ë•…ì†ìœ¼ë¡œ ë“¤ì–´ê°€ë©´ í”ì  ì—†ì´ ì‚­ì œ!
         Destroy(gameObject);
     }
 
     void OnTriggerEnter2D(Collider2D collision)
     {
-        // ÇÃ·¹ÀÌ¾î¿¡ ´ê¾ÒÀ» ¶§ µ¥¹ÌÁö ÁÖ±â
         PlayerController player = collision.GetComponent<PlayerController>();
         if (player != null && !player.isDead)
         {
             player.TakeDamage(damage);
 
-            // µ¥¹ÌÁö´Â ÇÑ ¹ø¸¸ ÁÖµµ·Ï Äİ¶óÀÌ´õ¸¦ ²ü´Ï´Ù.
-            GetComponent<Collider2D>().enabled = false;
+            // ë°ë¯¸ì§€ëŠ” í•œ ë²ˆë§Œ ì£¼ë„ë¡ ì½œë¼ì´ë”ë¥¼ ë•ë‹ˆë‹¤.
+            Collider2D col = GetComponent<Collider2D>();
+            if (col != null) col.enabled = false;
         }
     }
 }

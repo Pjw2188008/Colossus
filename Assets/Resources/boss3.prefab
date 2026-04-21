@@ -188,12 +188,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHp: 100
   moveSpeed: 1.5
-  moveDistance: 5
   idleDuration: 2
+  roomCenter: {fileID: 0}
+  roomSize: {x: 19.3, y: 10}
+  chaseSpeed: 5
+  attackRange: 2
   walkAnimName: boss3_run
   idleAnimName: boss3_Idle
+  attackAnimName: boss3_Attack
   monsterPrefabName: monster
-  spawnDistance: 1
+  spawnDistance: 2
+  spikePrefab: {fileID: 2008907233044905367, guid: 6b0092651c4445f4e856a2ad888f54cd, type: 3}
+  attackCooldown: 3
+  spikeCount: 16
+  spikeSpacing: 0.7
+  waveDelay: 0.15
+  playerLayer:
+    serializedVersion: 2
+    m_Bits: 0
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0

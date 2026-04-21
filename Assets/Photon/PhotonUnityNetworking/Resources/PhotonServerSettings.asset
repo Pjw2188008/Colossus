@@ -136,6 +136,8 @@ MonoBehaviour:
   - RPC_StartGimmickPrep
   - RPC_DoCombo
   - RPC_Teleport
+  - SyncSpikeWave
+  - ShootTowards
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
