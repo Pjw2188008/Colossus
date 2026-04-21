@@ -126,7 +126,15 @@ public class LightSword : MonoBehaviour
 
         if (isMine)
         {
-            // [추가된 부분] 횡스크롤 보스 본체 타격
+            // ⭐ [추가된 부분] 신규 보스(Boss2Controller) 타격 판정
+            Boss2Controller boss2 = collision.GetComponent<Boss2Controller>();
+            if (boss2 != null)
+            {
+                ApplyDamageEffect(collision.gameObject.name, boss2.TakeDamage);
+                return;
+            }
+
+            // 기존 횡스크롤 보스 본체 타격
             BossBehavior boss = collision.GetComponent<BossBehavior>();
             if (boss != null)
             {
@@ -171,10 +179,10 @@ public class LightSword : MonoBehaviour
         }
         else
         {
-            // 남이 쏜 검이라도 적(보스 포함)에게 닿으면 파괴 연출
-            if (collision.GetComponent<BossBehavior>() || collision.GetComponent<PhaseCrystal>() ||
-                collision.GetComponent<BossArmController>() || collision.GetComponent<DummyEnemy>() ||
-                collision.GetComponent<SimpleMonster>())
+            // ⭐ 남이 쏜 검이라도 적(신규 보스 포함)에게 닿으면 파괴 연출
+            if (collision.GetComponent<Boss2Controller>() || collision.GetComponent<BossBehavior>() ||
+                collision.GetComponent<PhaseCrystal>() || collision.GetComponent<BossArmController>() ||
+                collision.GetComponent<DummyEnemy>() || collision.GetComponent<SimpleMonster>())
             {
                 Destroy(gameObject);
             }

@@ -5,6 +5,11 @@ using System.Collections.Generic;
 
 public class Boss2Controller : MonoBehaviourPun, IPunObservable
 {
+    [Header("보스 체력 설정")]
+    public int maxHp = 1000;
+    public int currentHp;
+    public bool isDead = false;
+
     [Header("보스 이동 설정")]
     public float moveSpeed = 3f;
     public float attackRange = 2f;
@@ -52,9 +57,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public int bladeCount = 3;
     public float bladeInterval = 0.4f;
     public float bladeSpawnDistance = 12f;
-
-    // ⭐ [추가됨] 칼날이 꽂히고 부서질 바닥 레이어
-    [Tooltip("칼이 닿으면 파괴될 맵의 바닥(Ground) 레이어를 지정하세요.")]
     public LayerMask groundLayer;
 
     [Header("레이저 시각 효과 (VFX)")]
@@ -83,6 +85,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     private int currentFakePattern = -1;
 
+    // ⭐ 바인드(구속) 상태 체크용 변수
+    private bool isBinded = false;
+
     public class LaserGizmoData
     {
         public Vector3 pos;
@@ -96,6 +101,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         anim = GetComponentInChildren<Animator>();
         sr = GetComponentInChildren<SpriteRenderer>();
+
+        currentHp = maxHp;
 
         if (laserFirePrefab != null)
         {
@@ -112,6 +119,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     void Update()
     {
         if (!PhotonNetwork.IsMasterClient) return;
+
+        if (isDead) return;
+
+        // ⭐ 보스가 묶여있으면(isBinded) 타이머 계산과 이동 등 모든 Update 로직을 강제 중지합니다.
+        if (isBinded) return;
 
         FindTargetInMyRoom();
 
@@ -182,6 +194,101 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
+    // ==========================================
+    // ⭐ [신규 추가] 보스 바인드(그림자 구속) 로직
+    // ==========================================
+    public void ApplyBind(float duration, Vector3 bindPos)
+    {
+        if (isDead) return;
+        // 모든 클라이언트의 보스에게 바인드 명령을 내립니다.
+        photonView.RPC("RPC_ApplyBind", RpcTarget.All, duration);
+    }
+
+    [PunRPC]
+    void RPC_ApplyBind(float duration)
+    {
+        if (isDead) return;
+        StartCoroutine(BindRoutine(duration));
+    }
+
+    IEnumerator BindRoutine(float duration)
+    {
+        Debug.Log($"⛓️ [{gameObject.name}] 그림자 구속 당함! ({duration}초)");
+        isBinded = true; // Update 루프의 행동을 멈춥니다.
+
+        // 1. 공격 쿨타임들을 구속된 시간만큼 밀어버립니다. (구속이 풀리자마자 바로 때리는 것 방지)
+        lastAttackTime += duration;
+        lastBladeTime += duration;
+        lastWaveTime += duration;
+        lastLaserBarrageTime += duration;
+
+        // 2. 보스의 움직임 애니메이션을 멈춥니다.
+        if (anim != null) anim.SetBool("isMoving", false);
+
+        // 3. 구속된 시각적 효과 (보라색)
+        Color originalColor = sr != null ? sr.color : Color.white;
+        if (sr != null) sr.color = new Color(0.6f, 0.2f, 1f, 1f); // 보라색으로 변경
+
+        yield return new WaitForSeconds(duration);
+
+        // 4. 구속 해제
+        isBinded = false;
+        if (sr != null) sr.color = originalColor; // 원래 색으로 복구
+        Debug.Log($"⛓️ [{gameObject.name}] 구속 해제!");
+    }
+    // ==========================================
+
+    public void TakeDamage(int damage)
+    {
+        if (isDead) return;
+        photonView.RPC("RPC_TakeDamage", RpcTarget.All, damage);
+    }
+
+    [PunRPC]
+    void RPC_TakeDamage(int damage)
+    {
+        if (isDead) return;
+
+        currentHp -= damage;
+        Debug.Log($"🩸 [{gameObject.name}] 피격! 남은 체력: {currentHp} / {maxHp}");
+
+        // 바인드 중에는 원래 보라색을 유지하기 위해 피격 번쩍임을 끕니다.
+        if (!isBinded) StartCoroutine(HitFlashRoutine());
+
+        // TODO: UI 체력바 업데이트
+
+        if (currentHp <= 0)
+        {
+            currentHp = 0;
+            Die();
+        }
+    }
+
+    IEnumerator HitFlashRoutine()
+    {
+        if (sr != null)
+        {
+            Color origColor = sr.color;
+            sr.color = new Color(1f, 0.3f, 0.3f);
+            yield return new WaitForSeconds(0.1f);
+            sr.color = origColor;
+        }
+    }
+
+    void Die()
+    {
+        isDead = true;
+        Debug.Log($"💀 [{gameObject.name}] 사망했습니다!");
+
+        if (anim != null) anim.SetTrigger("doDie");
+
+        StopAllCoroutines();
+        isLaserBarraging = false;
+
+        Collider2D coll = GetComponent<Collider2D>();
+        if (coll != null) coll.enabled = false;
+    }
+
     void ExecuteRandomAttack()
     {
         lastAttackTime = Time.time;
@@ -233,9 +340,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ==========================================
-    // ⭐ 랜덤 각도 칼날 비 관련 로직
-    // ==========================================
     [PunRPC]
     void RPC_TriggerBladeRain()
     {
@@ -287,11 +391,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (script != null)
         {
-            // ⭐ [수정됨] groundLayer 정보도 함께 넘겨주도록 수정했습니다!
             script.Setup(bladeDamage, bladeSpeed, playerLayer, groundLayer, PhotonNetwork.IsMasterClient, angle);
         }
     }
-    // ==========================================
 
     [PunRPC]
     void RPC_StartFakeSlash()
@@ -490,7 +592,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         Gizmos.DrawWireSphere(transform.position, attackRange);
 
         Gizmos.color = Color.yellow;
-
         float[] gizmoAngles = { -45f, -60f, -90f, -120f, -135f };
         foreach (float angle in gizmoAngles)
         {

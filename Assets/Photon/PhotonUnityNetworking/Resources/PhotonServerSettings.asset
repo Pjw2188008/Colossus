@@ -130,6 +130,7 @@ MonoBehaviour:
   - RPC_StartFakeSlash
   - RPC_SpawnBlade
   - RPC_TriggerBladeRain
+  - RPC_TakeDamage
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

@@ -2364,6 +2364,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Boss2_Body (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 4597518067796413644, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_Layer
+      value: 12
+      objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: roomMaxX
       value: 
@@ -2398,7 +2402,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveCooldown
-      value: 900
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: lasersPerSpawn
@@ -5386,7 +5390,7 @@ Transform:
   m_GameObject: {fileID: 964308853}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -10.2, y: 7.5, z: 0}
+  m_LocalPosition: {x: 146.1, y: 24.2, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8885,7 +8889,7 @@ Transform:
   m_GameObject: {fileID: 1593308853}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 2.2, y: 7, z: 0}
+  m_LocalPosition: {x: 149.3, y: 24, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -12670,6 +12674,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Boss2_Body
       objectReference: {fileID: 0}
+    - target: {fileID: 4597518067796413644, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: m_Layer
+      value: 12
+      objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: roomMaxX
       value: 
@@ -12704,7 +12712,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveCooldown
-      value: 900
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserHitSize.x
