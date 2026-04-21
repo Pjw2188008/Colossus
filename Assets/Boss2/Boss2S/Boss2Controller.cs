@@ -43,6 +43,20 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public int lasersPerSpawn = 1;
     public float laserWarningTime = 1.0f;
 
+    [Header("5. 랜덤 칼날 비(Blade Rain) 설정 (독립 쿨타임)")]
+    public float bladeCooldown = 15.0f;
+    private float lastBladeTime = 0f;
+    public GameObject bladePrefab;
+    public int bladeDamage = 20;
+    public float bladeSpeed = 20f;
+    public int bladeCount = 3;
+    public float bladeInterval = 0.4f;
+    public float bladeSpawnDistance = 12f;
+
+    // ⭐ [추가됨] 칼날이 꽂히고 부서질 바닥 레이어
+    [Tooltip("칼이 닿으면 파괴될 맵의 바닥(Ground) 레이어를 지정하세요.")]
+    public LayerMask groundLayer;
+
     [Header("레이저 시각 효과 (VFX)")]
     public GameObject laserWarningPrefab;
     public GameObject laserFirePrefab;
@@ -104,6 +118,18 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         if (Time.time >= lastLaserBarrageTime + laserBarrageCooldown && !isLaserBarraging)
         {
             StartCoroutine(LaserBarrageMasterRoutine());
+        }
+
+        if (Time.time >= lastBladeTime + bladeCooldown)
+        {
+            lastBladeTime = Time.time;
+            lastAttackTime = Time.time;
+
+            if (anim != null) anim.SetBool("isMoving", false);
+
+            Debug.Log($"🗡️ [{gameObject.name}] 칼날 비 패턴 시작!");
+            photonView.RPC("RPC_TriggerBladeRain", RpcTarget.All);
+            return;
         }
 
         if (Time.time >= lastWaveTime + waveCooldown)
@@ -168,7 +194,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         {
             Debug.Log($"[방장] [{gameObject.name}] 페이크 당첨! 페이크 애니메이션을 먼저 시작합니다.");
 
-            // ⭐ [유일하게 추가된 코드] 내가 페이크를 치는 동안 다른 보스가 평타를 치지 못하게 쿨타임을 강제로 밀어둡니다.
             Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
             foreach (Boss2Controller otherBoss in allBosses)
             {
@@ -200,7 +225,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         {
             if (otherBoss != this && otherBoss.gameObject.activeInHierarchy)
             {
-                // 밀어뒀던 쿨타임을 막타 타이밍에 맞춰 다시 정상화해줍니다.
                 otherBoss.lastAttackTime = Time.time;
 
                 if (currentFakePattern == 0) otherBoss.photonView.RPC("RPC_DoSlashImpact", RpcTarget.All);
@@ -208,6 +232,66 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             }
         }
     }
+
+    // ==========================================
+    // ⭐ 랜덤 각도 칼날 비 관련 로직
+    // ==========================================
+    [PunRPC]
+    void RPC_TriggerBladeRain()
+    {
+        if (anim != null) anim.SetTrigger("doBladeRain");
+    }
+
+    public void CastBladeRain()
+    {
+        if (!PhotonNetwork.IsMasterClient) return;
+
+        Debug.Log($"📡 [{gameObject.name}] 랜덤 방향 칼날 비 소환 시작!");
+        StartCoroutine(BladeRainRoutine());
+    }
+
+    IEnumerator BladeRainRoutine()
+    {
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+
+        float[] possibleAngles = { -45f, -60f, -90f, -120f, -135f };
+
+        for (int i = 0; i < bladeCount; i++)
+        {
+            foreach (GameObject p in players)
+            {
+                if (p != null)
+                {
+                    float randomAngle = possibleAngles[Random.Range(0, possibleAngles.Length)];
+
+                    float reverseAngle = randomAngle + 180f;
+                    float dirX = Mathf.Cos(reverseAngle * Mathf.Deg2Rad);
+                    float dirY = Mathf.Sin(reverseAngle * Mathf.Deg2Rad);
+
+                    Vector3 spawnPos = p.transform.position + new Vector3(dirX, dirY, 0f).normalized * bladeSpawnDistance;
+
+                    photonView.RPC("RPC_SpawnBlade", RpcTarget.All, spawnPos, randomAngle);
+                }
+            }
+            yield return new WaitForSeconds(bladeInterval);
+        }
+    }
+
+    [PunRPC]
+    void RPC_SpawnBlade(Vector3 pos, float angle)
+    {
+        if (bladePrefab == null) return;
+
+        GameObject blade = Instantiate(bladePrefab, pos, Quaternion.identity);
+        BossBlade script = blade.GetComponent<BossBlade>();
+
+        if (script != null)
+        {
+            // ⭐ [수정됨] groundLayer 정보도 함께 넘겨주도록 수정했습니다!
+            script.Setup(bladeDamage, bladeSpeed, playerLayer, groundLayer, PhotonNetwork.IsMasterClient, angle);
+        }
+    }
+    // ==========================================
 
     [PunRPC]
     void RPC_StartFakeSlash()
@@ -392,7 +476,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info) { if (stream.IsWriting) { bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false; stream.SendNext(isMoving); stream.SendNext(isFacingLeft); } else { bool receivedIsMoving = (bool)stream.ReceiveNext(); if (anim != null) { anim.SetBool("isMoving", receivedIsMoving); } isFacingLeft = (bool)stream.ReceiveNext(); if (sr != null) { sr.flipX = isFacingLeft; } } }
 
-    // ⭐ 기즈모는 기획자님이 주신 코드 그대로 유지했습니다.
     private void OnDrawGizmos()
     {
         if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null) { Gizmos.color = Color.green; float width = roomMaxX.position.x - roomMinX.position.x; float height = roomMaxY.position.y - roomMinY.position.y; Vector3 center = new Vector3(roomMinX.position.x + width / 2f, roomMinY.position.y + height / 2f, 0f); Gizmos.DrawWireCube(center, new Vector3(width, height, 0f)); }
@@ -405,6 +488,20 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         Gizmos.color = Color.magenta;
         Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        Gizmos.color = Color.yellow;
+
+        float[] gizmoAngles = { -45f, -60f, -90f, -120f, -135f };
+        foreach (float angle in gizmoAngles)
+        {
+            float reverseAngle = angle + 180f;
+            float dirX = Mathf.Cos(reverseAngle * Mathf.Deg2Rad);
+            float dirY = Mathf.Sin(reverseAngle * Mathf.Deg2Rad);
+            Vector3 spawnPos = transform.position + new Vector3(dirX, dirY, 0f).normalized * bladeSpawnDistance;
+
+            Gizmos.DrawLine(transform.position, spawnPos);
+            Gizmos.DrawWireSphere(spawnPos, 0.2f);
+        }
 
         if (Application.isPlaying && activeLasers.Count > 0)
         {

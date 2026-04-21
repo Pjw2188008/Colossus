@@ -2389,6 +2389,10 @@ PrefabInstance:
       value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: bladePrefab
+      value: 
+      objectReference: {fileID: 2261982557254115347, guid: c462f1aac1c46e648b8a037459087377, type: 3}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserDamage
       value: 15
       objectReference: {fileID: 0}
@@ -2417,12 +2421,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7219358335187063729, guid: d3de3459d53d7864d9da1677740b1459, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: bladeSpawnHeight
+      value: 8.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: slashHitOffset.x
       value: 0.77
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveSpawnYOffset
       value: -0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: groundLayer.m_Bits
+      value: 64
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserSpawnInterval
@@ -12683,6 +12695,10 @@ PrefabInstance:
       value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: bladePrefab
+      value: 
+      objectReference: {fileID: 2261982557254115347, guid: c462f1aac1c46e648b8a037459087377, type: 3}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserDamage
       value: 15
       objectReference: {fileID: 0}
@@ -12715,12 +12731,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7219358335187063729, guid: d3de3459d53d7864d9da1677740b1459, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: bladeSpawnHeight
+      value: 9.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: slashHitOffset.x
       value: 0.78
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveSpawnYOffset
       value: -0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: groundLayer.m_Bits
+      value: 64
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserSpawnInterval

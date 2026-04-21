@@ -128,6 +128,8 @@ MonoBehaviour:
   - RPC_DoSlashImpact
   - RPC_StartFakeSlam
   - RPC_StartFakeSlash
+  - RPC_SpawnBlade
+  - RPC_TriggerBladeRain
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

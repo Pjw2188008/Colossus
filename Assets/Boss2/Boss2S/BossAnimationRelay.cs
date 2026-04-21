@@ -1,4 +1,4 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 
 public class BossAnimationRelay : MonoBehaviour
 {
@@ -6,11 +6,11 @@ public class BossAnimationRelay : MonoBehaviour
 
     void Awake()
     {
-        // °ÔÀÓÀÌ ½ÃÀÛµÉ ¶§, ³» ºÎ¸ğ ¿ÀºêÁ§Æ®¿¡ ÀÖ´Â Boss2Controller¸¦ Ã£¾Æ¼­ ±â¾ïÇØµÓ´Ï´Ù.
+        // ê²Œì„ì´ ì‹œì‘ë  ë•Œ, ë‚´ ë¶€ëª¨ ì˜¤ë¸Œì íŠ¸ì— ìˆëŠ” Boss2Controllerë¥¼ ì°¾ì•„ì„œ ê¸°ì–µí•´ë‘¡ë‹ˆë‹¤.
         bossController = GetComponentInParent<Boss2Controller>();
     }
 
-    // 1. ÆäÀÌÅ© ¸·Å¸ ¸í·É Åä½º!
+    // 1. í˜ì´í¬ ë§‰íƒ€ ëª…ë ¹ í† ìŠ¤!
     public void FireCrossRoomImpact()
     {
         if (bossController != null)
@@ -19,21 +19,27 @@ public class BossAnimationRelay : MonoBehaviour
         }
     }
 
-    // 2. °¡·Îº£±â µ¥¹ÌÁö ÆÇÁ¤ Åä½º!
+    // 2. ê°€ë¡œë² ê¸° ë°ë¯¸ì§€ íŒì • í† ìŠ¤!
     public void CheckHit()
     {
         if (bossController != null) bossController.CheckHit();
     }
 
-    // 3. ³»·ÁÂï±â µ¥¹ÌÁö ÆÇÁ¤ Åä½º!
+    // 3. ë‚´ë ¤ì°ê¸° ë°ë¯¸ì§€ íŒì • í† ìŠ¤!
     public void CheckSlamHit()
     {
         if (bossController != null) bossController.CheckSlamHit();
     }
 
-    // 4. ÆÄµ¿ ¼ÒÈ¯ Åä½º!
+    // 4. íŒŒë™ ì†Œí™˜ í† ìŠ¤!
     public void SpawnShockwave()
     {
         if (bossController != null) bossController.SpawnShockwave();
+    }
+
+    // 5. â­ [ì¶”ê°€ë¨] ì¹¼ë‚  ë¹„ ë°œì‚¬ ëª…ë ¹ í† ìŠ¤!
+    public void CastBladeRain()
+    {
+        if (bossController != null) bossController.CastBladeRain();
     }
 }
