@@ -397,7 +397,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHealth: 2000
   currentHealth: 0
-  hitCooldownTime: 1
+  hitCooldownTime: 0.5
   isDead: 0
   canUseEnergyBurst: 1
   canUseAnchor: 1
