@@ -454,7 +454,8 @@ public class PlayerController : MonoBehaviourPun
                 bool isHoldingW = Input.GetKey(KeyCode.W) || Input.GetAxisRaw("Vertical") > 0.1f;
                 rb.velocity = new Vector2(rb.velocity.x, isHoldingW ? upJumpPower : jumpPower);
 
-                anim.SetTrigger("doJump");
+                if (anim == null) anim = GetComponent<Animator>();
+                if (anim != null) anim.SetTrigger("doJump");
                 canDoubleJump = true;
             }
 
@@ -496,16 +497,18 @@ public class PlayerController : MonoBehaviourPun
             {
                 if (isAttacking) CancelAttack();
 
+                if (anim == null) anim = GetComponent<Animator>();
+
                 if (isHoldingW)
                 {
                     rb.velocity = new Vector2(rb.velocity.x, upJumpPower);
-                    anim.SetTrigger("doJump");
+                    if (anim != null) anim.SetTrigger("doJump");
                     canDoubleJump = false;
                 }
                 else
                 {
                     rb.velocity = new Vector2(rb.velocity.x, jumpPower);
-                    anim.SetTrigger("doJump");
+                    if (anim != null) anim.SetTrigger("doJump");
                     canDoubleJump = true;
                 }
             }
@@ -587,7 +590,8 @@ public class PlayerController : MonoBehaviourPun
 
         yield return null;
 
-        float actualPrepTime = anim.GetCurrentAnimatorStateInfo(0).length;
+        if (anim == null) anim = GetComponent<Animator>();
+        float actualPrepTime = (anim != null) ? anim.GetCurrentAnimatorStateInfo(0).length : 0.3f;
 
         yield return new WaitForSeconds(actualPrepTime);
 
@@ -676,15 +680,19 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ⭐ [수정됨] 발도 준비 애니메이션
     [PunRPC]
     void SyncIaijutsuPrep()
     {
+        if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doIaijutsuPrep");
     }
 
+    // ⭐ [수정됨] 발도 종료 애니메이션
     [PunRPC]
     void SyncIaijutsuEnd()
     {
+        if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doIaijutsuEnd");
     }
 
@@ -840,22 +848,36 @@ public class PlayerController : MonoBehaviourPun
         StartCoroutine(DashCooldownRoutine());
     }
 
+    // ⭐ [핵심 수정됨] NullReferenceException 해결된 대쉬 시각효과 동기화
     [PunRPC]
     void SyncDashVisual()
     {
-        anim.SetTrigger("doDash");
+        if (anim == null) anim = GetComponent<Animator>();
+
+        if (anim != null)
+        {
+            anim.SetTrigger("doDash");
+        }
+
         StartCoroutine(DashAfterImageRoutine());
     }
 
+    // ⭐ [핵심 수정됨] 안전한 잔상 생성 코루틴
     IEnumerator DashAfterImageRoutine()
     {
         float dashTimer = dashTime;
+        SpriteRenderer mySr = GetComponent<SpriteRenderer>();
+
         while (dashTimer > 0)
         {
-            if (afterImagePrefab != null)
+            if (afterImagePrefab != null && mySr != null)
             {
                 GameObject ghost = Instantiate(afterImagePrefab);
-                ghost.GetComponent<DashAfterImage>().SetAfterImage(GetComponent<SpriteRenderer>().sprite, transform.position, transform.localScale);
+                DashAfterImage ghostScript = ghost.GetComponent<DashAfterImage>();
+                if (ghostScript != null)
+                {
+                    ghostScript.SetAfterImage(mySr.sprite, transform.position, transform.localScale);
+                }
             }
             dashTimer -= afterImageInterval;
             yield return new WaitForSeconds(afterImageInterval);
@@ -1033,7 +1055,8 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncShadowBindVisual(float duration)
     {
-        anim.SetTrigger("doBindCast");
+        if (anim == null) anim = GetComponent<Animator>();
+        if (anim != null) anim.SetTrigger("doBindCast");
         StartCoroutine(ShadowBindVisualRoutine(duration));
     }
 
@@ -1104,7 +1127,6 @@ public class PlayerController : MonoBehaviourPun
             BossBehavior boss = targetPV.GetComponent<BossBehavior>();
             if (boss != null) boss.ApplyBind(duration, exactPos);
 
-            // ⭐ [추가됨] 신규 보스(Boss2Controller)에게도 바인드 적용
             Boss2Controller boss2 = targetPV.GetComponent<Boss2Controller>();
             if (boss2 != null) boss2.ApplyBind(duration, exactPos);
         }
@@ -1156,6 +1178,7 @@ public class PlayerController : MonoBehaviourPun
         canBurst = true;
     }
 
+    // ⭐ [수정됨] 에너지 폭발 애니메이션
     [PunRPC]
     void SyncBurstVisual(float duration)
     {
@@ -1164,7 +1187,9 @@ public class PlayerController : MonoBehaviourPun
 
     IEnumerator BurstVisualCoroutine(float duration)
     {
+        if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doEnergyBurst");
+
         yield return new WaitForSeconds(burstChargeTime);
 
         if (burstLight != null)
@@ -1405,15 +1430,20 @@ public class PlayerController : MonoBehaviourPun
         nextAttackTime = Time.time + attackCooldown;
 
         rb.velocity = new Vector2(0f, rb.velocity.y);
-        anim.SetTrigger("doAttack2");
+
+        if (anim == null) anim = GetComponent<Animator>();
+        if (anim != null) anim.SetTrigger("doAttack2");
+
         photonView.RPC("SyncAttackAnimation", RpcTarget.Others);
 
         if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
     }
 
+    // ⭐ [수정됨] 기본 공격 애니메이션
     [PunRPC]
     void SyncAttackAnimation()
     {
+        if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doAttack2");
     }
 
@@ -1459,13 +1489,18 @@ public class PlayerController : MonoBehaviourPun
     {
         isAttacking = false;
         isLunging = false;
-        anim.ResetTrigger("doAttack2");
+
+        if (anim == null) anim = GetComponent<Animator>();
+        if (anim != null) anim.ResetTrigger("doAttack2");
+
         photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
     }
 
+    // ⭐ [수정됨] 기본 공격 취소 애니메이션
     [PunRPC]
     void SyncCancelAttackAnim()
     {
+        if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.ResetTrigger("doAttack2");
     }
 
@@ -1474,7 +1509,10 @@ public class PlayerController : MonoBehaviourPun
         canDoubleJump = false;
         float direction = isFacingRight ? 1f : -1f;
         rb.velocity = new Vector2(direction * flashJumpSpeed, doubleJumpPower * 0.5f);
-        anim.SetTrigger("doDoubleJump");
+
+        if (anim == null) anim = GetComponent<Animator>();
+        if (anim != null) anim.SetTrigger("doDoubleJump");
+
         StartCoroutine(DisableGroundCheck());
     }
 
@@ -1491,6 +1529,9 @@ public class PlayerController : MonoBehaviourPun
 
     void UpdateAnimations()
     {
+        if (anim == null) anim = GetComponent<Animator>();
+        if (anim == null) return;
+
         anim.SetBool("isRunning", horizontalInput != 0 && isGrounded && !isAttacking);
         anim.SetBool("isGrounded", isGrounded);
         anim.SetFloat("yVelocity", rb.velocity.y);
@@ -1578,6 +1619,8 @@ public class PlayerController : MonoBehaviourPun
         {
             var sr = GetComponent<SpriteRenderer>();
             if (sr != null) sr.enabled = true;
+
+            if (anim == null) anim = GetComponent<Animator>();
             if (anim != null) anim.enabled = true;
         }
 

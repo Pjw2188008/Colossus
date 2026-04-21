@@ -5,6 +5,17 @@ using System.Collections.Generic;
 
 public class Boss2Controller : MonoBehaviourPun, IPunObservable
 {
+    // ==========================================
+    // ⭐ [신규 추가] 2페이즈 기믹 동기화 변수
+    // ==========================================
+    [Header("페이즈(기믹) 설정")]
+    [Tooltip("2페이즈가 시작되는 체력 비율 (0.25 = 25% 남았을 때)")]
+    public float phase2HpRatio = 0.25f;
+    private int phase2ThresholdHp; // 25%에 해당하는 실제 체력값
+    public bool isWaitingForPhase2 = false; // 파트너 보스를 기다리며 멈춰있는가?
+    public bool isPhase2Started = false; // 2페이즈가 본격적으로 시작되었는가?
+    // ==========================================
+
     [Header("보스 체력 설정")]
     public int maxHp = 1000;
     public int currentHp;
@@ -85,8 +96,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     private int currentFakePattern = -1;
 
-    // ⭐ 바인드(구속) 상태 체크용 변수
     private bool isBinded = false;
+    private Coroutine bindCoroutine;
+    private Color bossBaseColor = Color.white;
 
     public class LaserGizmoData
     {
@@ -104,6 +116,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         currentHp = maxHp;
 
+        // ⭐ 시작할 때 25%에 해당하는 기준 체력을 계산해둡니다. (예: 1000 * 0.25 = 250)
+        phase2ThresholdHp = Mathf.RoundToInt(maxHp * phase2HpRatio);
+
+        if (sr != null) bossBaseColor = sr.color;
+
         if (laserFirePrefab != null)
         {
             SpriteRenderer prefabSr = laserFirePrefab.GetComponent<SpriteRenderer>();
@@ -119,11 +136,10 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     void Update()
     {
         if (!PhotonNetwork.IsMasterClient) return;
-
         if (isDead) return;
 
-        // ⭐ 보스가 묶여있으면(isBinded) 타이머 계산과 이동 등 모든 Update 로직을 강제 중지합니다.
-        if (isBinded) return;
+        // ⭐ 바인드 당했거나, 2페이즈를 기다리며 대기 중일 때는 모든 행동(이동, 공격)을 멈춥니다.
+        if (isBinded || isWaitingForPhase2) return;
 
         FindTargetInMyRoom();
 
@@ -194,50 +210,47 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ==========================================
-    // ⭐ [신규 추가] 보스 바인드(그림자 구속) 로직
-    // ==========================================
     public void ApplyBind(float duration, Vector3 bindPos)
     {
-        if (isDead) return;
-        // 모든 클라이언트의 보스에게 바인드 명령을 내립니다.
+        // 2페이즈 대기 중엔 구속 스킬도 무시합니다 (무적 판정)
+        if (isDead || isWaitingForPhase2) return;
         photonView.RPC("RPC_ApplyBind", RpcTarget.All, duration);
     }
 
     [PunRPC]
     void RPC_ApplyBind(float duration)
     {
-        if (isDead) return;
-        StartCoroutine(BindRoutine(duration));
+        if (isDead || isWaitingForPhase2) return;
+
+        if (bindCoroutine != null) StopCoroutine(bindCoroutine);
+        bindCoroutine = StartCoroutine(BindRoutine(duration));
     }
 
     IEnumerator BindRoutine(float duration)
     {
         Debug.Log($"⛓️ [{gameObject.name}] 그림자 구속 당함! ({duration}초)");
-        isBinded = true; // Update 루프의 행동을 멈춥니다.
+        isBinded = true;
 
-        // 1. 공격 쿨타임들을 구속된 시간만큼 밀어버립니다. (구속이 풀리자마자 바로 때리는 것 방지)
         lastAttackTime += duration;
         lastBladeTime += duration;
         lastWaveTime += duration;
         lastLaserBarrageTime += duration;
 
-        // 2. 보스의 움직임 애니메이션을 멈춥니다.
         if (anim != null) anim.SetBool("isMoving", false);
-
-        // 3. 구속된 시각적 효과 (보라색)
-        Color originalColor = sr != null ? sr.color : Color.white;
-        if (sr != null) sr.color = new Color(0.6f, 0.2f, 1f, 1f); // 보라색으로 변경
+        if (sr != null) sr.color = new Color(0.6f, 0.2f, 1f, 1f);
 
         yield return new WaitForSeconds(duration);
 
-        // 4. 구속 해제
         isBinded = false;
-        if (sr != null) sr.color = originalColor; // 원래 색으로 복구
+        if (sr != null) sr.color = bossBaseColor;
+
+        bindCoroutine = null;
         Debug.Log($"⛓️ [{gameObject.name}] 구속 해제!");
     }
-    // ==========================================
 
+    // ==========================================
+    // ⭐ 피격 로직 (페이즈 2 체력 잠금 기능 추가)
+    // ==========================================
     public void TakeDamage(int damage)
     {
         if (isDead) return;
@@ -249,13 +262,25 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         if (isDead) return;
 
-        currentHp -= damage;
+        // 1. 아직 2페이즈 전인데, 이번 데미지를 받으면 체력이 25% 이하로 떨어지는 경우
+        if (!isPhase2Started && (currentHp - damage) <= phase2ThresholdHp)
+        {
+            currentHp = phase2ThresholdHp; // 체력을 25%에 강제 고정 (더 이상 안 깎임)
+
+            // 아직 대기 상태가 아니었다면 대기 상태로 전환합니다.
+            if (!isWaitingForPhase2)
+            {
+                EnterWaitPhase2();
+            }
+        }
+        // 2. 2페이즈 진행 중이거나, 아직 25%에 도달하지 않은 경우 (정상 타격)
+        else
+        {
+            currentHp -= damage;
+            if (!isBinded && !isWaitingForPhase2) StartCoroutine(HitFlashRoutine());
+        }
+
         Debug.Log($"🩸 [{gameObject.name}] 피격! 남은 체력: {currentHp} / {maxHp}");
-
-        // 바인드 중에는 원래 보라색을 유지하기 위해 피격 번쩍임을 끕니다.
-        if (!isBinded) StartCoroutine(HitFlashRoutine());
-
-        // TODO: UI 체력바 업데이트
 
         if (currentHp <= 0)
         {
@@ -264,14 +289,98 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
+    // ==========================================
+    // ⭐ [핵심] 2페이즈 대기 및 동기화 로직
+    // ==========================================
+    void EnterWaitPhase2()
+    {
+        isWaitingForPhase2 = true;
+        Debug.Log($"⏳ [{gameObject.name}] 체력 25% 도달! 파트너 보스를 기다리며 대기(Idle) 상태로 전환합니다.");
+
+        // 진행 중인 모든 공격 패턴(코루틴) 강제 중단
+        StopAllCoroutines();
+        isLaserBarraging = false;
+
+        // 걸려있던 바인드도 강제 해제하고 색상 원상복구
+        isBinded = false;
+        if (sr != null) sr.color = bossBaseColor;
+        bindCoroutine = null;
+
+        // 모든 공격 애니메이션 끄고 제자리에 서있게 만듭니다.
+        if (anim != null)
+        {
+            anim.ResetTrigger("doAttack2");
+            anim.ResetTrigger("doSlash");
+            anim.ResetTrigger("doSlam");
+            anim.ResetTrigger("doWaveSlam");
+            anim.ResetTrigger("doBladeRain");
+            anim.SetBool("isMoving", false);
+        }
+
+        // 방장(MasterClient)이 맵에 있는 두 보스의 상태를 종합적으로 검사합니다.
+        if (PhotonNetwork.IsMasterClient)
+        {
+            CheckBothBossesReadyForPhase2();
+        }
+    }
+
+    public void CheckBothBossesReadyForPhase2()
+    {
+        Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+        bool allReady = true;
+
+        // 씬에 있는 살아있는 보스 중, 한 명이라도 25%에 도달하지 못했다면 시작 불가
+        foreach (Boss2Controller boss in allBosses)
+        {
+            if (boss.gameObject.activeInHierarchy && !boss.isDead)
+            {
+                if (!boss.isWaitingForPhase2 && !boss.isPhase2Started)
+                {
+                    allReady = false;
+                    break;
+                }
+            }
+        }
+
+        // 두 보스가 모두 25%까지 깎였다면!
+        if (allReady)
+        {
+            Debug.Log("🔥 [방장] 두 보스 모두 체력 25% 달성! 2페이즈(기믹 패턴)를 동시 시작합니다!");
+            foreach (Boss2Controller boss in allBosses)
+            {
+                if (boss.gameObject.activeInHierarchy && !boss.isDead)
+                {
+                    boss.photonView.RPC("RPC_StartPhase2", RpcTarget.All);
+                }
+            }
+        }
+    }
+
+    [PunRPC]
+    void RPC_StartPhase2()
+    {
+        isWaitingForPhase2 = false; // 대기 종료
+        isPhase2Started = true;     // 2페이즈 시작
+
+        Debug.Log($"🚀 [{gameObject.name}] 2번째 기믹 패턴 페이즈 돌입!");
+
+        // 멈춰있던 보스가 다시 바로 활동할 수 있도록 쿨타임을 초기화해줍니다.
+        lastAttackTime = Time.time;
+        lastBladeTime = Time.time;
+        lastWaveTime = Time.time;
+        lastLaserBarrageTime = Time.time;
+
+        // TODO: 기획자님이 구상하시는 2번째 기믹 패턴 발동 코드가 여기에 들어갈 자리입니다!
+    }
+    // ==========================================
+
     IEnumerator HitFlashRoutine()
     {
         if (sr != null)
         {
-            Color origColor = sr.color;
             sr.color = new Color(1f, 0.3f, 0.3f);
             yield return new WaitForSeconds(0.1f);
-            sr.color = origColor;
+            if (!isBinded && !isWaitingForPhase2) sr.color = bossBaseColor;
         }
     }
 
@@ -299,12 +408,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (isFake)
         {
-            Debug.Log($"[방장] [{gameObject.name}] 페이크 당첨! 페이크 애니메이션을 먼저 시작합니다.");
-
             Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
             foreach (Boss2Controller otherBoss in allBosses)
             {
-                if (otherBoss != this && otherBoss.gameObject.activeInHierarchy)
+                // 상대 보스가 대기 중이 아닐 때만 쿨타임을 밀어줍니다.
+                if (otherBoss != this && otherBoss.gameObject.activeInHierarchy && !otherBoss.isWaitingForPhase2)
                 {
                     otherBoss.lastAttackTime = Time.time + 5.0f;
                 }
@@ -315,7 +423,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            Debug.Log($"[방장] [{gameObject.name}] 일반 공격 진행");
             if (randomPattern == 0) photonView.RPC("RPC_DoNormalSlash", RpcTarget.All);
             else photonView.RPC("RPC_DoNormalSlam", RpcTarget.All);
         }
@@ -325,12 +432,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         if (!PhotonNetwork.IsMasterClient) return;
 
-        Debug.Log($"📡 [{gameObject.name}] 애니메이션 이벤트 감지! ➡️ 다른 방 보스에게 즉시 막타를 지시합니다!");
-
         Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
         foreach (Boss2Controller otherBoss in allBosses)
         {
-            if (otherBoss != this && otherBoss.gameObject.activeInHierarchy)
+            // 상대 보스가 대기 중이면 페이크 막타 공격 지시를 무시합니다.
+            if (otherBoss != this && otherBoss.gameObject.activeInHierarchy && !otherBoss.isWaitingForPhase2)
             {
                 otherBoss.lastAttackTime = Time.time;
 
@@ -343,14 +449,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_TriggerBladeRain()
     {
+        if (isWaitingForPhase2) return;
         if (anim != null) anim.SetTrigger("doBladeRain");
     }
 
     public void CastBladeRain()
     {
-        if (!PhotonNetwork.IsMasterClient) return;
-
-        Debug.Log($"📡 [{gameObject.name}] 랜덤 방향 칼날 비 소환 시작!");
+        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2) return;
         StartCoroutine(BladeRainRoutine());
     }
 
@@ -362,6 +467,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         for (int i = 0; i < bladeCount; i++)
         {
+            if (isWaitingForPhase2) yield break; // 쏘는 도중 대기상태가 되면 취소
+
             foreach (GameObject p in players)
             {
                 if (p != null)
@@ -384,7 +491,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_SpawnBlade(Vector3 pos, float angle)
     {
-        if (bladePrefab == null) return;
+        if (bladePrefab == null || isWaitingForPhase2) return;
 
         GameObject blade = Instantiate(bladePrefab, pos, Quaternion.identity);
         BossBlade script = blade.GetComponent<BossBlade>();
@@ -395,31 +502,17 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    [PunRPC]
-    void RPC_StartFakeSlash()
-    {
-        currentFakePattern = 0;
-        if (anim != null) anim.SetTrigger("doFakeSlash");
-    }
-
-    [PunRPC]
-    void RPC_StartFakeSlam()
-    {
-        currentFakePattern = 1;
-        if (anim != null) anim.SetTrigger("doFakeSlam");
-    }
-
-    [PunRPC] void RPC_DoNormalSlash() { if (anim != null) anim.SetTrigger("doSlash"); }
-    [PunRPC] void RPC_DoSlashImpact() { if (anim != null) anim.SetTrigger("doSlashImpact"); }
-
-    [PunRPC] void RPC_DoNormalSlam() { if (anim != null) anim.SetTrigger("doSlam"); }
-    [PunRPC] void RPC_DoSlamImpact() { if (anim != null) anim.SetTrigger("doSlamImpact"); }
-
-    [PunRPC] void RPC_TriggerWaveSlam() { if (anim != null) anim.SetTrigger("doWaveSlam"); }
+    [PunRPC] void RPC_StartFakeSlash() { if (isWaitingForPhase2) return; currentFakePattern = 0; if (anim != null) anim.SetTrigger("doFakeSlash"); }
+    [PunRPC] void RPC_StartFakeSlam() { if (isWaitingForPhase2) return; currentFakePattern = 1; if (anim != null) anim.SetTrigger("doFakeSlam"); }
+    [PunRPC] void RPC_DoNormalSlash() { if (isWaitingForPhase2) return; if (anim != null) anim.SetTrigger("doSlash"); }
+    [PunRPC] void RPC_DoSlashImpact() { if (isWaitingForPhase2) return; if (anim != null) anim.SetTrigger("doSlashImpact"); }
+    [PunRPC] void RPC_DoNormalSlam() { if (isWaitingForPhase2) return; if (anim != null) anim.SetTrigger("doSlam"); }
+    [PunRPC] void RPC_DoSlamImpact() { if (isWaitingForPhase2) return; if (anim != null) anim.SetTrigger("doSlamImpact"); }
+    [PunRPC] void RPC_TriggerWaveSlam() { if (isWaitingForPhase2) return; if (anim != null) anim.SetTrigger("doWaveSlam"); }
 
     public void SpawnShockwave()
     {
-        if (shockwavePrefab == null) return;
+        if (shockwavePrefab == null || isWaitingForPhase2) return;
         Vector3 spawnPos = transform.position + new Vector3(0f, waveSpawnYOffset, 0f);
 
         GameObject waveRight = Instantiate(shockwavePrefab, spawnPos, Quaternion.identity);
@@ -433,7 +526,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void CheckHit()
     {
-        if (!PhotonNetwork.IsMasterClient) return;
+        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2) return;
 
         float direction = isFacingLeft ? 1f : -1f;
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slashHitOffset.y);
@@ -447,7 +540,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void CheckSlamHit()
     {
-        if (!PhotonNetwork.IsMasterClient) return;
+        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2) return;
 
         float direction = isFacingLeft ? 1f : -1f;
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y);
@@ -467,6 +560,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         while (timer < laserBarrageDuration)
         {
+            if (isWaitingForPhase2) yield break; // 쏘는 도중 대기 상태 돌입 시 중지
+
             for (int i = 0; i < lasersPerSpawn; i++)
             {
                 float angle = Random.Range(0f, 360f);
@@ -525,6 +620,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_SpawnSingleLaser(Vector3 pos, float angle, float length)
     {
+        if (isWaitingForPhase2) return;
         StartCoroutine(SingleLaserRoutine(pos, angle, length));
     }
 
@@ -544,6 +640,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         yield return new WaitForSeconds(laserWarningTime);
 
         if (warningObj != null) Destroy(warningObj);
+
+        if (isWaitingForPhase2) // 기다리는 도중 페이즈 전환 시 실제 레이저 발사 안 함
+        {
+            activeLasers.Remove(gizmo);
+            yield break;
+        }
+
         gizmo.isFiring = true;
 
         GameObject fireObj = null;
