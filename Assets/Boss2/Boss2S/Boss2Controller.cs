@@ -33,6 +33,47 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public float gimmickAttackRadius = 3.0f;
 
     // ==========================================
+    // ⭐ 2페이즈 1번 기믹 (추적 검 & 장판)
+    // ==========================================
+    [Header("⭐ 2페이즈 1번 패턴 (추적 검 & 장판)")]
+    public GameObject phase2SwordPrefab;
+    public GameObject phase2DotAreaPrefab;
+
+    [Tooltip("보스 기준 검이 최초 생성되는 위치 오프셋 (X, Y)")]
+    public Vector2 phase2SwordSpawnOffset = new Vector2(1.5f, 1.5f);
+
+    [Tooltip("⭐ 장판이 생성될 때 바닥에서 얼마나 띄울지(또는 내릴지) 조절 (공중에 뜨면 음수 입력!)")]
+    public float phase2DotAreaYOffset = 0f;
+
+    [Tooltip("검이 플레이어를 추적하는 총 횟수(시간 계산용)")]
+    public int phase2SwordFollowCount = 4;
+    [Tooltip("횟수 당 시간 간격 (총 추적 시간 = 횟수 x 간격)")]
+    public float phase2SwordFollowInterval = 1.0f;
+
+    [Tooltip("⭐ 1P와 2P 방에 깔린 장판의 '총합'이 이 숫자에 도달하면 리셋됩니다!")]
+    public int phase2MaxDotAreas = 4;
+    [Tooltip("기존 장판과 이 거리 이내에 겹쳐서 깔리면 카운트가 오르지 않습니다!")]
+    public float dotAreaOverlapRadius = 2.0f;
+
+    // ⭐ [핵심 수정] 외부에서 합산을 위해 HideInInspector 로 접근 허용
+    [HideInInspector]
+    public int myDotAreaCount = 0;
+
+    public float phase2SwordCooldown = 15.0f;
+    private float lastPhase2SwordTime = 0f;
+
+    private GameObject activePhase2Sword;
+    private Vector3 swordTargetPos;
+    public bool isPhase2SwordTracking = false; // ⭐ 검 추적 상태 여부
+    private Vector3 currentSwordVelocity = Vector3.zero; // ⭐ 스무스 이동을 위한 속도 기억 변수
+    private List<GameObject> activeDotAreas = new List<GameObject>();
+
+    // ⭐ 네트워크 동기화를 위한 변수들
+    private Vector3 netSwordPos;
+    private Quaternion netSwordRot;
+    private bool netSwordFlipX;
+
+    // ==========================================
     // ⭐ 기본 스탯 및 이동
     // ==========================================
     [Header("보스 체력 설정")]
@@ -95,7 +136,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public int lasersPerSpawn = 1;
     public float laserWarningTime = 1.0f;
 
-    [Header("5. 랜덤 칼날 비(Blade Rain) 설정 (독립 쿨타임)")]
+    [Header("5. 공통 패턴 - 랜덤 칼날 비(Blade Rain)")]
     public float bladeCooldown = 15.0f;
     private float lastBladeTime = 0f;
     public GameObject bladePrefab;
@@ -104,6 +145,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public int bladeCount = 3;
     public float bladeInterval = 0.4f;
     public float bladeSpawnDistance = 12f;
+
+    [Tooltip("⭐ 바닥을 판정할 레이어입니다. (칼날 비와 추적 검 장판이 바닥을 찾을 때 사용)")]
     public LayerMask groundLayer;
 
     // ==========================================
@@ -172,6 +215,59 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     void Update()
     {
+        // ⭐ 검 이동 로직: 방장과 게스트의 처리를 완벽 분리하여 동기화
+        if (activePhase2Sword != null)
+        {
+            if (PhotonNetwork.IsMasterClient)
+            {
+                // 방장(마스터 클라이언트)은 직접 물리적인 이동/회전/플립을 계산합니다.
+                if (isPhase2SwordTracking && targetPlayer != null)
+                {
+                    swordTargetPos = targetPlayer.position + new Vector3(0f, 2.5f, 0f);
+                }
+
+                float smoothTime = isPhase2SwordTracking ? 0.3f : 0.05f;
+                activePhase2Sword.transform.position = Vector3.SmoothDamp(
+                    activePhase2Sword.transform.position,
+                    swordTargetPos,
+                    ref currentSwordVelocity,
+                    smoothTime,
+                    50f,
+                    Time.deltaTime
+                );
+
+                Vector3 lookTarget = (isPhase2SwordTracking && targetPlayer != null) ? targetPlayer.position : swordTargetPos;
+                Vector3 moveDir = lookTarget - activePhase2Sword.transform.position;
+
+                if (moveDir.sqrMagnitude > 0.01f)
+                {
+                    float angle = Mathf.Atan2(moveDir.y, moveDir.x) * Mathf.Rad2Deg;
+                    Quaternion targetRot = Quaternion.Euler(0, 0, angle + 90f);
+                    float rotSpeed = isPhase2SwordTracking ? 8f : 25f;
+                    activePhase2Sword.transform.rotation = Quaternion.Slerp(activePhase2Sword.transform.rotation, targetRot, Time.deltaTime * rotSpeed);
+
+                    SpriteRenderer swordSr = activePhase2Sword.GetComponent<SpriteRenderer>();
+                    if (swordSr != null)
+                    {
+                        swordSr.flipX = (moveDir.x < 0);
+                    }
+                }
+            }
+            else
+            {
+                // 게스트(클라이언트)는 방장이 OnPhotonSerializeView로 보내준 위치/회전/플립값(netSword)을 따라가기만 합니다.
+                activePhase2Sword.transform.position = Vector3.Lerp(activePhase2Sword.transform.position, netSwordPos, Time.deltaTime * 15f);
+                activePhase2Sword.transform.rotation = Quaternion.Slerp(activePhase2Sword.transform.rotation, netSwordRot, Time.deltaTime * 15f);
+
+                SpriteRenderer swordSr = activePhase2Sword.GetComponent<SpriteRenderer>();
+                if (swordSr != null)
+                {
+                    swordSr.flipX = netSwordFlipX;
+                }
+            }
+        }
+
+        // 이후 로직들은 마스터 클라이언트(방장)만 연산
         if (!PhotonNetwork.IsMasterClient) return;
         if (isDead) return;
 
@@ -184,6 +280,16 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             StartCoroutine(LaserBarrageMasterRoutine());
         }
 
+        if (Time.time >= lastWaveTime + waveCooldown)
+        {
+            lastWaveTime = Time.time;
+            lastAttackTime = Time.time;
+            if (anim != null) anim.SetBool("isMoving", false);
+            photonView.RPC("RPC_TriggerWaveSlam", RpcTarget.All);
+            return;
+        }
+
+        // ⭐ 칼날 비를 공통 패턴으로 편입 (1, 2페이즈 상관없이 발동)
         if (Time.time >= lastBladeTime + bladeCooldown)
         {
             lastBladeTime = Time.time;
@@ -193,13 +299,17 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             return;
         }
 
-        if (Time.time >= lastWaveTime + waveCooldown)
+        // 2페이즈 전용 패턴 (추적 검)
+        if (isPhase2Started)
         {
-            lastWaveTime = Time.time;
-            lastAttackTime = Time.time;
-            if (anim != null) anim.SetBool("isMoving", false);
-            photonView.RPC("RPC_TriggerWaveSlam", RpcTarget.All);
-            return;
+            if (Time.time >= lastPhase2SwordTime + phase2SwordCooldown)
+            {
+                lastPhase2SwordTime = Time.time;
+                lastAttackTime = Time.time;
+                if (anim != null) anim.SetBool("isMoving", false);
+                StartCoroutine(Phase2SwordMasterRoutine());
+                return;
+            }
         }
 
         if (targetPlayer != null)
@@ -251,6 +361,185 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
+    // ==========================================
+    // ⭐ 2페이즈 1번 기믹 (추적 검 & 장판) 코루틴 및 RPC
+    // ==========================================
+    IEnumerator Phase2SwordMasterRoutine()
+    {
+        Debug.Log($"⚔️ [{gameObject.name}] 2페이즈 추적 검 패턴 발동!");
+
+        float dir = isFacingLeft ? phase2SwordSpawnOffset.x : -phase2SwordSpawnOffset.x;
+        Vector3 startPos = transform.position + new Vector3(dir, phase2SwordSpawnOffset.y, 0f);
+
+        photonView.RPC("RPC_SpawnPhase2Sword", RpcTarget.All, startPos);
+        photonView.RPC("RPC_SetSwordTracking", RpcTarget.All, true);
+
+        float trackingDuration = phase2SwordFollowCount * phase2SwordFollowInterval;
+        yield return new WaitForSeconds(trackingDuration);
+
+        if (targetPlayer == null) FindTargetInMyRoom();
+        Vector3 tPos = targetPlayer != null ? targetPlayer.position : transform.position;
+
+        Vector3 groundDropPos = tPos;
+        RaycastHit2D hit = Physics2D.Raycast(tPos, Vector2.down, 50f, groundLayer);
+
+        if (hit.collider != null)
+        {
+            groundDropPos = new Vector3(hit.point.x, hit.point.y + phase2DotAreaYOffset, 0f);
+        }
+        else if (roomMinY != null)
+        {
+            groundDropPos.y = roomMinY.position.y + phase2DotAreaYOffset;
+        }
+
+        photonView.RPC("RPC_SetSwordTracking", RpcTarget.All, false);
+        photonView.RPC("RPC_SetSwordTarget", RpcTarget.All, groundDropPos);
+
+        yield return new WaitForSeconds(0.2f);
+
+        bool isOverlapping = false;
+        foreach (GameObject dot in activeDotAreas)
+        {
+            if (dot != null && Vector2.Distance(dot.transform.position, groundDropPos) <= dotAreaOverlapRadius)
+            {
+                isOverlapping = true;
+                break;
+            }
+        }
+
+        photonView.RPC("RPC_CreateDotArea", RpcTarget.All, groundDropPos, isOverlapping);
+    }
+
+    [PunRPC]
+    void RPC_SetSwordTracking(bool isTracking)
+    {
+        isPhase2SwordTracking = isTracking;
+    }
+
+    [PunRPC]
+    void RPC_SetSwordTarget(Vector3 pos)
+    {
+        swordTargetPos = pos;
+    }
+
+    [PunRPC]
+    void RPC_SpawnPhase2Sword(Vector3 pos)
+    {
+        if (phase2SwordPrefab != null)
+        {
+            if (activePhase2Sword != null) Destroy(activePhase2Sword);
+            swordTargetPos = pos;
+            currentSwordVelocity = Vector3.zero;
+
+            // 네트워크 초기값 설정
+            netSwordPos = pos;
+            netSwordRot = Quaternion.identity;
+            netSwordFlipX = false;
+
+            activePhase2Sword = Instantiate(phase2SwordPrefab, pos, Quaternion.identity);
+        }
+    }
+
+    [PunRPC]
+    void RPC_CreateDotArea(Vector3 pos, bool isOverlapping)
+    {
+        if (activePhase2Sword != null) Destroy(activePhase2Sword);
+
+        if (phase2DotAreaPrefab != null)
+        {
+            GameObject dot = Instantiate(phase2DotAreaPrefab, pos, Quaternion.identity);
+            activeDotAreas.Add(dot);
+        }
+
+        // ⭐ [핵심 추가] 내 방의 장판 개수 증가 로직 분리
+        if (!isOverlapping)
+        {
+            myDotAreaCount++;
+        }
+
+        // 방장만 최종 판단 후 리셋 처리
+        if (PhotonNetwork.IsMasterClient)
+        {
+            int globalDotCount = 0;
+            Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+
+            foreach (Boss2Controller boss in allBosses)
+            {
+                if (boss.gameObject.activeInHierarchy && !boss.isDead)
+                {
+                    globalDotCount += boss.myDotAreaCount;
+                }
+            }
+
+            if (!isOverlapping)
+            {
+                Debug.Log($"🌐 [장판 개수 공유] 전체 맵 오염도: {globalDotCount} / {phase2MaxDotAreas}");
+            }
+            else
+            {
+                Debug.Log($"♻️ [{gameObject.name}] 겹쳐 깔기 성공! (전체 오염도 변동 없음: {globalDotCount})");
+            }
+
+            // 양쪽 방 합산 카운트가 최대치를 넘기면 리셋!
+            if (globalDotCount >= phase2MaxDotAreas)
+            {
+                foreach (Boss2Controller boss in allBosses)
+                {
+                    if (boss.gameObject.activeInHierarchy && !boss.isDead && !boss.isGroggy)
+                    {
+                        boss.photonView.RPC("RPC_FailPhase2AreaLimit", RpcTarget.All);
+                    }
+                }
+            }
+        }
+    }
+
+    [PunRPC]
+    void RPC_FailPhase2AreaLimit()
+    {
+        Debug.Log($"💀 [{gameObject.name}] 전체 오염도가 한계에 달했습니다! 2페이즈를 실패 처리하고 리셋합니다!");
+
+        foreach (GameObject dot in activeDotAreas)
+        {
+            if (dot != null) Destroy(dot);
+        }
+        activeDotAreas.Clear();
+        myDotAreaCount = 0; // 내 방 장판 초기화
+        isPhase2SwordTracking = false;
+
+        if (activePhase2Sword != null) Destroy(activePhase2Sword);
+
+        currentHp = phase2ThresholdHp;
+
+        StartCoroutine(Phase2ResetFromAreaLimitRoutine());
+    }
+
+    IEnumerator Phase2ResetFromAreaLimitRoutine()
+    {
+        isGroggy = true;
+        if (anim != null)
+        {
+            anim.SetBool("isMoving", false);
+            anim.SetTrigger("doGimmickPrep");
+        }
+
+        yield return new WaitForSeconds(3.0f);
+
+        isGroggy = false;
+
+        lastAttackTime = Time.time;
+        lastWaveTime = Time.time;
+        lastLaserBarrageTime = Time.time;
+        lastPhase2SwordTime = Time.time;
+        lastBladeTime = Time.time;
+
+        Debug.Log($"🚀 [{gameObject.name}] 2페이즈 다시 시작!");
+    }
+
+
+    // ==========================================
+    // ⭐ 기존 로직들 (텔레포트, 데미지, 즉사기)
+    // ==========================================
     void TeleportToPlayerAndAttack()
     {
         lastTeleportTime = Time.time;
@@ -266,8 +555,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         bool faceLeft = targetPlayer.position.x < newPos.x;
 
         photonView.RPC("RPC_Teleport", RpcTarget.All, newPos, faceLeft);
-
-        Debug.Log($"✨ [{gameObject.name}] 플레이어가 너무 멀어 텔레포트 공격 발동!");
 
         ExecuteRandomAttack();
     }
@@ -303,6 +590,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         lastBladeTime += duration;
         lastWaveTime += duration;
         lastLaserBarrageTime += duration;
+        lastPhase2SwordTime += duration;
 
         if (anim != null) anim.SetBool("isMoving", false);
         if (sr != null) sr.color = new Color(0.6f, 0.2f, 1f, 1f);
@@ -340,8 +628,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             currentHp -= damage;
             if (!isBinded && !isWaitingForPhase2) StartCoroutine(HitFlashRoutine());
         }
-
-        Debug.Log($"🩸 [{gameObject.name}] 피격! 남은 체력: {currentHp} / {maxHp}");
 
         if (currentHp <= 0)
         {
@@ -397,16 +683,12 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ==========================================
-    // ⭐ 크로스 룸 즉사기 기믹 로직
-    // ==========================================
     [PunRPC]
     void RPC_StartGimmickPrep()
     {
         isWaitingForPhase2 = false;
         isGimmickRunning = true;
-
-        Debug.Log($"⚠️ [{gameObject.name}] 즉사기 기믹 준비 돌입! 유저들은 반대쪽 방으로 넘어가야 합니다!");
+        isPhase2SwordTracking = false;
 
         if (anim != null)
         {
@@ -430,7 +712,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
         explosionPos += gimmickAttackOffset;
 
-        Debug.Log($"💀 [{gameObject.name}] 즉사기 발동 쾅!!!");
         if (gimmickAttackEffectPrefab != null)
         {
             currentAttackEffect = Instantiate(gimmickAttackEffectPrefab, explosionPos, Quaternion.identity);
@@ -439,32 +720,41 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (PhotonNetwork.IsMasterClient)
         {
-            bool myRoomSuccess = IsCrossRoomGimmickSuccess();
+            Boss2Controller[] allAliveBosses = FindObjectsOfType<Boss2Controller>();
+            List<Boss2Controller> validBosses = new List<Boss2Controller>();
 
-            Boss2Controller otherBoss = null;
-            Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
-            foreach (Boss2Controller b in allBosses)
+            foreach (var b in allAliveBosses)
             {
-                if (b != this && b.gameObject.activeInHierarchy)
+                if (b.gameObject.activeInHierarchy && !b.isDead) validBosses.Add(b);
+            }
+
+            if (validBosses.Count > 0 && validBosses[0] == this)
+            {
+                bool allRoomsSuccess = true;
+
+                foreach (Boss2Controller boss in validBosses)
                 {
-                    otherBoss = b;
-                    break;
+                    if (!boss.IsCrossRoomGimmickSuccess())
+                    {
+                        allRoomsSuccess = false;
+                        break;
+                    }
                 }
-            }
 
-            bool otherRoomSuccess = true;
-            if (otherBoss != null)
-            {
-                otherRoomSuccess = otherBoss.IsCrossRoomGimmickSuccess();
-            }
-
-            if (myRoomSuccess && otherRoomSuccess)
-            {
-                photonView.RPC("RPC_BroadcastGimmickResult", RpcTarget.All, true);
-            }
-            else
-            {
-                photonView.RPC("RPC_BroadcastGimmickResult", RpcTarget.All, false);
+                if (allRoomsSuccess)
+                {
+                    foreach (Boss2Controller boss in validBosses)
+                    {
+                        boss.photonView.RPC("RPC_StartPhase2", RpcTarget.All);
+                    }
+                }
+                else
+                {
+                    foreach (Boss2Controller boss in validBosses)
+                    {
+                        boss.photonView.RPC("RPC_ResetToPhase1", RpcTarget.All);
+                    }
+                }
             }
         }
     }
@@ -502,8 +792,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_BroadcastGimmickResult(bool success)
     {
-        if (success) photonView.RPC("RPC_StartPhase2", RpcTarget.All);
-        else photonView.RPC("RPC_ResetToPhase1", RpcTarget.All);
     }
 
     [PunRPC]
@@ -514,6 +802,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         isGimmickRunning = false;
         isPhase2Started = false;
         currentHp = maxHp;
+        isPhase2SwordTracking = false;
 
         if (anim != null) anim.SetBool("isMoving", false);
 
@@ -521,6 +810,14 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         lastBladeTime = Time.time;
         lastWaveTime = Time.time;
         lastLaserBarrageTime = Time.time;
+        lastPhase2SwordTime = Time.time;
+
+        foreach (GameObject dot in activeDotAreas) { if (dot != null) Destroy(dot); }
+        activeDotAreas.Clear();
+        myDotAreaCount = 0;
+        if (activePhase2Sword != null) Destroy(activePhase2Sword);
+
+        activeLasers.Clear();
     }
 
     [PunRPC]
@@ -533,6 +830,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             Destroy(currentAttackEffect);
         }
 
+        activeLasers.Clear();
         StartCoroutine(Phase2DelayRoutine());
     }
 
@@ -544,33 +842,30 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (anim != null) anim.SetBool("isMoving", false);
 
-        // ⭐ [신규 추가] 성공했으므로 유저들을 각자 원래 방으로 안전하게 복귀시킵니다!
         if (gameObject.name.Contains("Room1"))
         {
-            TeleportPlayerToMyRoom(true);  // 방장(1P)을 내 방(Room1) 중앙으로 복귀!
+            TeleportPlayerToMyRoom(true);
         }
         else
         {
-            TeleportPlayerToMyRoom(false); // 게스트(2P)를 내 방(Room2) 중앙으로 복귀!
+            TeleportPlayerToMyRoom(false);
         }
 
         yield return new WaitForSeconds(postGimmickDelay);
 
         isGroggy = false;
-        Debug.Log($"🚀 [{gameObject.name}] {postGimmickDelay}초 프리딜 종료! 2페이즈 패턴 본격 가동!");
 
         lastAttackTime = Time.time;
         lastBladeTime = Time.time;
         lastWaveTime = Time.time;
         lastLaserBarrageTime = Time.time;
+        lastPhase2SwordTime = Time.time;
     }
 
-    // ⭐ [신규 추가] 특정 플레이어를 내 방 중앙으로 불러오는 함수
     void TeleportPlayerToMyRoom(bool isMasterClientPlayer)
     {
         if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null) return;
 
-        // 내 방의 정중앙 좌표 계산
         float centerX = (roomMinX.position.x + roomMaxX.position.x) / 2f;
         float centerY = (roomMinY.position.y + roomMaxY.position.y) / 2f;
         Vector3 centerPos = new Vector3(centerX, centerY, 0f);
@@ -579,14 +874,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         foreach (GameObject p in players)
         {
             PhotonView pv = p.GetComponent<PhotonView>();
-            // 불러와야 할 대상 플레이어인지 확인
             if (pv != null && pv.Owner.IsMasterClient == isMasterClientPlayer)
             {
-                // ✨ 네트워크 꼬임(고무줄 현상)을 방지하기 위해, 오직 해당 캐릭터를 "조종하는 로컬 클라이언트"에서만 위치를 옮깁니다!
                 if (pv.IsMine)
                 {
                     p.transform.position = centerPos;
-                    Debug.Log($"✨ [텔레포트] {(isMasterClientPlayer ? "1P" : "2P")} 플레이어가 원래 방으로 무사히 복귀했습니다!");
                 }
             }
         }
@@ -608,12 +900,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     void Die()
     {
         isDead = true;
-        Debug.Log($"💀 [{gameObject.name}] 사망했습니다!");
 
         if (anim != null) anim.SetTrigger("doDie");
 
         StopAllCoroutines();
         isLaserBarraging = false;
+
+        activeLasers.Clear();
 
         Collider2D coll = GetComponent<Collider2D>();
         if (coll != null) coll.enabled = false;
@@ -892,11 +1185,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             warningObj = Instantiate(laserWarningPrefab, pos, Quaternion.Euler(0, 0, angle));
             float scaleRatio = length / autoLaserBaseLength;
             warningObj.transform.localScale = new Vector3(warningObj.transform.localScale.x * scaleRatio, warningObj.transform.localScale.y, 1f);
+
+            Destroy(warningObj, laserWarningTime);
         }
 
         yield return new WaitForSeconds(laserWarningTime);
-
-        if (warningObj != null) Destroy(warningObj);
 
         if (isWaitingForPhase2 || isGimmickRunning || isGroggy)
         {
@@ -936,7 +1229,44 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     void FindTargetInMyRoom() { GameObject[] players = GameObject.FindGameObjectsWithTag("Player"); float minDistance = Mathf.Infinity; targetPlayer = null; if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null) return; foreach (GameObject p in players) { Vector3 pPos = p.transform.position; bool isInsideRoom = pPos.x >= roomMinX.position.x && pPos.x <= roomMaxX.position.x && pPos.y >= roomMinY.position.y && pPos.y <= roomMaxY.position.y; if (isInsideRoom) { float dist = Vector2.Distance(transform.position, pPos); if (dist < minDistance) { minDistance = dist; targetPlayer = p.transform; } } } }
 
-    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info) { if (stream.IsWriting) { bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false; stream.SendNext(isMoving); stream.SendNext(isFacingLeft); } else { bool receivedIsMoving = (bool)stream.ReceiveNext(); if (anim != null) { anim.SetBool("isMoving", receivedIsMoving); } isFacingLeft = (bool)stream.ReceiveNext(); if (sr != null) { sr.flipX = isFacingLeft; } } }
+    public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
+    {
+        if (stream.IsWriting)
+        {
+            bool isMoving = (anim != null) ? anim.GetBool("isMoving") : false;
+            stream.SendNext(isMoving);
+            stream.SendNext(isFacingLeft);
+
+            if (activePhase2Sword != null)
+            {
+                stream.SendNext(true);
+                stream.SendNext(activePhase2Sword.transform.position);
+                stream.SendNext(activePhase2Sword.transform.rotation);
+
+                SpriteRenderer swordSr = activePhase2Sword.GetComponent<SpriteRenderer>();
+                stream.SendNext(swordSr != null ? swordSr.flipX : false);
+            }
+            else
+            {
+                stream.SendNext(false);
+            }
+        }
+        else
+        {
+            bool receivedIsMoving = (bool)stream.ReceiveNext();
+            if (anim != null) { anim.SetBool("isMoving", receivedIsMoving); }
+            isFacingLeft = (bool)stream.ReceiveNext();
+            if (sr != null) { sr.flipX = isFacingLeft; }
+
+            bool hasSword = (bool)stream.ReceiveNext();
+            if (hasSword)
+            {
+                netSwordPos = (Vector3)stream.ReceiveNext();
+                netSwordRot = (Quaternion)stream.ReceiveNext();
+                netSwordFlipX = (bool)stream.ReceiveNext();
+            }
+        }
+    }
 
     private void OnDrawGizmos()
     {
@@ -962,11 +1292,55 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             Gizmos.DrawIcon(gimmickPos + Vector3.up * (gimmickAttackRadius + 1f), "d_Warning", true);
         }
 
-        // 기존 공격 범위 (자홍색)
+        Gizmos.color = new Color(0.6f, 0f, 1f, 0.8f);
+        Vector3 leftSwordPos = transform.position + new Vector3(phase2SwordSpawnOffset.x, phase2SwordSpawnOffset.y, 0f);
+        Vector3 rightSwordPos = transform.position + new Vector3(-phase2SwordSpawnOffset.x, phase2SwordSpawnOffset.y, 0f);
+        Gizmos.DrawWireSphere(leftSwordPos, 0.3f);
+        Gizmos.DrawWireSphere(rightSwordPos, 0.3f);
+        Gizmos.DrawLine(transform.position, leftSwordPos);
+        Gizmos.DrawLine(transform.position, rightSwordPos);
+
+        Vector3 rayStartPos = transform.position;
+        if (Application.isPlaying && isPhase2SwordTracking && targetPlayer != null)
+        {
+            rayStartPos = targetPlayer.position;
+        }
+
+        Gizmos.color = new Color(0f, 1f, 0.5f, 0.6f);
+        RaycastHit2D hitInfo = Physics2D.Raycast(rayStartPos, Vector2.down, 50f, groundLayer);
+        Vector3 predictedFloorPos = rayStartPos;
+        if (hitInfo.collider != null)
+        {
+            Gizmos.DrawLine(rayStartPos, hitInfo.point);
+            predictedFloorPos = new Vector3(hitInfo.point.x, hitInfo.point.y + phase2DotAreaYOffset, 0f);
+
+            Gizmos.DrawWireSphere(hitInfo.point, 0.1f);
+            Gizmos.DrawWireCube(predictedFloorPos, new Vector3(dotAreaOverlapRadius * 2f, 0.2f, 0f));
+        }
+
+        if (Application.isPlaying)
+        {
+            Gizmos.color = new Color(0.6f, 0f, 1f, 0.7f);
+            foreach (GameObject dot in activeDotAreas)
+            {
+                if (dot != null)
+                {
+                    Gizmos.DrawWireSphere(dot.transform.position, dotAreaOverlapRadius);
+                    Gizmos.DrawWireCube(dot.transform.position, new Vector3(1f, 1f, 0f));
+                }
+            }
+
+            if (activePhase2Sword != null)
+            {
+                Gizmos.color = Color.red;
+                Gizmos.DrawLine(activePhase2Sword.transform.position, swordTargetPos);
+                Gizmos.DrawWireSphere(swordTargetPos, 0.5f);
+            }
+        }
+
         Gizmos.color = Color.magenta;
         Gizmos.DrawWireSphere(transform.position, attackRange);
 
-        // 텔레포트 발동 범위 기즈모 (청록색)
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireSphere(transform.position, teleportTriggerDistance);
 
@@ -987,27 +1361,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
             Gizmos.DrawLine(transform.position, spawnPos);
             Gizmos.DrawWireSphere(spawnPos, 0.2f);
-        }
-
-        if (Application.isPlaying && activeLasers.Count > 0)
-        {
-            for (int i = activeLasers.Count - 1; i >= 0; i--)
-            {
-                if (i >= activeLasers.Count) continue;
-                var lz = activeLasers[i];
-
-                Matrix4x4 oldMatrix = Gizmos.matrix;
-                Gizmos.matrix = Matrix4x4.TRS(lz.pos, Quaternion.Euler(0, 0, lz.angle), Vector3.one);
-
-                if (lz.isFiring) Gizmos.color = new Color(1f, 0f, 0f, 0.8f);
-                else Gizmos.color = new Color(1f, 0.9f, 0f, 0.4f);
-
-                Gizmos.DrawWireCube(new Vector3(lz.length / 2f, 0f, 0f), new Vector3(lz.length, autoLaserThickness, 0f));
-                Gizmos.color = Color.red;
-                Gizmos.DrawSphere(Vector3.zero, 0.3f);
-
-                Gizmos.matrix = oldMatrix;
-            }
         }
     }
 }

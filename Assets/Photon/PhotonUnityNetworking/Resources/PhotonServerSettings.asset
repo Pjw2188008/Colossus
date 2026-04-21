@@ -138,6 +138,13 @@ MonoBehaviour:
   - RPC_Teleport
   - SyncSpikeWave
   - ShootTowards
+  - RPC_DropPhase2Sword
+  - RPC_FailPhase2AreaLimit
+  - RPC_MovePhase2Sword
+  - RPC_SpawnPhase2Sword
+  - RPC_CreateDotArea
+  - RPC_SetSwordTarget
+  - RPC_SetSwordTracking
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
