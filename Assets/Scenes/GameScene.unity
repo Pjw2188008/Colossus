@@ -2385,12 +2385,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1865728727}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: comboDelay
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: fakeChance
       value: 50
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserCount
       value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: attackRange
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: bladePrefab
@@ -2415,6 +2423,10 @@ PrefabInstance:
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: slashHitSize.x
       value: 1.94
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: gimmickPrepTime
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserFirePrefab
@@ -2449,6 +2461,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1294310973384173881, guid: 40953ef6a4eaa8e4ea0e51c38e45f392, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: gimmickAttackRadius
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserBarrageCooldown
       value: 6
       objectReference: {fileID: 0}
@@ -2457,7 +2473,15 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: gimmickAttackOffset.x
+      value: -0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserPoints.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: teleportTriggerDistance
       value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
@@ -12447,12 +12471,20 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1468518007}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: comboDelay
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: fakeChance
       value: 50
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserCount
       value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: attackRange
+      value: 4.09
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: bladePrefab
@@ -12481,6 +12513,10 @@ PrefabInstance:
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: slashHitSize.x
       value: 1.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: gimmickPrepTime
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserFirePrefab
@@ -12515,6 +12551,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1294310973384173881, guid: 40953ef6a4eaa8e4ea0e51c38e45f392, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: gimmickAttackRadius
+      value: 13
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserBarrageCooldown
       value: 6
       objectReference: {fileID: 0}
@@ -12523,8 +12563,16 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: gimmickAttackOffset.x
+      value: 0.58
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserPoints.Array.size
       value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: teleportTriggerDistance
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: gimmickAttackEffectPrefab

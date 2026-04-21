@@ -16,11 +16,21 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public bool isPhase2Started = false;
 
     [Header("즉사기 기믹 설정")]
-    public float gimmickPrepTime = 5.0f; // 5초 동안 준비 애니메이션 재생
+    public float gimmickPrepTime = 5.0f;
+    [Tooltip("⭐ 기믹 파훼 성공 시, 보스가 2페이즈 패턴을 시작하기 전까지 대기(그로기)하는 시간")]
+    public float postGimmickDelay = 3.0f;
+
     public bool isGimmickRunning = false;
+    public bool isGroggy = false;
 
     [Tooltip("5초 뒤 터지는 즉사기 폭발 이펙트 (필수)")]
     public GameObject gimmickAttackEffectPrefab;
+    private GameObject currentAttackEffect;
+
+    [Tooltip("방 중앙 기준 즉사기 폭발 위치 미세조정 오프셋 (X, Y)")]
+    public Vector3 gimmickAttackOffset = Vector3.zero;
+    [Tooltip("즉사기 폭발의 실제 범위(반지름) 및 기즈모 표시 크기")]
+    public float gimmickAttackRadius = 3.0f;
 
     // ==========================================
     // ⭐ 기본 스탯 및 이동
@@ -34,11 +44,25 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public float moveSpeed = 3f;
     public float attackRange = 2f;
 
-    [Header("근접 공격 설정 (베기/찍기)")]
+    // ⭐ 텔레포트 추적 설정
+    [Header("텔레포트 추적 설정")]
+    [Tooltip("공격 범위에 한 번 들어왔던 유저가 이 거리 이상 멀어지면 텔레포트합니다.")]
+    public float teleportTriggerDistance = 7.0f;
+    [Tooltip("텔레포트 시 유저와의 X축 거리(오프셋)")]
+    public float teleportOffsetX = 1.5f;
+    [Tooltip("텔레포트 쿨타임 (너무 자주 순간이동하는 것 방지)")]
+    public float teleportCooldown = 8.0f;
+
+    private float lastTeleportTime = 0f;
+    private bool hasEnteredAttackRange = false;
+
+    [Header("근접 공격 설정 (베기/찍기/콤보)")]
     public float attackCooldown = 3.0f;
     public float lastAttackTime = 0f;
+    [Tooltip("⭐ 콤보 공격 시 가로베기 후 내려찍기가 나오기까지의 딜레이(초)")]
+    public float comboDelay = 1.0f;
 
-    [Header("페이크 기믹 설정 (베기/찍기에만 적용)")]
+    [Header("페이크 기믹 설정 (베기/찍기 단타에만 적용)")]
     [Range(0, 100)]
     public int fakeChance = 30;
 
@@ -149,11 +173,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     void Update()
     {
         if (!PhotonNetwork.IsMasterClient) return;
-
         if (isDead) return;
 
-        // 바인드, 대기, 기믹 진행 중엔 움직임과 모든 공격 코루틴 진입 금지
-        if (isBinded || isWaitingForPhase2 || isGimmickRunning) return;
+        if (isBinded || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
 
         FindTargetInMyRoom();
 
@@ -166,9 +188,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         {
             lastBladeTime = Time.time;
             lastAttackTime = Time.time;
-
             if (anim != null) anim.SetBool("isMoving", false);
-
             photonView.RPC("RPC_TriggerBladeRain", RpcTarget.All);
             return;
         }
@@ -177,9 +197,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         {
             lastWaveTime = Time.time;
             lastAttackTime = Time.time;
-
             if (anim != null) anim.SetBool("isMoving", false);
-
             photonView.RPC("RPC_TriggerWaveSlam", RpcTarget.All);
             return;
         }
@@ -188,11 +206,28 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         {
             float horizontalDistance = Mathf.Abs(transform.position.x - targetPlayer.position.x);
 
-            if (horizontalDistance <= attackRange && Time.time >= lastAttackTime + attackCooldown)
+            if (horizontalDistance <= attackRange)
             {
-                ExecuteRandomAttack();
+                hasEnteredAttackRange = true;
+
+                if (Time.time >= lastAttackTime + attackCooldown)
+                {
+                    ExecuteRandomAttack();
+                }
+                else
+                {
+                    if (targetPlayer.position.x < transform.position.x) isFacingLeft = false;
+                    else if (targetPlayer.position.x > transform.position.x) isFacingLeft = true;
+
+                    if (sr != null) sr.flipX = isFacingLeft;
+                    if (anim != null) anim.SetBool("isMoving", false);
+                }
             }
-            else if (horizontalDistance > attackRange)
+            else if (hasEnteredAttackRange && horizontalDistance >= teleportTriggerDistance && Time.time >= lastTeleportTime + teleportCooldown)
+            {
+                TeleportToPlayerAndAttack();
+            }
+            else
             {
                 Vector2 groundTargetPos = new Vector2(targetPlayer.position.x, transform.position.y);
                 Vector2 nextPos = Vector2.MoveTowards(transform.position, groundTargetPos, moveSpeed * Time.deltaTime);
@@ -208,19 +243,41 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
                 if (anim != null) anim.SetBool("isMoving", true);
             }
-            else
-            {
-                if (targetPlayer.position.x < transform.position.x) isFacingLeft = false;
-                else if (targetPlayer.position.x > transform.position.x) isFacingLeft = true;
-
-                if (sr != null) sr.flipX = isFacingLeft;
-                if (anim != null) anim.SetBool("isMoving", false);
-            }
         }
         else
         {
+            hasEnteredAttackRange = false;
             if (anim != null) anim.SetBool("isMoving", false);
         }
+    }
+
+    void TeleportToPlayerAndAttack()
+    {
+        lastTeleportTime = Time.time;
+        if (anim != null) anim.SetBool("isMoving", false);
+
+        float dir = (targetPlayer.position.x > transform.position.x) ? -1f : 1f;
+        float targetX = targetPlayer.position.x + (dir * teleportOffsetX);
+
+        if (roomMinX != null && roomMaxX != null)
+            targetX = Mathf.Clamp(targetX, roomMinX.position.x, roomMaxX.position.x);
+
+        Vector3 newPos = new Vector3(targetX, transform.position.y, transform.position.z);
+        bool faceLeft = targetPlayer.position.x < newPos.x;
+
+        photonView.RPC("RPC_Teleport", RpcTarget.All, newPos, faceLeft);
+
+        Debug.Log($"✨ [{gameObject.name}] 플레이어가 너무 멀어 텔레포트 공격 발동!");
+
+        ExecuteRandomAttack();
+    }
+
+    [PunRPC]
+    void RPC_Teleport(Vector3 newPos, bool faceLeft)
+    {
+        transform.position = newPos;
+        isFacingLeft = faceLeft;
+        if (sr != null) sr.flipX = isFacingLeft;
     }
 
     public void ApplyBind(float duration, Vector3 bindPos)
@@ -351,7 +408,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         Debug.Log($"⚠️ [{gameObject.name}] 즉사기 기믹 준비 돌입! 유저들은 반대쪽 방으로 넘어가야 합니다!");
 
-        // 오직 준비 애니메이션만 실행합니다. (이펙트 없음)
         if (anim != null)
         {
             anim.SetBool("isMoving", false);
@@ -363,18 +419,24 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     IEnumerator GimmickRoutine()
     {
-        // 1. 유저들이 기믹을 파훼할 시간(5초)을 줍니다. (애니메이션 재생 중)
         yield return new WaitForSeconds(gimmickPrepTime);
 
-        // 2. 시간이 다 되면 즉사기 폭발 이펙트 생성!
+        Vector3 explosionPos = transform.position;
+        if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
+        {
+            float centerX = (roomMinX.position.x + roomMaxX.position.x) / 2f;
+            float centerY = (roomMinY.position.y + roomMaxY.position.y) / 2f;
+            explosionPos = new Vector3(centerX, centerY, 0f);
+        }
+        explosionPos += gimmickAttackOffset;
+
         Debug.Log($"💀 [{gameObject.name}] 즉사기 발동 쾅!!!");
         if (gimmickAttackEffectPrefab != null)
         {
-            GameObject explosion = Instantiate(gimmickAttackEffectPrefab, transform.position, Quaternion.identity);
-            Destroy(explosion, 3f);
+            currentAttackEffect = Instantiate(gimmickAttackEffectPrefab, explosionPos, Quaternion.identity);
+            Destroy(currentAttackEffect, 3f);
         }
 
-        // 3. [방장 전용] 방 안의 플레이어 스왑 판정 로직
         if (PhotonNetwork.IsMasterClient)
         {
             bool myRoomSuccess = IsCrossRoomGimmickSuccess();
@@ -407,7 +469,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // 내 방에 "상대방 플레이어"가 들어와 있는지 확인하는 함수
     public bool IsCrossRoomGimmickSuccess()
     {
         GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
@@ -445,7 +506,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         else photonView.RPC("RPC_ResetToPhase1", RpcTarget.All);
     }
 
-    // ⭐ [수정됨] 기믹 실패 시 쿨타임 초기화 추가
     [PunRPC]
     void RPC_ResetToPhase1()
     {
@@ -457,7 +517,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (anim != null) anim.SetBool("isMoving", false);
 
-        // 다시 1페이즈로 돌아갈 때, 즉시 스킬을 난사하지 않도록 쿨타임을 초기화해줍니다.
         lastAttackTime = Time.time;
         lastBladeTime = Time.time;
         lastWaveTime = Time.time;
@@ -467,18 +526,75 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_StartPhase2()
     {
+        Debug.Log($"🎯 [{gameObject.name}] 기믹 파훼 성공! 즉사기 취소 후 각자 방으로 복귀 및 대기 상태에 들어갑니다.");
+
+        if (currentAttackEffect != null)
+        {
+            Destroy(currentAttackEffect);
+        }
+
+        StartCoroutine(Phase2DelayRoutine());
+    }
+
+    IEnumerator Phase2DelayRoutine()
+    {
         isGimmickRunning = false;
         isPhase2Started = true;
+        isGroggy = true;
 
-        Debug.Log($"🚀 [{gameObject.name}] 기믹 파훼 성공! 2페이즈 시작!");
+        if (anim != null) anim.SetBool("isMoving", false);
+
+        // ⭐ [신규 추가] 성공했으므로 유저들을 각자 원래 방으로 안전하게 복귀시킵니다!
+        if (gameObject.name.Contains("Room1"))
+        {
+            TeleportPlayerToMyRoom(true);  // 방장(1P)을 내 방(Room1) 중앙으로 복귀!
+        }
+        else
+        {
+            TeleportPlayerToMyRoom(false); // 게스트(2P)를 내 방(Room2) 중앙으로 복귀!
+        }
+
+        yield return new WaitForSeconds(postGimmickDelay);
+
+        isGroggy = false;
+        Debug.Log($"🚀 [{gameObject.name}] {postGimmickDelay}초 프리딜 종료! 2페이즈 패턴 본격 가동!");
 
         lastAttackTime = Time.time;
         lastBladeTime = Time.time;
         lastWaveTime = Time.time;
         lastLaserBarrageTime = Time.time;
     }
-    // ==========================================
 
+    // ⭐ [신규 추가] 특정 플레이어를 내 방 중앙으로 불러오는 함수
+    void TeleportPlayerToMyRoom(bool isMasterClientPlayer)
+    {
+        if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null) return;
+
+        // 내 방의 정중앙 좌표 계산
+        float centerX = (roomMinX.position.x + roomMaxX.position.x) / 2f;
+        float centerY = (roomMinY.position.y + roomMaxY.position.y) / 2f;
+        Vector3 centerPos = new Vector3(centerX, centerY, 0f);
+
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject p in players)
+        {
+            PhotonView pv = p.GetComponent<PhotonView>();
+            // 불러와야 할 대상 플레이어인지 확인
+            if (pv != null && pv.Owner.IsMasterClient == isMasterClientPlayer)
+            {
+                // ✨ 네트워크 꼬임(고무줄 현상)을 방지하기 위해, 오직 해당 캐릭터를 "조종하는 로컬 클라이언트"에서만 위치를 옮깁니다!
+                if (pv.IsMine)
+                {
+                    p.transform.position = centerPos;
+                    Debug.Log($"✨ [텔레포트] {(isMasterClientPlayer ? "1P" : "2P")} 플레이어가 원래 방으로 무사히 복귀했습니다!");
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // ⭐ 기본 공격 패턴 및 보조 로직들
+    // ==========================================
     IEnumerator HitFlashRoutine()
     {
         if (sr != null)
@@ -508,8 +624,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         lastAttackTime = Time.time;
         if (anim != null) anim.SetBool("isMoving", false);
 
-        int randomPattern = Random.Range(0, 2);
-        bool isFake = Random.Range(0, 100) < fakeChance;
+        int randomPattern = Random.Range(0, 3);
+        bool isFake = false;
+
+        if (randomPattern < 2)
+        {
+            isFake = Random.Range(0, 100) < fakeChance;
+        }
 
         if (isFake)
         {
@@ -523,12 +644,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             }
 
             if (randomPattern == 0) photonView.RPC("RPC_StartFakeSlash", RpcTarget.All);
-            else photonView.RPC("RPC_StartFakeSlam", RpcTarget.All);
+            else if (randomPattern == 1) photonView.RPC("RPC_StartFakeSlam", RpcTarget.All);
         }
         else
         {
             if (randomPattern == 0) photonView.RPC("RPC_DoNormalSlash", RpcTarget.All);
-            else photonView.RPC("RPC_DoNormalSlam", RpcTarget.All);
+            else if (randomPattern == 1) photonView.RPC("RPC_DoNormalSlam", RpcTarget.All);
+            else if (randomPattern == 2) photonView.RPC("RPC_DoCombo", RpcTarget.All);
         }
     }
 
@@ -552,39 +674,49 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_TriggerBladeRain()
     {
-        if (isWaitingForPhase2 || isGimmickRunning) return;
+        if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
         if (anim != null) anim.SetTrigger("doBladeRain");
     }
 
     public void CastBladeRain()
     {
-        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning) return;
+        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
         StartCoroutine(BladeRainRoutine());
     }
 
     IEnumerator BladeRainRoutine()
     {
         GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-
         float[] possibleAngles = { -45f, -60f, -90f, -120f, -135f };
 
         for (int i = 0; i < bladeCount; i++)
         {
-            if (isWaitingForPhase2 || isGimmickRunning) yield break;
+            if (isWaitingForPhase2 || isGimmickRunning || isGroggy) yield break;
 
             foreach (GameObject p in players)
             {
                 if (p != null)
                 {
-                    float randomAngle = possibleAngles[Random.Range(0, possibleAngles.Length)];
+                    Vector3 pPos = p.transform.position;
+                    bool isInsideRoom = false;
 
-                    float reverseAngle = randomAngle + 180f;
-                    float dirX = Mathf.Cos(reverseAngle * Mathf.Deg2Rad);
-                    float dirY = Mathf.Sin(reverseAngle * Mathf.Deg2Rad);
+                    if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
+                    {
+                        isInsideRoom = pPos.x >= roomMinX.position.x && pPos.x <= roomMaxX.position.x &&
+                                       pPos.y >= roomMinY.position.y && pPos.y <= roomMaxY.position.y;
+                    }
 
-                    Vector3 spawnPos = p.transform.position + new Vector3(dirX, dirY, 0f).normalized * bladeSpawnDistance;
+                    if (isInsideRoom)
+                    {
+                        float randomAngle = possibleAngles[Random.Range(0, possibleAngles.Length)];
+                        float reverseAngle = randomAngle + 180f;
+                        float dirX = Mathf.Cos(reverseAngle * Mathf.Deg2Rad);
+                        float dirY = Mathf.Sin(reverseAngle * Mathf.Deg2Rad);
 
-                    photonView.RPC("RPC_SpawnBlade", RpcTarget.All, spawnPos, randomAngle);
+                        Vector3 spawnPos = p.transform.position + new Vector3(dirX, dirY, 0f).normalized * bladeSpawnDistance;
+
+                        photonView.RPC("RPC_SpawnBlade", RpcTarget.All, spawnPos, randomAngle);
+                    }
                 }
             }
             yield return new WaitForSeconds(bladeInterval);
@@ -605,17 +737,39 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    [PunRPC] void RPC_StartFakeSlash() { if (isWaitingForPhase2 || isGimmickRunning) return; currentFakePattern = 0; if (anim != null) anim.SetTrigger("doFakeSlash"); }
-    [PunRPC] void RPC_StartFakeSlam() { if (isWaitingForPhase2 || isGimmickRunning) return; currentFakePattern = 1; if (anim != null) anim.SetTrigger("doFakeSlam"); }
-    [PunRPC] void RPC_DoNormalSlash() { if (isWaitingForPhase2 || isGimmickRunning) return; if (anim != null) anim.SetTrigger("doSlash"); }
-    [PunRPC] void RPC_DoSlashImpact() { if (isWaitingForPhase2 || isGimmickRunning) return; if (anim != null) anim.SetTrigger("doSlashImpact"); }
-    [PunRPC] void RPC_DoNormalSlam() { if (isWaitingForPhase2 || isGimmickRunning) return; if (anim != null) anim.SetTrigger("doSlam"); }
-    [PunRPC] void RPC_DoSlamImpact() { if (isWaitingForPhase2 || isGimmickRunning) return; if (anim != null) anim.SetTrigger("doSlamImpact"); }
-    [PunRPC] void RPC_TriggerWaveSlam() { if (isWaitingForPhase2 || isGimmickRunning) return; if (anim != null) anim.SetTrigger("doWaveSlam"); }
+    [PunRPC] void RPC_StartFakeSlash() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; currentFakePattern = 0; if (anim != null) anim.SetTrigger("doFakeSlash"); }
+    [PunRPC] void RPC_StartFakeSlam() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; currentFakePattern = 1; if (anim != null) anim.SetTrigger("doFakeSlam"); }
+    [PunRPC] void RPC_DoNormalSlash() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; if (anim != null) anim.SetTrigger("doSlash"); }
+    [PunRPC] void RPC_DoSlashImpact() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; if (anim != null) anim.SetTrigger("doSlashImpact"); }
+    [PunRPC] void RPC_DoNormalSlam() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; if (anim != null) anim.SetTrigger("doSlam"); }
+    [PunRPC] void RPC_DoSlamImpact() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; if (anim != null) anim.SetTrigger("doSlamImpact"); }
+    [PunRPC] void RPC_TriggerWaveSlam() { if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return; if (anim != null) anim.SetTrigger("doWaveSlam"); }
+
+    [PunRPC]
+    void RPC_DoCombo()
+    {
+        if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
+        StartCoroutine(ComboRoutine());
+    }
+
+    IEnumerator ComboRoutine()
+    {
+        if (anim != null) anim.SetTrigger("doSlash");
+
+        float timer = 0f;
+        while (timer < comboDelay)
+        {
+            if (isDead || isWaitingForPhase2 || isGimmickRunning || isGroggy) yield break;
+            timer += Time.deltaTime;
+            yield return null;
+        }
+
+        if (anim != null) anim.SetTrigger("doSlam");
+    }
 
     public void SpawnShockwave()
     {
-        if (shockwavePrefab == null || isWaitingForPhase2 || isGimmickRunning) return;
+        if (shockwavePrefab == null || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
         Vector3 spawnPos = transform.position + new Vector3(0f, waveSpawnYOffset, 0f);
 
         GameObject waveRight = Instantiate(shockwavePrefab, spawnPos, Quaternion.identity);
@@ -629,7 +783,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void CheckHit()
     {
-        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning) return;
+        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
 
         float direction = isFacingLeft ? 1f : -1f;
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slashHitOffset.y);
@@ -643,7 +797,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void CheckSlamHit()
     {
-        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning) return;
+        if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
 
         float direction = isFacingLeft ? 1f : -1f;
         Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y);
@@ -663,7 +817,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         while (timer < laserBarrageDuration)
         {
-            if (isWaitingForPhase2 || isGimmickRunning) yield break;
+            if (isWaitingForPhase2 || isGimmickRunning || isGroggy) yield break;
 
             for (int i = 0; i < lasersPerSpawn; i++)
             {
@@ -723,7 +877,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_SpawnSingleLaser(Vector3 pos, float angle, float length)
     {
-        if (isWaitingForPhase2 || isGimmickRunning) return;
+        if (isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
         StartCoroutine(SingleLaserRoutine(pos, angle, length));
     }
 
@@ -744,7 +898,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (warningObj != null) Destroy(warningObj);
 
-        if (isWaitingForPhase2 || isGimmickRunning)
+        if (isWaitingForPhase2 || isGimmickRunning || isGroggy)
         {
             activeLasers.Remove(gizmo);
             yield break;
@@ -788,14 +942,39 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null) { Gizmos.color = Color.green; float width = roomMaxX.position.x - roomMinX.position.x; float height = roomMaxY.position.y - roomMinY.position.y; Vector3 center = new Vector3(roomMinX.position.x + width / 2f, roomMinY.position.y + height / 2f, 0f); Gizmos.DrawWireCube(center, new Vector3(width, height, 0f)); }
 
+        Vector3 gimmickPos = transform.position;
+        if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
+        {
+            float centerX = (roomMinX.position.x + roomMaxX.position.x) / 2f;
+            float centerY = (roomMinY.position.y + roomMaxY.position.y) / 2f;
+            gimmickPos = new Vector3(centerX, centerY, 0f);
+        }
+        gimmickPos += gimmickAttackOffset;
+
+        Gizmos.color = isGimmickRunning ? Color.red : new Color(1f, 0f, 0f, 0.3f);
+        Gizmos.DrawWireSphere(gimmickPos, gimmickAttackRadius);
+        Gizmos.DrawLine(gimmickPos + new Vector3(-gimmickAttackRadius, -gimmickAttackRadius, 0), gimmickPos + new Vector3(gimmickAttackRadius, gimmickAttackRadius, 0));
+        Gizmos.DrawLine(gimmickPos + new Vector3(gimmickAttackRadius, -gimmickAttackRadius, 0), gimmickPos + new Vector3(-gimmickAttackRadius, gimmickAttackRadius, 0));
+
+        if (isGimmickRunning)
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawIcon(gimmickPos + Vector3.up * (gimmickAttackRadius + 1f), "d_Warning", true);
+        }
+
+        // 기존 공격 범위 (자홍색)
+        Gizmos.color = Color.magenta;
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        // 텔레포트 발동 범위 기즈모 (청록색)
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawWireSphere(transform.position, teleportTriggerDistance);
+
         float direction = (sr != null && sr.flipX) ? 1f : -1f;
         if (Application.isPlaying) direction = isFacingLeft ? 1f : -1f;
 
         Vector2 finalSlashPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slashHitOffset.y); Gizmos.color = new Color(1f, 0f, 0f, 0.5f); Gizmos.DrawWireCube(finalSlashPos, new Vector3(slashHitSize.x, slashHitSize.y, 0f));
         Vector2 finalSlamPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y); Gizmos.color = new Color(0f, 0.5f, 1f, 0.5f); Gizmos.DrawWireCube(finalSlamPos, new Vector3(slamHitSize.x, slamHitSize.y, 0f));
-
-        Gizmos.color = Color.magenta;
-        Gizmos.DrawWireSphere(transform.position, attackRange);
 
         Gizmos.color = Color.yellow;
         float[] gizmoAngles = { -45f, -60f, -90f, -120f, -135f };

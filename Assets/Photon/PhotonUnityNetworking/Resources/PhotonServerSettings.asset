@@ -134,6 +134,8 @@ MonoBehaviour:
   - RPC_BroadcastGimmickResult
   - RPC_ResetToPhase1
   - RPC_StartGimmickPrep
+  - RPC_DoCombo
+  - RPC_Teleport
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
