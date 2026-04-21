@@ -138,7 +138,6 @@ MonoBehaviour:
   - RPC_Teleport
   - SyncSpikeWave
   - ShootTowards
-  - RPC_RequestDestroy
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
