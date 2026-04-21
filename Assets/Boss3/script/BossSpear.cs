@@ -4,7 +4,7 @@ using Photon.Pun;
 public class BossSpear : MonoBehaviourPun
 {
     [Header("창 설정")]
-    public float speed = 25f;    // 창의 이동 속도 (조금 더 빠르게 조절)
+    public float speed = 25f;    // 창의 이동 속도
     public int damage = 20;      // 플레이어에게 주는 데미지
     public float lifeTime = 5f;  // 화면에 머무는 최대 시간
 
@@ -13,100 +13,108 @@ public class BossSpear : MonoBehaviourPun
 
     [Header("충돌 대상 설정")]
     public string targetLayerName = "Player"; // 플레이어 레이어 이름
-    public LayerMask obstacleLayer;           // 바닥 및 벽 레이어 (인스펙터에서 반드시 설정!)
+    public LayerMask obstacleLayer;           // 바닥 및 벽 레이어
 
     private Vector3 targetDir;
     private bool isFired = false;
+    private bool isDestroyed = false; // 중복 파괴 방지
 
     [PunRPC]
     public void ShootTowards(Vector3 targetPos)
     {
-        // 2D 게임이므로 Z축을 강제로 맞춰줍니다.
         targetPos.z = transform.position.z;
         targetDir = (targetPos - transform.position).normalized;
 
-        // 창이 날아가는 방향을 바라보도록 회전
         float angle = Mathf.Atan2(targetDir.y, targetDir.x) * Mathf.Rad2Deg;
         transform.rotation = Quaternion.Euler(0, 0, angle + rotationOffset);
 
         isFired = true;
 
-        if (photonView.IsMine)
+        // 창의 주인(방장)만 수명 타이머를 가집니다.
+        if (PhotonNetwork.IsMasterClient && photonView.IsMine)
         {
-            Invoke("DestroySelf", lifeTime);
+            Invoke("RequestDestroy", lifeTime);
         }
     }
 
     void Update()
     {
-        if (isFired && photonView.IsMine)
+        // 이동은 모든 클라이언트에서 각자 수행하여 끊김 없이 보이게 합니다.
+        if (isFired && !isDestroyed)
         {
-            // 실제 이동 처리
             transform.position += targetDir * speed * Time.deltaTime;
         }
     }
 
     // ==========================================
-    // 💥 충돌 및 데미지 처리 (땅 충돌 강화)
+    // 💥 충돌 처리 (클라이언트 기반 판정)
     // ==========================================
 
     private void HandleHit(Collider2D col)
     {
-        if (!photonView.IsMine) return;
+        if (isDestroyed) return;
 
         GameObject hitObj = col.gameObject;
 
-        // ⭐ 1. 먼저 바닥/벽인지 확인 (플레이어 범위에 걸리기 전에 바닥 체크 우선)
-        bool isObstacleLayer = ((1 << hitObj.layer) & obstacleLayer) != 0;
-        bool isGroundTag = hitObj.CompareTag("Ground");
+        // 1. 트리거(투명 범위)는 무조건 무시
+        if (col.isTrigger) return;
 
-        if (isObstacleLayer || isGroundTag)
+        // 2. 바닥/벽 체크 (방장만 체크하여 동기화)
+        if (((1 << hitObj.layer) & obstacleLayer) != 0)
         {
-            // 플레이어의 자식 오브젝트(스킬 범위 등)가 실수로 바닥 레이어인 경우만 제외
             if (hitObj.GetComponentInParent<PlayerController>() != null) return;
 
-            Debug.Log($"🧱 [BossSpear] 땅/벽 충돌: {hitObj.name}");
-            DestroySelf();
-            return; // 땅에 맞았으면 여기서 종료
+            // 바닥 충돌은 방장(Master)이 결정합니다.
+            if (PhotonNetwork.IsMasterClient) RequestDestroy();
+            return;
         }
-
-        // 2. 투명한 트리거(인식 범위, 스킬 범위 등)는 무시합니다.
-        if (col.isTrigger) return;
 
         // 3. 플레이어 본체 확인
         if (hitObj.layer == LayerMask.NameToLayer(targetLayerName))
         {
-            PlayerController player = hitObj.GetComponent<PlayerController>();
-            if (player == null) player = hitObj.GetComponentInParent<PlayerController>();
+            PlayerController pc = hitObj.GetComponent<PlayerController>();
+            if (pc == null) pc = hitObj.GetComponentInParent<PlayerController>();
 
-            if (player != null && !player.isDead)
+            if (pc != null && !pc.isDead)
             {
-                Debug.Log($"🎯 [BossSpear] 플레이어 적중: {hitObj.name}");
-                player.TakeDamage(damage);
-                DestroySelf();
+                // ⭐ 핵심: '내 캐릭터'가 창에 맞았을 때만 판정합니다 (Client-side Hit Detection)
+                // 이렇게 하면 플레이어 2는 자기 화면에서 맞았을 때만 데미지를 입습니다.
+                if (pc.photonView.IsMine)
+                {
+                    Debug.Log($"🎯 [BossSpear] 내가 창에 맞았습니다!");
+                    pc.TakeDamage(damage);
+
+                    // 방장에게 창을 지워달라고 RPC 요청
+                    photonView.RPC("RPC_RequestDestroy", RpcTarget.MasterClient);
+                }
             }
         }
     }
 
-    // 창의 Is Trigger가 켜져 있을 때 작동
+    [PunRPC]
+    private void RPC_RequestDestroy()
+    {
+        RequestDestroy();
+    }
+
+    private void RequestDestroy()
+    {
+        if (isDestroyed) return;
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            isDestroyed = true;
+            PhotonNetwork.Destroy(gameObject);
+        }
+    }
+
     void OnTriggerEnter2D(Collider2D col)
     {
         HandleHit(col);
     }
 
-    // 창의 Is Trigger가 꺼져 있을 때 작동 (물리 충돌)
     void OnCollisionEnter2D(Collision2D col)
     {
         HandleHit(col.collider);
-    }
-
-    private void DestroySelf()
-    {
-        if (photonView.IsMine)
-        {
-            // 중복 파괴 방지
-            isFired = false;
-            PhotonNetwork.Destroy(gameObject);
-        }
     }
 }

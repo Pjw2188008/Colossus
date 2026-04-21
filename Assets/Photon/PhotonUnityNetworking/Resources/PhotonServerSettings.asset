@@ -145,6 +145,7 @@ MonoBehaviour:
   - RPC_CreateDotArea
   - RPC_SetSwordTarget
   - RPC_SetSwordTracking
+  - RPC_RequestDestroy
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
