@@ -125,13 +125,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12ef07811d0fd954694ac2c6ed84c2c1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  phase2HpRatio: 0.25
+  phase2HpRatio: 0.8
   isWaitingForPhase2: 0
   isPhase2Started: 0
+  gimmickPrepTime: 5
+  isGimmickRunning: 0
+  gimmickAttackEffectPrefab: {fileID: 0}
   maxHp: 300
   currentHp: 0
   isDead: 0
-  moveSpeed: 3
+  moveSpeed: 4
   attackRange: 2
   attackCooldown: 3
   lastAttackTime: 0
@@ -148,8 +151,8 @@ MonoBehaviour:
   shockwavePrefab: {fileID: 0}
   waveSpawnYOffset: -1
   laserDamage: 30
-  laserBarrageCooldown: 12
-  laserBarrageDuration: 5
+  laserBarrageCooldown: 4
+  laserBarrageDuration: 7
   laserSpawnInterval: 0.5
   lasersPerSpawn: 1
   laserWarningTime: 1
@@ -157,7 +160,7 @@ MonoBehaviour:
   bladePrefab: {fileID: 0}
   bladeDamage: 20
   bladeSpeed: 20
-  bladeCount: 3
+  bladeCount: 5
   bladeInterval: 0.4
   bladeSpawnDistance: 12
   groundLayer:
@@ -317,6 +320,9 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 0
     Name: doBladeRain
+  - Type: 9
+    SynchronizeType: 0
+    Name: doGimmickPrep
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0
