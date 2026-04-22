@@ -2635,7 +2635,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: attackRange
-      value: 4
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: bladePrefab

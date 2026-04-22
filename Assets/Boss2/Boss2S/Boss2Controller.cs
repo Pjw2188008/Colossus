@@ -533,15 +533,15 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     }
 
     // ==========================================
-    // ⭐ [핵심 수정] 플레이어 스킬 연동: 환영 장판 동기화 및 글로벌 카운트 계산
+    // ⭐ 플레이어 스킬 연동: 환영 장판 동기화 및 글로벌 카운트 계산
     // ==========================================
     public void ClearDotAreaBySkill(Vector3 hitCenter, float hitRadius)
     {
         List<int> idsToRemove = new List<int>();
 
-        // 1. 내 방(Room)에 있는 장판 중 스킬 반경에 닿은 놈들의 ID를 수집
         foreach (GameObject dot in activeDotAreas)
         {
+            // 스킬의 타격 범위 내에 들어온 장판(진짜, 겹침 상관없이 몽땅!)의 ID를 수집합니다.
             if (dot != null && Vector2.Distance(dot.transform.position, hitCenter) <= hitRadius)
             {
                 string[] parts = dot.name.Split('_');
@@ -554,25 +554,32 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (idsToRemove.Count > 0)
         {
-            // 2. 환영 장판도 확실하게 지우기 위해 "맵에 있는 모든 보스"에게 해당 ID를 지우라고 명령!
-            Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
-            foreach (Boss2Controller boss in allBosses)
+            photonView.RPC("RPC_RequestDestroyDots", RpcTarget.MasterClient, idsToRemove.ToArray());
+        }
+    }
+
+    [PunRPC]
+    void RPC_RequestDestroyDots(int[] dotIds)
+    {
+        if (!PhotonNetwork.IsMasterClient) return;
+
+        Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+        foreach (Boss2Controller boss in allBosses)
+        {
+            if (boss != null && boss.photonView != null)
             {
-                if (boss != null && boss.photonView != null)
-                {
-                    boss.photonView.RPC("RPC_RemoveDotAreasByIds", RpcTarget.All, idsToRemove.ToArray());
-                }
+                boss.photonView.RPC("RPC_DestroyDots", RpcTarget.All, dotIds);
             }
         }
     }
 
     [PunRPC]
-    void RPC_RemoveDotAreasByIds(int[] dotIds)
+    void RPC_DestroyDots(int[] dotIds)
     {
-        List<int> idList = new List<int>(dotIds);
+        List<int> idsToDestroy = new List<int>(dotIds);
         bool removedRealDot = false;
+        int removedOverlappedCount = 0;
 
-        // 리스트 뒤에서부터 삭제하여 인덱스 에러 방지
         for (int i = activeDotAreas.Count - 1; i >= 0; i--)
         {
             GameObject dot = activeDotAreas[i];
@@ -581,19 +588,24 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                 string[] parts = dot.name.Split('_');
                 if (parts.Length == 2 && int.TryParse(parts[1], out int id))
                 {
-                    // RPC로 전달받은 ID가 내 방에 있는 장판과 일치한다면? 삭제!
-                    if (idList.Contains(id))
+                    // 스킬에 맞은 묶음의 ID라면 싹 다 파괴합니다.
+                    if (idsToDestroy.Contains(id))
                     {
-                        // 진짜 장판을 지웠을 때만 내 방의 카운트를 깎습니다.
+                        // 진짜 장판이었을 때만 내 오염도를 내립니다.
                         if (parts[0] == "RealDot")
                         {
                             myDotAreaCount = Mathf.Max(0, myDotAreaCount - 1);
                             removedRealDot = true;
+                            Debug.Log($"✨ [{gameObject.name}] 진짜 장판 정화! (오염도 1 감소)");
+                        }
+                        else if (parts[0] == "OverlappedDot")
+                        {
+                            removedOverlappedCount++;
+                            Debug.Log($"🧹 [{gameObject.name}] 시야를 가리던 겹친 장판 청소! (오염도 변동 없음)");
                         }
                         else if (parts[0] == "PhantomDot" || parts[0] == "OverlappedPhantom")
                         {
-                            // 환영 장판은 지워지기만 하고 카운트는 안 내립니다 (진짜 방에서 내리니까)
-                            Debug.Log($"✨ [{gameObject.name}] 동기화되어 상대방의 환영 장판이 소멸되었습니다!");
+                            Debug.Log($"✨ [{gameObject.name}] 동기화되어 환영 장판이 삭제되었습니다!");
                         }
 
                         Destroy(dot);
@@ -603,11 +615,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             }
             else
             {
-                activeDotAreas.RemoveAt(i); // null 찌꺼기 청소
+                activeDotAreas.RemoveAt(i);
             }
         }
 
-        // 3. 헷갈리지 않게 글로벌 카운트를 합산해서 출력해줍니다.
+        // 전체 카운트 합산 출력 로직 (진짜 장판이 지워졌을 때 갱신)
         if (removedRealDot)
         {
             int globalDotCount = 0;
@@ -619,7 +631,36 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                     globalDotCount += boss.myDotAreaCount;
                 }
             }
-            Debug.Log($"✨ [{gameObject.name}] 진짜 장판 정화됨! 🌐 현재 전체 맵 오염도: {globalDotCount} / {phase2MaxDotAreas}");
+            Debug.Log($"✨ 🌐 현재 전체 맵 오염도: {globalDotCount} / {phase2MaxDotAreas}");
+        }
+        else if (removedOverlappedCount > 0)
+        {
+            Debug.Log($"🧹 진짜 장판은 없었지만, 겹친 장판 {removedOverlappedCount}개를 청소했습니다!");
+        }
+    }
+
+    // ==========================================
+    // ⭐ 플레이어 체력 100% 회복 (자비로운 리셋)
+    // ==========================================
+    void RestoreAllPlayersHealth()
+    {
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject p in players)
+        {
+            PlayerController pc = p.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                pc.currentHealth = pc.maxHealth;
+
+                if (pc.photonView.IsMine)
+                {
+                    if (pc.isDead)
+                    {
+                        pc.ReviveAndTeleport();
+                    }
+                    Debug.Log($"💖 [{pc.gameObject.name}] 페이즈 재시작! 체력이 100%로 회복되었습니다!");
+                }
+            }
         }
     }
 
@@ -631,23 +672,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         Debug.Log($"💀 [{gameObject.name}] 전체 오염도가 한계에 달했습니다! 2페이즈를 실패 처리하고 리셋합니다!");
 
-        Vector3 explosionPos = GetRoomCenter() + gimmickAttackOffset;
-        photonView.RPC("RPC_SpawnGimmickEffect", RpcTarget.All, explosionPos);
+        StopAllCoroutines();
+        isLaserBarraging = false;
+        isPhase2SwordTracking = false;
 
-        if (PhotonNetwork.IsMasterClient)
+        if (gameObject.name.Contains("Room1"))
         {
-            float boxWidth = 50f; float boxHeight = 50f;
-            if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
-            {
-                boxWidth = roomMaxX.position.x - roomMinX.position.x;
-                boxHeight = roomMaxY.position.y - roomMinY.position.y;
-            }
-            Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(explosionPos, new Vector2(boxWidth, boxHeight), 0f, playerLayer);
-            foreach (Collider2D player in hitPlayers)
-            {
-                PlayerController pc = player.GetComponent<PlayerController>();
-                if (pc != null) pc.TakeDamage(9999);
-            }
+            RestoreAllPlayersHealth();
         }
 
         foreach (GameObject dot in activeDotAreas)
@@ -656,9 +687,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
         activeDotAreas.Clear();
         myDotAreaCount = 0;
-        isPhase2SwordTracking = false;
 
         if (activePhase2Sword != null) Destroy(activePhase2Sword);
+        activeLasers.Clear();
 
         currentHp = phase2ThresholdHp;
 
@@ -682,10 +713,67 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         lastWaveTime = Time.time;
         lastLaserBarrageTime = Time.time;
         lastPhase2SwordTime = Time.time;
+        lastBladeTime = Time.time;
 
         Debug.Log($"🚀 [{gameObject.name}] 2페이즈 다시 시작!");
     }
 
+    [PunRPC]
+    void RPC_ResetToPhase1()
+    {
+        Debug.Log($"🔄 [{gameObject.name}] 기믹 파훼 실패... 1페이즈로 돌아갑니다!");
+
+        Vector3 explosionPos = GetRoomCenter() + gimmickAttackOffset;
+        if (gimmickAttackEffectPrefab != null)
+        {
+            GameObject effect = Instantiate(gimmickAttackEffectPrefab, explosionPos, Quaternion.identity);
+            Destroy(effect, 3f);
+        }
+
+        StopAllCoroutines();
+        isLaserBarraging = false;
+        isPhase2SwordTracking = false;
+
+        if (gameObject.name.Contains("Room1"))
+        {
+            RestoreAllPlayersHealth();
+        }
+
+        foreach (GameObject dot in activeDotAreas) { if (dot != null) Destroy(dot); }
+        activeDotAreas.Clear();
+        myDotAreaCount = 0;
+
+        if (activePhase2Sword != null) Destroy(activePhase2Sword);
+        activeLasers.Clear();
+
+        currentHp = maxHp;
+
+        StartCoroutine(Phase1ResetRoutine());
+    }
+
+    IEnumerator Phase1ResetRoutine()
+    {
+        isGroggy = true;
+        if (anim != null)
+        {
+            anim.SetBool("isMoving", false);
+            anim.SetTrigger("doGimmickPrep");
+        }
+
+        yield return new WaitForSeconds(phase2ResetDelay);
+
+        isGroggy = false;
+        isGimmickRunning = false;
+        isPhase2Started = false;
+
+        lastAttackTime = Time.time;
+        lastBladeTime = Time.time;
+        lastWaveTime = Time.time;
+        lastLaserBarrageTime = Time.time;
+        lastPhase2SwordTime = Time.time;
+
+        Debug.Log($"🚀 [{gameObject.name}] 1페이즈 다시 시작!");
+    }
 
     // ==========================================
     // ⭐ 기존 로직들 (텔레포트, 데미지, 즉사기)
@@ -953,56 +1041,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_BroadcastGimmickResult(bool success)
     {
-    }
-
-    [PunRPC]
-    void RPC_ResetToPhase1()
-    {
-        Debug.Log($"🔄 [{gameObject.name}] 기믹 파훼 실패... 1페이즈로 돌아갑니다!");
-
-        Vector3 explosionPos = GetRoomCenter() + gimmickAttackOffset;
-        if (gimmickAttackEffectPrefab != null)
-        {
-            GameObject effect = Instantiate(gimmickAttackEffectPrefab, explosionPos, Quaternion.identity);
-            Destroy(effect, 3f);
-        }
-
-        if (PhotonNetwork.IsMasterClient)
-        {
-            float boxWidth = 50f; float boxHeight = 50f;
-            if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
-            {
-                boxWidth = roomMaxX.position.x - roomMinX.position.x;
-                boxHeight = roomMaxY.position.y - roomMinY.position.y;
-            }
-            Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(explosionPos, new Vector2(boxWidth, boxHeight), 0f, playerLayer);
-            foreach (Collider2D player in hitPlayers)
-            {
-                PlayerController pc = player.GetComponent<PlayerController>();
-                if (pc != null) pc.TakeDamage(9999);
-            }
-        }
-
-        isGimmickRunning = false;
-        isPhase2Started = false;
-        currentHp = maxHp;
-        isPhase2SwordTracking = false;
-
-        if (anim != null) anim.SetBool("isMoving", false);
-
-        lastAttackTime = Time.time;
-        lastBladeTime = Time.time;
-        lastWaveTime = Time.time;
-        lastLaserBarrageTime = Time.time;
-        lastPhase2SwordTime = Time.time;
-
-        foreach (GameObject dot in activeDotAreas) { if (dot != null) Destroy(dot); }
-        activeDotAreas.Clear();
-        myDotAreaCount = 0;
-
-        if (activePhase2Sword != null) Destroy(activePhase2Sword);
-
-        activeLasers.Clear();
     }
 
     [PunRPC]

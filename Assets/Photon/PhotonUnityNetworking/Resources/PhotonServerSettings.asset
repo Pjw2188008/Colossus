@@ -149,6 +149,8 @@ MonoBehaviour:
   - RPC_CreateSharedDotArea
   - RPC_SpawnGimmickEffect
   - RPC_RemoveDotAreasByIds
+  - RPC_DestroyDots
+  - RPC_RequestDestroyDots
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
