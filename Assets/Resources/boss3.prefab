@@ -206,6 +206,11 @@ MonoBehaviour:
   playerLayer:
     serializedVersion: 2
     m_Bits: 0
+  fireballPrefabName: BossFireball
+  basicAttackCooldown: 3
+  basicAttackRange: 10
+  basicAttackAnimName: boss3_Attack
+  fireballSpawnPoint: {fileID: 8420798582734460267, guid: c7cc3c36655f90347b3665cb99d3f475, type: 3}
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0

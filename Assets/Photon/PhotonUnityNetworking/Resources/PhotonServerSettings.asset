@@ -151,6 +151,7 @@ MonoBehaviour:
   - RPC_RemoveDotAreasByIds
   - RPC_DestroyDots
   - RPC_RequestDestroyDots
+  - SyncBasicAttack
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

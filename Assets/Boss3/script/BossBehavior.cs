@@ -9,19 +9,16 @@ public class BossBehavior : MonoBehaviourPun
     private int currentHp;
 
     [Header("이동 및 순찰 설정")]
-    public float moveSpeed = 3f;      // 평상시 순찰 속도
-    public float idleDuration = 2f;   // 끝에 도달했을 때 대기 시간
+    public float moveSpeed = 3f;
+    public float idleDuration = 2f;
 
-    // ⭐ 보스방 범위를 사각형(Box)으로 지정하도록 변경되었습니다.
     [Header("보스방 범위 설정 (사각형)")]
-    [Tooltip("보스방의 중심이 될 빈 오브젝트를 넣으세요.")]
     public Transform roomCenter;
-    [Tooltip("보스방의 가로(X), 세로(Y) 크기를 설정하세요.")]
     public Vector2 roomSize = new Vector2(20f, 10f);
 
     [Header("추적(Aggro) 설정")]
-    public float chaseSpeed = 5f;     // 플레이어를 쫓아갈 때의 달리기 속도
-    public float attackRange = 2f;    // 플레이어와 너무 가까워지면 멈춰서는 거리 (부들거림 방지)
+    public float chaseSpeed = 5f;
+    public float attackRange = 2f;    // 접근 정지 거리
 
     [Header("애니메이션 이름")]
     public string walkAnimName = "boss3_run";
@@ -33,15 +30,22 @@ public class BossBehavior : MonoBehaviourPun
     public float spawnDistance = 1.5f;
     private bool hasSpawnedMonsters = false;
 
-    [Header("파도타기 공격 설정")]
+    [Header("가시 파도타기 공격 설정 (특수기)")]
     public GameObject spikePrefab;
     public float attackCooldown = 6f;
     public int spikeCount = 6;
     public float spikeSpacing = 1.5f;
     public float waveDelay = 0.15f;
     public LayerMask playerLayer;
-
     private float attackTimer = 0f;
+
+    [Header("투사체(파이어볼) 기본 공격 설정")]
+    public string fireballPrefabName = "BossFireball"; // 파이어볼 프리팹 이름 (Resources 폴더)
+    public float basicAttackCooldown = 3f;             // 파이어볼 던지기 쿨타임
+    public float basicAttackRange = 10f;               // 파이어볼을 쏘기 시작할 사거리
+    public string basicAttackAnimName = "boss3_Attack"; // 공격 애니메이션
+    public Transform fireballSpawnPoint;               // 파이어볼 생성 위치 (손 끝 등)
+    private float basicAttackTimer = 0f;
 
     private enum BossState { Idle, Patrol, Attack, Dead }
     private BossState currentState;
@@ -72,7 +76,6 @@ public class BossBehavior : MonoBehaviourPun
 
         Transform targetPlayer = GetTargetPlayerInRoom();
 
-        // 방 안에 플레이어가 없을 때의 처리 (완전 정지)
         if (targetPlayer == null)
         {
             if (currentState != BossState.Attack)
@@ -81,18 +84,31 @@ public class BossBehavior : MonoBehaviourPun
                 {
                     ChangeState(BossState.Idle);
                 }
-                return; // 플레이어가 없으면 이동 및 타이머 로직을 멈춥니다.
+                return;
             }
         }
 
-        // 패턴 쿨타임은 공격 상태가 아닐 때만 흘러갑니다.
-        if (currentState != BossState.Attack)
+        // 공격 쿨타임 계산 및 공격 실행
+        if (currentState != BossState.Attack && targetPlayer != null)
         {
             attackTimer += Time.deltaTime;
+            basicAttackTimer += Time.deltaTime;
+
+            // 1. 특수기 우선
             if (attackTimer >= attackCooldown)
             {
                 ExecuteSpikeWaveAttack();
-                return; // 공격을 시작하면 이동 로직 스킵
+                return;
+            }
+            // 2. 기본기(파이어볼) 실행
+            else if (basicAttackTimer >= basicAttackCooldown)
+            {
+                float dist = Vector2.Distance(transform.position, targetPlayer.position);
+                if (dist <= basicAttackRange)
+                {
+                    ExecuteBasicAttack(targetPlayer);
+                    return;
+                }
             }
         }
 
@@ -106,7 +122,6 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
-    // ⭐ 사각형 범위(X, Y) 안에 있는 가장 가까운 플레이어를 찾는 함수
     private Transform GetTargetPlayerInRoom()
     {
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
@@ -119,7 +134,6 @@ public class BossBehavior : MonoBehaviourPun
             {
                 Vector3 playerPos = pc.transform.position;
 
-                // 플레이어가 사각형(방) 범위 안에 완벽히 들어와 있는지 검사합니다.
                 if (roomCenter != null)
                 {
                     float halfWidth = roomSize.x / 2f;
@@ -128,11 +142,7 @@ public class BossBehavior : MonoBehaviourPun
                     bool isInsideX = playerPos.x >= roomCenter.position.x - halfWidth && playerPos.x <= roomCenter.position.x + halfWidth;
                     bool isInsideY = playerPos.y >= roomCenter.position.y - halfHeight && playerPos.y <= roomCenter.position.y + halfHeight;
 
-                    // X축이나 Y축 중 하나라도 범위를 벗어나면 타겟에서 제외
-                    if (!isInsideX || !isInsideY)
-                    {
-                        continue;
-                    }
+                    if (!isInsideX || !isInsideY) continue;
                 }
 
                 float dist = Vector2.Distance(transform.position, playerPos);
@@ -152,37 +162,28 @@ public class BossBehavior : MonoBehaviourPun
 
         float distanceToPlayer = Mathf.Abs(targetPlayer.position.x - transform.position.x);
 
-        // 너무 가까우면 제자리에 멈춤 (겹쳐서 부들거리는 현상 방지)
-        if (distanceToPlayer <= attackRange)
-        {
-            return;
-        }
+        if (distanceToPlayer <= attackRange) return;
 
-        // 플레이어 방향으로 쫓아갑니다! (Chase)
         if (targetPlayer.position.x > transform.position.x)
         {
-            if (!isMovingRight) Flip(); // 오른쪽으로 방향 틀기
+            if (!isMovingRight) Flip();
             transform.Translate(Vector3.right * chaseSpeed * Time.deltaTime, Space.World);
         }
         else
         {
-            if (isMovingRight) Flip(); // 왼쪽으로 방향 틀기
+            if (isMovingRight) Flip();
             transform.Translate(Vector3.left * chaseSpeed * Time.deltaTime, Space.World);
         }
 
-        // 보스가 사각형 범위를 벗어나지 않도록 강제 고정
         ClampPositionToRoom();
     }
 
-    // 보스가 벽을 뚫고 나가지 못하게 위치를 사각형 내부로 제한하는 함수
     private void ClampPositionToRoom()
     {
         if (roomCenter != null)
         {
             Vector3 clampedPos = transform.position;
             float halfWidth = roomSize.x / 2f;
-
-            // 좌우 이동 제한
             clampedPos.x = Mathf.Clamp(clampedPos.x, roomCenter.position.x - halfWidth, roomCenter.position.x + halfWidth);
             transform.position = clampedPos;
         }
@@ -190,7 +191,6 @@ public class BossBehavior : MonoBehaviourPun
 
     private void UpdateIdle(Transform targetPlayer)
     {
-        // 방 안에 플레이어가 감지되면 즉시 추적(Patrol) 상태로 전환합니다.
         if (targetPlayer != null)
         {
             ChangeState(BossState.Patrol);
@@ -198,12 +198,64 @@ public class BossBehavior : MonoBehaviourPun
     }
 
     // ==========================================
-    // 🌊 가시 파도타기 공격 패턴
+    // 🔥 파이어볼 기본 공격 로직
+    // ==========================================
+    private void ExecuteBasicAttack(Transform target)
+    {
+        basicAttackTimer = 0f;
+
+        // 플레이어를 향해 뒤돌아보기
+        if (target.position.x < transform.position.x && isMovingRight) Flip();
+        else if (target.position.x > transform.position.x && !isMovingRight) Flip();
+
+        Vector3 targetPos = target.position;
+
+        if (PhotonNetwork.IsConnected)
+            photonView.RPC("SyncBasicAttack", RpcTarget.All, targetPos);
+        else
+            SyncBasicAttack(targetPos);
+    }
+
+    [PunRPC]
+    private void SyncBasicAttack(Vector3 targetPos)
+    {
+        ChangeState(BossState.Attack);
+        StartCoroutine(BasicAttackRoutine(targetPos));
+    }
+
+    private IEnumerator BasicAttackRoutine(Vector3 targetPos)
+    {
+        if (animator != null) animator.Play(basicAttackAnimName);
+
+        yield return new WaitForSeconds(0.4f);
+
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+        {
+            Vector3 spawnPos = fireballSpawnPoint != null ? fireballSpawnPoint.position : transform.position;
+
+            // Resources 폴더에 있는 파이어볼 프리팹 생성
+            GameObject fireball = PhotonNetwork.Instantiate(fireballPrefabName, spawnPos, Quaternion.identity);
+
+            BossFireball fbScript = fireball.GetComponent<BossFireball>();
+            if (fbScript != null)
+            {
+                // 파이어볼에게 목표 지점으로 날아가라고 RPC 명령
+                fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+            }
+        }
+
+        yield return new WaitForSeconds(0.6f);
+
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+            ChangeState(BossState.Idle);
+    }
+
+    // ==========================================
+    // 💥 파도타기 특수 공격 로직
     // ==========================================
     private void ExecuteSpikeWaveAttack()
     {
         attackTimer = 0f;
-
         Transform closestPlayer = GetTargetPlayerInRoom();
 
         float attackDirection = 1f;
@@ -240,7 +292,7 @@ public class BossBehavior : MonoBehaviourPun
 
     private IEnumerator SpikeWaveRoutine(float direction)
     {
-        if (animator != null) animator.Play(attackAnimName);
+        if (animator != null) animator.Play(idleAnimName); // 공격 중엔 제자리 정지
 
         yield return new WaitForSeconds(0.5f);
 
@@ -251,10 +303,7 @@ public class BossBehavior : MonoBehaviourPun
 
         for (int i = 1; i <= spikeCount; i++)
         {
-            if (previousSpike != null)
-            {
-                previousSpike.GetComponent<SpikePillar>().SinkAndDestroy();
-            }
+            if (previousSpike != null) previousSpike.GetComponent<SpikePillar>().SinkAndDestroy();
 
             if (spikePrefab != null)
             {
@@ -262,38 +311,23 @@ public class BossBehavior : MonoBehaviourPun
                 previousSpike = Instantiate(spikePrefab, spawnPos, Quaternion.identity);
             }
 
-            if (i < spikeCount)
-            {
-                yield return new WaitForSeconds(waveDelay);
-            }
+            if (i < spikeCount) yield return new WaitForSeconds(waveDelay);
         }
 
         yield return new WaitForSeconds(0.5f);
-
-        if (previousSpike != null)
-        {
-            previousSpike.GetComponent<SpikePillar>().SinkAndDestroy();
-        }
-
+        if (previousSpike != null) previousSpike.GetComponent<SpikePillar>().SinkAndDestroy();
         yield return new WaitForSeconds(0.5f);
 
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
-        {
-            ChangeState(BossState.Idle);
-        }
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
     }
-    // ==========================================
 
+    // ==========================================
+    // 상태 변경 및 동기화
+    // ==========================================
     private void ChangeState(BossState newState)
     {
-        if (PhotonNetwork.IsConnected)
-        {
-            photonView.RPC("SyncChangeState", RpcTarget.All, (int)newState);
-        }
-        else
-        {
-            SyncChangeState((int)newState);
-        }
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncChangeState", RpcTarget.All, (int)newState);
+        else SyncChangeState((int)newState);
     }
 
     [PunRPC]
@@ -317,29 +351,15 @@ public class BossBehavior : MonoBehaviourPun
 
     private void Flip()
     {
-        if (PhotonNetwork.IsConnected)
-        {
-            photonView.RPC("SyncFlip", RpcTarget.All);
-        }
-        else
-        {
-            SyncFlip();
-        }
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncFlip", RpcTarget.All);
+        else SyncFlip();
     }
 
     [PunRPC]
     private void SyncFlip()
     {
         isMovingRight = !isMovingRight;
-
-        if (isMovingRight)
-        {
-            transform.rotation = Quaternion.Euler(0, 0, 0);
-        }
-        else
-        {
-            transform.rotation = Quaternion.Euler(0, 180, 0);
-        }
+        transform.rotation = isMovingRight ? Quaternion.Euler(0, 0, 0) : Quaternion.Euler(0, 180, 0);
     }
 
     public void ApplyBind(float duration, Vector3 exactPos)
@@ -360,15 +380,8 @@ public class BossBehavior : MonoBehaviourPun
     public void TakeDamage(int damage)
     {
         if (currentState == BossState.Dead) return;
-
-        if (PhotonNetwork.IsConnected)
-        {
-            photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
-        }
-        else
-        {
-            SyncTakeDamage(damage);
-        }
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
+        else SyncTakeDamage(damage);
     }
 
     [PunRPC]
@@ -384,17 +397,12 @@ public class BossBehavior : MonoBehaviourPun
             SpawnMonsters();
         }
 
-        if (currentHp <= 0)
-        {
-            Die();
-        }
+        if (currentHp <= 0) Die();
     }
 
     private void SpawnMonsters()
     {
         hasSpawnedMonsters = true;
-        Debug.Log("보스 체력이 절반 이하입니다! 부하 몬스터를 소환합니다.");
-
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
         float direction = isMovingRight ? 1f : -1f;
@@ -408,16 +416,11 @@ public class BossBehavior : MonoBehaviourPun
 
     private void Die()
     {
-        Debug.Log("보스가 쓰러졌습니다!");
         currentState = BossState.Dead;
-
         if (animator != null) animator.speed = 1f;
 
         Collider2D bossCollider = GetComponent<Collider2D>();
-        if (bossCollider != null)
-        {
-            bossCollider.enabled = false;
-        }
+        if (bossCollider != null) bossCollider.enabled = false;
 
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
         {
@@ -427,21 +430,16 @@ public class BossBehavior : MonoBehaviourPun
 
     private void DestroyBossOnNetwork()
     {
-        if (gameObject != null)
-        {
-            PhotonNetwork.Destroy(gameObject);
-        }
+        if (gameObject != null) PhotonNetwork.Destroy(gameObject);
     }
 
-    // ⭐ 유니티 에디터에서 사각형 보스방 범위를 시각적으로 보여주는 기능
     private void OnDrawGizmos()
     {
         if (roomCenter != null)
         {
-            Gizmos.color = new Color(1f, 0f, 0f, 0.5f); // 빨간색 테두리
+            Gizmos.color = new Color(1f, 0f, 0f, 0.5f);
             Gizmos.DrawWireCube(roomCenter.position, roomSize);
-
-            Gizmos.color = new Color(1f, 0f, 0f, 0.1f); // 살짝 투명한 내부
+            Gizmos.color = new Color(1f, 0f, 0f, 0.1f);
             Gizmos.DrawCube(roomCenter.position, roomSize);
         }
     }
