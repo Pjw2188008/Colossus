@@ -680,7 +680,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ [수정됨] 발도 준비 애니메이션
     [PunRPC]
     void SyncIaijutsuPrep()
     {
@@ -688,7 +687,6 @@ public class PlayerController : MonoBehaviourPun
         if (anim != null) anim.SetTrigger("doIaijutsuPrep");
     }
 
-    // ⭐ [수정됨] 발도 종료 애니메이션
     [PunRPC]
     void SyncIaijutsuEnd()
     {
@@ -848,7 +846,6 @@ public class PlayerController : MonoBehaviourPun
         StartCoroutine(DashCooldownRoutine());
     }
 
-    // ⭐ [핵심 수정됨] NullReferenceException 해결된 대쉬 시각효과 동기화
     [PunRPC]
     void SyncDashVisual()
     {
@@ -862,7 +859,6 @@ public class PlayerController : MonoBehaviourPun
         StartCoroutine(DashAfterImageRoutine());
     }
 
-    // ⭐ [핵심 수정됨] 안전한 잔상 생성 코루틴
     IEnumerator DashAfterImageRoutine()
     {
         float dashTimer = dashTime;
@@ -1132,6 +1128,7 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ⭐ [핵심 수정] 에너지 폭발 (E키) 기믹에 "보스 장판 지우기" 연동
     void TryEnergyBurst()
     {
         if (isAttacking) CancelAttack();
@@ -1150,6 +1147,7 @@ public class PlayerController : MonoBehaviourPun
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
 
+        // 1. 기존 상호작용 객체들 처리
         Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
         foreach (Collider2D hit in hitAnchors)
         {
@@ -1171,6 +1169,23 @@ public class PlayerController : MonoBehaviourPun
             if (fog != null && fog.photonView != null) fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
+        // ⭐ 2. [신규 추가] 보스 2페이즈 오염 장판 정화 연동
+        // 씬에 있는 내 방 보스를 찾아서 장판 삭제 함수를 호출합니다!
+        Boss2Controller myBoss = null;
+        Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+        foreach (Boss2Controller boss in allBosses)
+        {
+            // 방장(1P)이면 Room1의 보스를, 아니면 Room2의 보스를 찾습니다.
+            if (photonView.Owner.IsMasterClient && boss.gameObject.name.Contains("Room1")) myBoss = boss;
+            else if (!photonView.Owner.IsMasterClient && boss.gameObject.name.Contains("Room2")) myBoss = boss;
+        }
+
+        if (myBoss != null)
+        {
+            // 스킬의 빛 반경(flashRadius) 내에 있는 장판을 모조리 정화!
+            myBoss.ClearDotAreaBySkill(boxCenter, flashRadius);
+        }
+
         yield return new WaitForSeconds(burstRecoveryTime);
 
         isBursting = false;
@@ -1178,7 +1193,6 @@ public class PlayerController : MonoBehaviourPun
         canBurst = true;
     }
 
-    // ⭐ [수정됨] 에너지 폭발 애니메이션
     [PunRPC]
     void SyncBurstVisual(float duration)
     {
@@ -1439,7 +1453,6 @@ public class PlayerController : MonoBehaviourPun
         if (impulseSource != null) impulseSource.GenerateImpulse(missShakeForce);
     }
 
-    // ⭐ [수정됨] 기본 공격 애니메이션
     [PunRPC]
     void SyncAttackAnimation()
     {
@@ -1496,7 +1509,6 @@ public class PlayerController : MonoBehaviourPun
         photonView.RPC("SyncCancelAttackAnim", RpcTarget.Others);
     }
 
-    // ⭐ [수정됨] 기본 공격 취소 애니메이션
     [PunRPC]
     void SyncCancelAttackAnim()
     {

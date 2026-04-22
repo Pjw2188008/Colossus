@@ -146,6 +146,9 @@ MonoBehaviour:
   - RPC_SetSwordTarget
   - RPC_SetSwordTracking
   - RPC_RequestDestroy
+  - RPC_CreateSharedDotArea
+  - RPC_SpawnGimmickEffect
+  - RPC_RemoveDotAreasByIds
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
