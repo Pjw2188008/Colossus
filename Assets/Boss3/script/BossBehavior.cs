@@ -18,7 +18,7 @@ public class BossBehavior : MonoBehaviourPun
 
     [Header("추적(Aggro) 설정")]
     public float chaseSpeed = 5f;
-    public float attackRange = 2f;    // 접근 정지 거리
+    public float attackRange = 2f;
 
     [Header("애니메이션 이름")]
     public string walkAnimName = "boss3_run";
@@ -36,15 +36,13 @@ public class BossBehavior : MonoBehaviourPun
     public int spikeCount = 6;
     public float spikeSpacing = 1.5f;
     public float waveDelay = 0.15f;
-    public LayerMask playerLayer;
     private float attackTimer = 0f;
 
     [Header("투사체(파이어볼) 기본 공격 설정")]
-    public string fireballPrefabName = "BossFireball"; // 파이어볼 프리팹 이름 (Resources 폴더)
-    public float basicAttackCooldown = 3f;             // 파이어볼 던지기 쿨타임
-    public float basicAttackRange = 10f;               // 파이어볼을 쏘기 시작할 사거리
-    public string basicAttackAnimName = "boss3_Attack"; // 공격 애니메이션
-    public Transform fireballSpawnPoint;               // 파이어볼 생성 위치 (손 끝 등)
+    public string fireballPrefabName = "BossFireball";
+    public float basicAttackCooldown = 3f;
+    public float basicAttackRange = 15f;
+    public Transform fireballSpawnPoint;
     private float basicAttackTimer = 0f;
 
     private enum BossState { Idle, Patrol, Attack, Dead }
@@ -54,6 +52,7 @@ public class BossBehavior : MonoBehaviourPun
     private bool isMovingRight = true;
     private float idleTimer = 0f;
     private bool isBound = false;
+    private float stuckTimer = 0f;
 
     private Animator animator;
 
@@ -74,33 +73,36 @@ public class BossBehavior : MonoBehaviourPun
         if (currentState == BossState.Dead || isBound) return;
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
+        // 보스 공격 상태 고장 방지 안전장치
+        if (currentState == BossState.Attack)
+        {
+            stuckTimer += Time.deltaTime;
+            if (stuckTimer > 5f)
+            {
+                ChangeState(BossState.Idle);
+                stuckTimer = 0f;
+            }
+        }
+        else { stuckTimer = 0f; }
+
         Transform targetPlayer = GetTargetPlayerInRoom();
 
         if (targetPlayer == null)
         {
-            if (currentState != BossState.Attack)
-            {
-                if (currentState != BossState.Idle)
-                {
-                    ChangeState(BossState.Idle);
-                }
-                return;
-            }
+            if (currentState != BossState.Attack && currentState != BossState.Idle) ChangeState(BossState.Idle);
+            return;
         }
 
-        // 공격 쿨타임 계산 및 공격 실행
         if (currentState != BossState.Attack && targetPlayer != null)
         {
             attackTimer += Time.deltaTime;
             basicAttackTimer += Time.deltaTime;
 
-            // 1. 특수기 우선
             if (attackTimer >= attackCooldown)
             {
                 ExecuteSpikeWaveAttack();
                 return;
             }
-            // 2. 기본기(파이어볼) 실행
             else if (basicAttackTimer >= basicAttackCooldown)
             {
                 float dist = Vector2.Distance(transform.position, targetPlayer.position);
@@ -112,14 +114,8 @@ public class BossBehavior : MonoBehaviourPun
             }
         }
 
-        if (currentState == BossState.Patrol)
-        {
-            UpdatePatrol(targetPlayer);
-        }
-        else if (currentState == BossState.Idle)
-        {
-            UpdateIdle(targetPlayer);
-        }
+        if (currentState == BossState.Patrol) UpdatePatrol(targetPlayer);
+        else if (currentState == BossState.Idle) UpdateIdle(targetPlayer);
     }
 
     private Transform GetTargetPlayerInRoom()
@@ -133,18 +129,13 @@ public class BossBehavior : MonoBehaviourPun
             if (pc != null && !pc.isDead)
             {
                 Vector3 playerPos = pc.transform.position;
-
                 if (roomCenter != null)
                 {
                     float halfWidth = roomSize.x / 2f;
                     float halfHeight = roomSize.y / 2f;
-
-                    bool isInsideX = playerPos.x >= roomCenter.position.x - halfWidth && playerPos.x <= roomCenter.position.x + halfWidth;
-                    bool isInsideY = playerPos.y >= roomCenter.position.y - halfHeight && playerPos.y <= roomCenter.position.y + halfHeight;
-
-                    if (!isInsideX || !isInsideY) continue;
+                    if (playerPos.x < roomCenter.position.x - halfWidth || playerPos.x > roomCenter.position.x + halfWidth) continue;
+                    if (playerPos.y < roomCenter.position.y - halfHeight || playerPos.y > roomCenter.position.y + halfHeight) continue;
                 }
-
                 float dist = Vector2.Distance(transform.position, playerPos);
                 if (dist < minDistance)
                 {
@@ -159,9 +150,7 @@ public class BossBehavior : MonoBehaviourPun
     private void UpdatePatrol(Transform targetPlayer)
     {
         if (targetPlayer == null) return;
-
         float distanceToPlayer = Mathf.Abs(targetPlayer.position.x - transform.position.x);
-
         if (distanceToPlayer <= attackRange) return;
 
         if (targetPlayer.position.x > transform.position.x)
@@ -174,7 +163,6 @@ public class BossBehavior : MonoBehaviourPun
             if (isMovingRight) Flip();
             transform.Translate(Vector3.left * chaseSpeed * Time.deltaTime, Space.World);
         }
-
         ClampPositionToRoom();
     }
 
@@ -191,29 +179,21 @@ public class BossBehavior : MonoBehaviourPun
 
     private void UpdateIdle(Transform targetPlayer)
     {
-        if (targetPlayer != null)
-        {
-            ChangeState(BossState.Patrol);
-        }
+        if (targetPlayer != null) ChangeState(BossState.Patrol);
     }
 
     // ==========================================
-    // 🔥 파이어볼 기본 공격 로직
+    // 🔥 파이어볼 공격
     // ==========================================
     private void ExecuteBasicAttack(Transform target)
     {
         basicAttackTimer = 0f;
 
-        // 플레이어를 향해 뒤돌아보기
         if (target.position.x < transform.position.x && isMovingRight) Flip();
         else if (target.position.x > transform.position.x && !isMovingRight) Flip();
 
-        Vector3 targetPos = target.position;
-
-        if (PhotonNetwork.IsConnected)
-            photonView.RPC("SyncBasicAttack", RpcTarget.All, targetPos);
-        else
-            SyncBasicAttack(targetPos);
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncBasicAttack", RpcTarget.All, target.position);
+        else SyncBasicAttack(target.position);
     }
 
     [PunRPC]
@@ -225,33 +205,34 @@ public class BossBehavior : MonoBehaviourPun
 
     private IEnumerator BasicAttackRoutine(Vector3 targetPos)
     {
-        if (animator != null) animator.Play(basicAttackAnimName);
+        if (animator != null) animator.Play(idleAnimName);
 
         yield return new WaitForSeconds(0.4f);
 
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
         {
-            Vector3 spawnPos = fireballSpawnPoint != null ? fireballSpawnPoint.position : transform.position;
-
-            // Resources 폴더에 있는 파이어볼 프리팹 생성
-            GameObject fireball = PhotonNetwork.Instantiate(fireballPrefabName, spawnPos, Quaternion.identity);
-
-            BossFireball fbScript = fireball.GetComponent<BossFireball>();
-            if (fbScript != null)
+            // 여기의 try-catch는 안에 yield return이 없기 때문에 문법상 완벽하게 안전합니다.
+            try
             {
-                // 파이어볼에게 목표 지점으로 날아가라고 RPC 명령
-                fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+                Vector3 spawnPos = fireballSpawnPoint != null ? fireballSpawnPoint.position : transform.position;
+                GameObject fireball = PhotonNetwork.Instantiate(fireballPrefabName, spawnPos, Quaternion.identity);
+
+                BossFireball fbScript = fireball.GetComponent<BossFireball>();
+                if (fbScript != null) fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"🚨 파이어볼 생성 에러 (Resources 폴더 확인 요망): {e.Message}");
             }
         }
 
         yield return new WaitForSeconds(0.6f);
 
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
-            ChangeState(BossState.Idle);
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
     }
 
     // ==========================================
-    // 💥 파도타기 특수 공격 로직
+    // 💥 파도타기 특수 공격 (수정됨: C# 에러 해결)
     // ==========================================
     private void ExecuteSpikeWaveAttack()
     {
@@ -261,26 +242,12 @@ public class BossBehavior : MonoBehaviourPun
         float attackDirection = 1f;
         if (closestPlayer != null)
         {
-            if (closestPlayer.position.x < transform.position.x)
-            {
-                attackDirection = -1f;
-                if (isMovingRight) Flip();
-            }
-            else
-            {
-                attackDirection = 1f;
-                if (!isMovingRight) Flip();
-            }
-        }
-        else
-        {
-            attackDirection = isMovingRight ? 1f : -1f;
+            attackDirection = closestPlayer.position.x < transform.position.x ? -1f : 1f;
+            if ((attackDirection == -1f && isMovingRight) || (attackDirection == 1f && !isMovingRight)) Flip();
         }
 
-        if (PhotonNetwork.IsConnected)
-            photonView.RPC("SyncSpikeWave", RpcTarget.All, attackDirection);
-        else
-            SyncSpikeWave(attackDirection);
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncSpikeWave", RpcTarget.All, attackDirection);
+        else SyncSpikeWave(attackDirection);
     }
 
     [PunRPC]
@@ -292,18 +259,22 @@ public class BossBehavior : MonoBehaviourPun
 
     private IEnumerator SpikeWaveRoutine(float direction)
     {
-        if (animator != null) animator.Play(idleAnimName); // 공격 중엔 제자리 정지
-
+        if (animator != null) animator.Play(idleAnimName);
         yield return new WaitForSeconds(0.5f);
 
+        // ⭐ C# 문법 에러 원인인 try-catch를 걷어내고 if문으로 안전하게 교체했습니다!
         Vector3 startSpawnPos = transform.position;
         startSpawnPos.y -= 0.5f;
-
         GameObject previousSpike = null;
 
         for (int i = 1; i <= spikeCount; i++)
         {
-            if (previousSpike != null) previousSpike.GetComponent<SpikePillar>().SinkAndDestroy();
+            if (previousSpike != null)
+            {
+                var pillar = previousSpike.GetComponent<SpikePillar>();
+                if (pillar != null) pillar.SinkAndDestroy();
+                else Destroy(previousSpike);
+            }
 
             if (spikePrefab != null)
             {
@@ -315,14 +286,20 @@ public class BossBehavior : MonoBehaviourPun
         }
 
         yield return new WaitForSeconds(0.5f);
-        if (previousSpike != null) previousSpike.GetComponent<SpikePillar>().SinkAndDestroy();
-        yield return new WaitForSeconds(0.5f);
 
+        if (previousSpike != null)
+        {
+            var pillar = previousSpike.GetComponent<SpikePillar>();
+            if (pillar != null) pillar.SinkAndDestroy();
+            else Destroy(previousSpike);
+        }
+
+        yield return new WaitForSeconds(0.5f);
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
     }
 
     // ==========================================
-    // 상태 변경 및 동기화
+    // 상태 변경 및 공통 로직
     // ==========================================
     private void ChangeState(BossState newState)
     {
@@ -335,17 +312,17 @@ public class BossBehavior : MonoBehaviourPun
     {
         currentState = (BossState)stateIndex;
 
+        if (currentState == BossState.Attack || currentState == BossState.Idle)
+        {
+            Rigidbody2D rb = GetComponent<Rigidbody2D>();
+            if (rb != null) rb.velocity = Vector2.zero;
+        }
+
         if (animator != null && currentState != BossState.Dead)
         {
-            if (currentState == BossState.Idle)
-            {
-                animator.Play(idleAnimName);
-                idleTimer = 0f;
-            }
-            else if (currentState == BossState.Patrol)
-            {
-                animator.Play(walkAnimName);
-            }
+            if (currentState == BossState.Idle) animator.Play(idleAnimName);
+            else if (currentState == BossState.Patrol) animator.Play(walkAnimName);
+            else if (currentState == BossState.Attack) animator.Play(idleAnimName);
         }
     }
 
@@ -362,21 +339,6 @@ public class BossBehavior : MonoBehaviourPun
         transform.rotation = isMovingRight ? Quaternion.Euler(0, 0, 0) : Quaternion.Euler(0, 180, 0);
     }
 
-    public void ApplyBind(float duration, Vector3 exactPos)
-    {
-        if (currentState == BossState.Dead) return;
-        StartCoroutine(BindRoutine(duration));
-    }
-
-    private IEnumerator BindRoutine(float duration)
-    {
-        isBound = true;
-        if (animator != null) animator.speed = 0f;
-        yield return new WaitForSeconds(duration);
-        isBound = false;
-        if (animator != null) animator.speed = 1f;
-    }
-
     public void TakeDamage(int damage)
     {
         if (currentState == BossState.Dead) return;
@@ -388,15 +350,8 @@ public class BossBehavior : MonoBehaviourPun
     private void SyncTakeDamage(int damage)
     {
         if (currentState == BossState.Dead) return;
-
         currentHp -= damage;
-        Debug.Log($"보스가 데미지를 입었습니다! 현재 체력: {currentHp}/{maxHp}");
-
-        if (currentHp <= maxHp / 2 && !hasSpawnedMonsters)
-        {
-            SpawnMonsters();
-        }
-
+        if (currentHp <= maxHp / 2 && !hasSpawnedMonsters) SpawnMonsters();
         if (currentHp <= 0) Die();
     }
 
@@ -404,9 +359,7 @@ public class BossBehavior : MonoBehaviourPun
     {
         hasSpawnedMonsters = true;
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
-
         float direction = isMovingRight ? 1f : -1f;
-
         for (int i = 1; i <= 3; i++)
         {
             Vector3 spawnPos = transform.position + new Vector3(direction * (spawnDistance * i), 0f, 0f);
@@ -417,30 +370,13 @@ public class BossBehavior : MonoBehaviourPun
     private void Die()
     {
         currentState = BossState.Dead;
-        if (animator != null) animator.speed = 1f;
-
         Collider2D bossCollider = GetComponent<Collider2D>();
         if (bossCollider != null) bossCollider.enabled = false;
-
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
-        {
-            Invoke("DestroyBossOnNetwork", 1f);
-        }
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) Invoke("DestroyBossOnNetwork", 1f);
     }
 
-    private void DestroyBossOnNetwork()
-    {
-        if (gameObject != null) PhotonNetwork.Destroy(gameObject);
-    }
+    private void DestroyBossOnNetwork() { if (gameObject != null) PhotonNetwork.Destroy(gameObject); }
 
-    private void OnDrawGizmos()
-    {
-        if (roomCenter != null)
-        {
-            Gizmos.color = new Color(1f, 0f, 0f, 0.5f);
-            Gizmos.DrawWireCube(roomCenter.position, roomSize);
-            Gizmos.color = new Color(1f, 0f, 0f, 0.1f);
-            Gizmos.DrawCube(roomCenter.position, roomSize);
-        }
-    }
+    public void ApplyBind(float duration, Vector3 exactPos) { StartCoroutine(BindRoutine(duration)); }
+    private IEnumerator BindRoutine(float duration) { isBound = true; yield return new WaitForSeconds(duration); isBound = false; }
 }

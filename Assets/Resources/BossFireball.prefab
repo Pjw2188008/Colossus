@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: -4869026237176449697}
   - component: {fileID: 4489316477639892002}
   - component: {fileID: 5447506468921596991}
+  - component: {fileID: -5418898122301736699}
   m_Layer: 0
   m_Name: BossFireball
   m_TagString: Untagged
@@ -95,7 +96,7 @@ Rigidbody2D:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4528891946136041549}
-  m_BodyType: 0
+  m_BodyType: 1
   m_Simulated: 1
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
@@ -143,7 +144,7 @@ CapsuleCollider2D:
   m_CallbackLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
   m_Offset: {x: 0.55, y: -0.01}
@@ -161,12 +162,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8fd91d9dfc0f9ef4eadaee02c62af73b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  speed: 15
+  speed: 10
   damage: 20
   lifeTime: 5
   rotationOffset: 0
   targetLayerName: Player
   obstacleLayer:
     serializedVersion: 2
-    m_Bits: 128
+    m_Bits: 192
   impactEffectPrefab: {fileID: 0}
+--- !u!114 &-5418898122301736699
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4528891946136041549}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  ObservedComponentsFoldoutOpen: 1
+  Group: 0
+  prefixField: -1
+  Synchronization: 3
+  OwnershipTransfer: 0
+  observableSearch: 2
+  ObservedComponents: []
+  sceneViewId: 0
+  InstantiationId: 0
+  isRuntimeInstantiated: 0
