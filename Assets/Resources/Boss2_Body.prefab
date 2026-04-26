@@ -132,6 +132,8 @@ MonoBehaviour:
   isWaitingForQTE: 0
   isPhase3Started: 0
   isQTERunning: 0
+  qteAnimationDuration: 1.5
+  cutsceneManager: {fileID: 0}
   gimmickPrepTime: 5
   postGimmickDelay: 3
   isGimmickRunning: 0
@@ -189,6 +191,7 @@ MonoBehaviour:
   bladeCount: 5
   bladeInterval: 0.4
   bladeSpawnDistance: 12
+  bladeSpriteZAngle: 90
   groundLayer:
     serializedVersion: 2
     m_Bits: 0
@@ -349,6 +352,9 @@ MonoBehaviour:
   - Type: 9
     SynchronizeType: 0
     Name: doGimmickPrep
+  - Type: 9
+    SynchronizeType: 0
+    Name: doQTEPrep
   m_SynchronizeLayers:
   - SynchronizeType: 0
     LayerIndex: 0
