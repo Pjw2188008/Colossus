@@ -2938,7 +2938,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: flipBladeY
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserCount
@@ -2972,6 +2972,10 @@ PrefabInstance:
       propertyPath: slashHitSize.x
       value: 1.94
       objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: cutsceneManager
+      value: 
+      objectReference: {fileID: 1557498331}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: gimmickPrepTime
       value: 5
@@ -4030,6 +4034,76 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 51ba3ab91850af5439b3456efbdbd571, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!1001 &561262471
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 120.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 60.83
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.047571115
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7183559182916501261, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_Name
+      value: QTE_Cutscene_P2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7183559182916501261, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8393788315239055565, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 22100000, guid: b79ba7c761c273749882da0f8118d0cc, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+--- !u!1 &561262472 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7183559182916501261, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+  m_PrefabInstance: {fileID: 561262471}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &565455259
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9869,6 +9943,72 @@ CompositeCollider2D:
   m_OffsetDistance: 0.00005
   m_UseDelaunayMesh: 0
   m_CompositeGameObject: {fileID: 1522774793}
+--- !u!1001 &1557498330
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 75.49
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 32.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.047571115
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2620167219116346332, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7183559182916501261, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_Name
+      value: QTE_Cutscene_P1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7183559182916501261, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+--- !u!1 &1557498331 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7183559182916501261, guid: 834b18bd231827a41858840a44d278cc, type: 3}
+  m_PrefabInstance: {fileID: 1557498330}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1568343046
 GameObject:
   m_ObjectHideFlags: 0
@@ -10405,7 +10545,8 @@ MonoBehaviour:
   - {fileID: 1708579307}
   resultText: {fileID: 1209830427}
   timerText: {fileID: 980483935}
-  timePerRound: 3.5
+  timePerRound: 30
+  actionAnimationDelay: 2
 --- !u!1001 &1674608866
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14066,7 +14207,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: flipBladeY
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserCount
@@ -14104,6 +14245,10 @@ PrefabInstance:
       propertyPath: slashHitSize.x
       value: 1.88
       objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: cutsceneManager
+      value: 
+      objectReference: {fileID: 561262472}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: gimmickPrepTime
       value: 5
@@ -14307,3 +14452,5 @@ SceneRoots:
   - {fileID: 2000977386}
   - {fileID: 1656819327}
   - {fileID: 1061263323}
+  - {fileID: 1557498330}
+  - {fileID: 561262471}

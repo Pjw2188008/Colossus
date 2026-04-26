@@ -33,6 +33,9 @@ public class QTEManager : MonoBehaviour
     [Tooltip("한 라운드당 주어지는 제한 시간 (초)")]
     public float timePerRound = 3.5f;
 
+    [Tooltip("⭐ 라운드 성공 시 액션 컷신을 감상할 시간(초)")]
+    public float actionAnimationDelay = 2.0f;
+
     private bool isRoundActive = false;
 
     void Awake()
@@ -52,13 +55,16 @@ public class QTEManager : MonoBehaviour
 
     void StartNextRound()
     {
+        // 컷신이 나오느라 꺼져있던 QTE UI를 다음 라운드 시작 시 다시 켜줍니다.
+        if (qtePanel != null) qtePanel.SetActive(true);
+
         currentSequence.Clear();
         currentKeyIndex = 0;
         isRoundActive = true;
         roundTimer = timePerRound;
 
-        // ⭐ 2번 성공 / 2번 실패(3판 2선승제) UI 표시
-        if (resultText != null) resultText.text = $"성공: {winCount} / 2  |  실패: {loseCount} / 2";
+        // ⭐ 3번 성공 / 1번 실패(즉시 아웃) UI 표시
+        if (resultText != null) resultText.text = $"성공: {winCount} / 3  |  실패: {loseCount} / 1";
 
         // 1. 방향키 4개 무작위 생성 (W, A, S, D)
         KeyCode[] wasd = { KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D };
@@ -139,7 +145,7 @@ public class QTEManager : MonoBehaviour
                     }
                     else
                     {
-                        // ⭐ 잘못 누르면 해당 라운드만 패배 (바로 터지지 않음)
+                        // 틀린 키를 누르면 즉시 아웃
                         RoundLose();
                     }
                     break;
@@ -152,35 +158,64 @@ public class QTEManager : MonoBehaviour
     {
         isRoundActive = false;
         winCount++;
+
+        // 컷신을 감상하기 위해 방해되는 QTE 패널 끄기
+        if (qtePanel != null) qtePanel.SetActive(false);
+
+        // ⭐ [수정됨] 3번째 성공 시에는 연출 애니메이션 명령을 보내지 않습니다! (1, 2번째에만 보냄)
+        if (currentBoss != null && winCount < 3)
+        {
+            currentBoss.TriggerQTEActionAnimation(winCount);
+        }
+
         CheckGameOver();
     }
 
     void RoundLose()
     {
         isRoundActive = false;
-        loseCount++; // ⭐ 실패 카운트 증가
+        loseCount++;
+
+        // 실패 시에도 깔끔한 처리를 위해 UI 숨기기
+        if (qtePanel != null) qtePanel.SetActive(false);
+
         CheckGameOver();
     }
 
     void CheckGameOver()
     {
-        if (resultText != null) resultText.text = $"성공: {winCount} / 2  |  실패: {loseCount} / 2";
+        if (resultText != null) resultText.text = $"성공: {winCount} / 3  |  실패: {loseCount} / 1";
 
-        // ⭐ 2번 성공하면 3페이즈로 이동
-        if (winCount >= 2)
+        // ⭐ [수정됨] 3번 모두 성공하면 연출 시간(actionAnimationDelay)을 기다리지 않고 즉각 통보!
+        if (winCount >= 3)
         {
-            FinishQTE(true);
+            TriggerSuccess();
         }
-        // ⭐ 2번 실패하면 그 순간 전체가 2페이즈로 초기화!
-        else if (loseCount >= 2)
+        // 단 1번이라도 실패하면 즉시 전체가 2페이즈로 리셋 (가차없음!)
+        else if (loseCount >= 1)
         {
             FinishQTE(false);
         }
-        // ⭐ 아직 승부가 안 났으면(1승 1패 등) 0.5초 뒤 다음 라운드 시작
+        // 아직 승부가 안 났으면(1승, 2승 등) 연출 감상 후 다음 라운드 진행
         else
         {
-            Invoke("StartNextRound", 0.5f);
+            Invoke("InvokeNextRound", actionAnimationDelay);
         }
+    }
+
+    void TriggerSuccess()
+    {
+        FinishQTE(true);
+    }
+
+    void InvokeNextRound()
+    {
+        // 다음 라운드 시작 직전에 컷신 프리팹을 끄고 필드 에셋 복구
+        if (currentBoss != null)
+        {
+            currentBoss.DeactivateCutsceneManager();
+        }
+        StartNextRound();
     }
 
     void FinishQTE(bool success)

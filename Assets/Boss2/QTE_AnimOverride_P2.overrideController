@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: QTE_AnimOverride_P2
+  m_Controller: {fileID: 9100000, guid: 31e842fc70c35d645938cca730f4a0bd, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 67705af85a1ad7b42b1d978d8167760a, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 24e6495e22d7c5241840a079b5049339, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 92e0ebec7bc17a64b9e5fd260034980d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 5f4a1b6bfd4d2174e9b4f5fb04d97ab0, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: c9e609d3a55ded84b8e59f90b189e03d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: b73e98d39a88e034c8bcfa9ddc34120a, type: 2}
