@@ -231,7 +231,7 @@ MonoBehaviour:
   monsterPrefabName: monster
   spawnDistance: 2
   spikePrefab: {fileID: 2008907233044905367, guid: 6b0092651c4445f4e856a2ad888f54cd, type: 3}
-  attackCooldown: 10
+  attackCooldown: 5
   spikeCount: 16
   spikeSpacing: 0.7
   waveDelay: 0.15

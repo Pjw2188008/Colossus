@@ -146,4 +146,4 @@ MonoBehaviour:
   damage: 20
   riseSpeed: 12
   sinkSpeed: 10
-  riseHeight: 0.1
+  riseHeight: 2
