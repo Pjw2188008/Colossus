@@ -128,16 +128,42 @@ MonoBehaviour:
   phase2HpRatio: 0.8
   isWaitingForPhase2: 0
   isPhase2Started: 0
+  qteHpRatio: 0.5
+  isWaitingForQTE: 0
+  isPhase3Started: 0
+  isQTERunning: 0
   gimmickPrepTime: 5
+  postGimmickDelay: 3
   isGimmickRunning: 0
+  isGroggy: 0
   gimmickAttackEffectPrefab: {fileID: 0}
+  gimmickAttackOffset: {x: 0, y: 0, z: 0}
+  gimmickAttackRadius: 3
+  phase2SwordPrefab: {fileID: 0}
+  phase2DotAreaPrefab: {fileID: 0}
+  phantomDotAreaPrefab: {fileID: 0}
+  phase2SwordSpawnOffset: {x: 1.5, y: 1.5}
+  phase2DotAreaYOffset: 0
+  phantomDotAreaOffset: {x: 0, y: 0}
+  phase2SwordFollowCount: 4
+  phase2SwordFollowInterval: 1
+  phase2MaxDotAreas: 4
+  dotAreaOverlapRadius: 2
+  phase2ResetDelay: 3
+  myDotAreaCount: 0
+  phase2SwordCooldown: 15
+  isPhase2SwordTracking: 0
   maxHp: 300
   currentHp: 0
   isDead: 0
   moveSpeed: 4
   attackRange: 2
+  teleportTriggerDistance: 7
+  teleportOffsetX: 1.5
+  teleportCooldown: 8
   attackCooldown: 3
   lastAttackTime: 0
+  comboDelay: 1
   fakeChance: 30
   slashDamage: 20
   slashHitSize: {x: 2.25, y: 1}

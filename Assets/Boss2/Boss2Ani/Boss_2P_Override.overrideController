@@ -9,7 +9,7 @@ AnimatorOverrideController:
   m_Name: Boss_2P_Override
   m_Controller: {fileID: 9100000, guid: 7e9cd58a82cfe3d4a8329e9caf03ceff, type: 2}
   m_Clips:
-  - m_OriginalClip: {fileID: 7400000, guid: d2ce3d887d9dc994a8232b6e2ce18c44, type: 2}
-    m_OverrideClip: {fileID: 7400000, guid: d2ce3d887d9dc994a8232b6e2ce18c44, type: 2}
   - m_OriginalClip: {fileID: 7400000, guid: 362491d8f9ec851409d3256e571b96b4, type: 2}
     m_OverrideClip: {fileID: 7400000, guid: d2ce3d887d9dc994a8232b6e2ce18c44, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 36fbc864c9ed9ae4faf78c5dea5fd5e6, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 0480bc23611d5ca4794c718f8fa5ed20, type: 2}

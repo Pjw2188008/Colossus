@@ -152,6 +152,10 @@ MonoBehaviour:
   - RPC_DestroyDots
   - RPC_RequestDestroyDots
   - SyncBasicAttack
+  - RPC_FailQTE
+  - RPC_StartQTEPrep
+  - RPC_SubmitQTEResult
+  - RPC_SuccessQTE
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

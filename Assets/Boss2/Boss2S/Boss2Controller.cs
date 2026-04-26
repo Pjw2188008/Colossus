@@ -9,15 +9,26 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     // ⭐ 페이즈 및 크로스 룸 즉사기 기믹 설정
     // ==========================================
     [Header("페이즈(기믹) 설정")]
-    [Tooltip("2페이즈가 시작되는 체력 비율 (0.25 = 25% 남았을 때)")]
-    public float phase2HpRatio = 0.25f;
+    [Tooltip("⭐ 2페이즈가 시작되는 체력 비율 (0.8 = 80% 남았을 때)")]
+    public float phase2HpRatio = 0.8f;
     private int phase2ThresholdHp;
     public bool isWaitingForPhase2 = false;
     public bool isPhase2Started = false;
 
+    [Header("QTE (50% 3페이즈 진입) 기믹 설정")]
+    public float qteHpRatio = 0.5f;
+    private int qteThresholdHp;
+    public bool isWaitingForQTE = false;
+    public bool isPhase3Started = false;
+    public bool isQTERunning = false;
+    private int qteSubmittedPlayers = 0;
+
+    [Tooltip("⭐ QTE 애니메이션(보호막 생성)이 재생되는 시간. 이 시간 이후에 QTE UI가 뜹니다!")]
+    public float qteAnimationDuration = 1.5f;
+
     [Header("즉사기 기믹 설정")]
     public float gimmickPrepTime = 5.0f;
-    [Tooltip("⭐ 기믹 파훼 성공 시, 보스가 2페이즈 패턴을 시작하기 전까지 대기(그로기)하는 시간")]
+    [Tooltip("⭐ 기믹 파훼 성공 시, 보스가 다음 패턴을 시작하기 전까지 대기(그로기)하는 시간")]
     public float postGimmickDelay = 3.0f;
 
     public bool isGimmickRunning = false;
@@ -25,7 +36,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     [Tooltip("5초 뒤 터지는 즉사기 폭발 이펙트 (필수)")]
     public GameObject gimmickAttackEffectPrefab;
-    private GameObject currentAttackEffect;
 
     [Tooltip("방 중앙 기준 즉사기 폭발 위치 미세조정 오프셋 (X, Y)")]
     public Vector3 gimmickAttackOffset = Vector3.zero;
@@ -39,16 +49,16 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public GameObject phase2SwordPrefab;
     public GameObject phase2DotAreaPrefab;
 
-    [Tooltip("⭐ [추가됨] 상대방이 깐 장판을 내 방에 보여줄 '환영 장판' (비워두면 일반 장판을 반투명하게 띄웁니다)")]
+    [Tooltip("⭐ 상대방이 깐 장판을 내 방에 보여줄 '환영 장판'")]
     public GameObject phantomDotAreaPrefab;
 
     [Tooltip("보스 기준 검이 최초 생성되는 위치 오프셋 (X, Y)")]
     public Vector2 phase2SwordSpawnOffset = new Vector2(1.5f, 1.5f);
 
-    [Tooltip("⭐ 장판이 생성될 때 바닥에서 얼마나 띄울지(또는 내릴지) 조절 (공중에 뜨면 음수 입력!)")]
+    [Tooltip("⭐ 장판이 생성될 때 바닥에서 얼마나 띄울지(또는 내릴지) 조절")]
     public float phase2DotAreaYOffset = 0f;
 
-    [Tooltip("⭐ [추가됨] 상대방의 환영 장판이 생성될 위치를 미세 조정하는 오프셋 (X, Y)")]
+    [Tooltip("⭐ 상대방의 환영 장판이 생성될 위치를 미세 조정하는 오프셋 (X, Y)")]
     public Vector2 phantomDotAreaOffset = Vector2.zero;
 
     [Tooltip("검이 플레이어를 추적하는 총 횟수(시간 계산용)")]
@@ -61,24 +71,22 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [Tooltip("기존 장판과 이 거리 이내에 겹쳐서 깔리면 카운트가 오르지 않습니다!")]
     public float dotAreaOverlapRadius = 2.0f;
 
-    [Tooltip("⭐ [추가됨] 2페이즈 실패 후, 다시 패턴을 시작할 때까지의 대기 시간(초)")]
+    [Tooltip("⭐ 실패 후, 다시 패턴을 시작할 때까지의 대기 시간(초)")]
     public float phase2ResetDelay = 3.0f;
 
     [HideInInspector]
-    public int myDotAreaCount = 0; // ⭐ [수정됨] 장판 공유를 위해 변수명 변경 및 접근 허용
+    public int myDotAreaCount = 0;
 
     public float phase2SwordCooldown = 15.0f;
     private float lastPhase2SwordTime = 0f;
 
     private GameObject activePhase2Sword;
     private Vector3 swordTargetPos;
-    public bool isPhase2SwordTracking = false; // ⭐ 검 추적 상태 여부
-    private Vector3 currentSwordVelocity = Vector3.zero; // ⭐ 스무스 이동을 위한 속도 기억 변수
+    public bool isPhase2SwordTracking = false;
+    private Vector3 currentSwordVelocity = Vector3.zero;
 
-    // ⭐ 내 진짜 장판 + 상대방의 환영 장판 모두 담기는 리스트 (겹침 판정용)
     private List<GameObject> activeDotAreas = new List<GameObject>();
 
-    // ⭐ 네트워크 동기화를 위한 변수들
     private Vector3 netSwordPos;
     private Quaternion netSwordRot;
     private bool netSwordFlipX;
@@ -95,13 +103,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public float moveSpeed = 3f;
     public float attackRange = 2f;
 
-    // ⭐ 텔레포트 추적 설정
     [Header("텔레포트 추적 설정")]
-    [Tooltip("공격 범위에 한 번 들어왔던 유저가 이 거리 이상 멀어지면 텔레포트합니다.")]
     public float teleportTriggerDistance = 7.0f;
-    [Tooltip("텔레포트 시 유저와의 X축 거리(오프셋)")]
     public float teleportOffsetX = 1.5f;
-    [Tooltip("텔레포트 쿨타임 (너무 자주 순간이동하는 것 방지)")]
     public float teleportCooldown = 8.0f;
 
     private float lastTeleportTime = 0f;
@@ -110,7 +114,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [Header("근접 공격 설정 (베기/찍기/콤보)")]
     public float attackCooldown = 3.0f;
     public float lastAttackTime = 0f;
-    [Tooltip("⭐ 콤보 공격 시 가로베기 후 내려찍기가 나오기까지의 딜레이(초)")]
     public float comboDelay = 1.0f;
 
     [Header("페이크 기믹 설정 (베기/찍기 단타에만 적용)")]
@@ -130,7 +133,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public Vector2 slamHitSize = new Vector2(1.5f, 3f);
     public Vector2 slamHitOffset = new Vector2(1.0f, 0f);
 
-    [Header("3. 파동 내려찍기(Wave Slam) 설정 (독립 쿨타임, 페이크 없음)")]
+    [Header("3. 파동 내려찍기(Wave Slam) 설정")]
     public float waveCooldown = 8.0f;
     public int waveDamage = 25;
     public float shockwaveSpeed = 7f;
@@ -156,7 +159,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public float bladeInterval = 0.4f;
     public float bladeSpawnDistance = 12f;
 
-    [Tooltip("⭐ 바닥을 판정할 레이어입니다. (칼날 비와 추적 검 장판이 바닥을 찾을 때 사용)")]
+    [Tooltip("⭐ 칼날이 손잡이 방향으로 날아가면 체크하세요! (X축 반전)")]
+    public bool flipBladeX = true;
+    [Tooltip("⭐ 위 옵션으로 해결이 안 되면 이 옵션도 변경해 보세요! (Y축 반전)")]
+    public bool flipBladeY = false;
+
     public LayerMask groundLayer;
 
     // ==========================================
@@ -208,6 +215,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         currentHp = maxHp;
         phase2ThresholdHp = Mathf.RoundToInt(maxHp * phase2HpRatio);
+        qteThresholdHp = Mathf.RoundToInt(maxHp * qteHpRatio);
 
         if (sr != null) bossBaseColor = sr.color;
 
@@ -271,7 +279,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         if (!PhotonNetwork.IsMasterClient) return;
         if (isDead) return;
 
-        if (isBinded || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
+        if (isBinded || isWaitingForPhase2 || isGimmickRunning || isGroggy || isWaitingForQTE || isQTERunning) return;
 
         FindTargetInMyRoom();
 
@@ -366,6 +374,238 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             return new Vector3((roomMinX.position.x + roomMaxX.position.x) / 2f, (roomMinY.position.y + roomMaxY.position.y) / 2f, 0f);
         }
         return transform.position;
+    }
+
+    // ==========================================
+    // ⭐ [신규] 화면 청소 및 플레이어 조작 제어 도우미 함수
+    // ==========================================
+    public void ClearAllPatterns()
+    {
+        StopAllCoroutines();
+        isLaserBarraging = false;
+        isPhase2SwordTracking = false;
+
+        foreach (GameObject dot in activeDotAreas) { if (dot != null) Destroy(dot); }
+        activeDotAreas.Clear();
+        myDotAreaCount = 0;
+
+        if (activePhase2Sword != null) Destroy(activePhase2Sword);
+        activeLasers.Clear();
+
+        // 맵에 둥둥 떠다니는 투사체들 싹쓸이
+        BossBlade[] blades = FindObjectsOfType<BossBlade>();
+        foreach (var b in blades) Destroy(b.gameObject);
+
+        BossShockwave[] waves = FindObjectsOfType<BossShockwave>();
+        foreach (var w in waves) Destroy(w.gameObject);
+    }
+
+    public void SetPlayerMovement(bool canMove)
+    {
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject p in players)
+        {
+            PlayerController pc = p.GetComponent<PlayerController>();
+            // 오직 내 캐릭터에 대해서만 컴포넌트 활성/비활성화 처리
+            if (pc != null && pc.photonView.IsMine)
+            {
+                pc.enabled = canMove;
+                if (!canMove)
+                {
+                    // 스크립트를 껐을 때 관성으로 미끄러지지 않도록 속도 0으로 고정
+                    Rigidbody2D rb = p.GetComponent<Rigidbody2D>();
+                    if (rb != null) rb.velocity = Vector2.zero;
+
+                    Animator pAnim = p.GetComponent<Animator>();
+                    if (pAnim != null) pAnim.SetBool("isMoving", false);
+                }
+            }
+        }
+    }
+
+
+    // ==========================================
+    // ⭐ QTE (50% 3페이즈 진입) 기믹 동기화 로직
+    // ==========================================
+    void EnterWaitQTE()
+    {
+        isWaitingForQTE = true;
+        Debug.Log($"⏳ [{gameObject.name}] 체력 50% 도달! 파트너 보스를 기다립니다.");
+
+        ClearAllPatterns(); // QTE 대기 들어갈 때 패턴 1차 싹쓸이
+        isBinded = false;
+        if (sr != null) sr.color = bossBaseColor;
+        if (anim != null) anim.SetBool("isMoving", false);
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            CheckBothBossesReadyForQTE();
+        }
+    }
+
+    public void CheckBothBossesReadyForQTE()
+    {
+        Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+        bool allReady = true;
+
+        foreach (Boss2Controller boss in allBosses)
+        {
+            if (boss.gameObject.activeInHierarchy && !boss.isDead)
+            {
+                if (!boss.isWaitingForQTE && !boss.isPhase3Started)
+                {
+                    allReady = false;
+                    break;
+                }
+            }
+        }
+
+        if (allReady)
+        {
+            Debug.Log("🔥 [방장] 두 보스 모두 체력 50% 달성! QTE 기믹을 일제히 시작합니다!");
+            foreach (Boss2Controller boss in allBosses)
+            {
+                if (boss.gameObject.activeInHierarchy && !boss.isDead)
+                {
+                    boss.photonView.RPC("RPC_StartQTEPrep", RpcTarget.All);
+                }
+            }
+        }
+    }
+
+    [PunRPC]
+    void RPC_StartQTEPrep()
+    {
+        isWaitingForQTE = false;
+        isQTERunning = true;
+
+        ClearAllPatterns(); // QTE 시작 시 맵에 남은 찌꺼기 완벽 청소
+        SetPlayerMovement(false); // ⭐ 플레이어 이동 강제 잠금!
+
+        if (anim != null)
+        {
+            anim.SetBool("isMoving", false);
+            anim.SetTrigger("doQTEPrep");
+        }
+
+        StartCoroutine(QTEPrepRoutine());
+    }
+
+    IEnumerator QTEPrepRoutine()
+    {
+        yield return new WaitForSeconds(qteAnimationDuration);
+
+        QTEManager qteManager = FindObjectOfType<QTEManager>();
+        if (qteManager != null)
+        {
+            qteManager.StartQTE(this);
+        }
+        else
+        {
+            Debug.LogError("🚨 QTEManager를 씬에서 찾을 수 없습니다! 캔버스에 추가해주세요.");
+        }
+    }
+
+    [PunRPC]
+    public void RPC_SubmitQTEResult(bool isSuccess)
+    {
+        if (!PhotonNetwork.IsMasterClient) return;
+
+        // ⭐ 단 한 명이라도, 단 한 번이라도 실패하면 그 즉시 QTE 종료 및 2페이즈 리셋!
+        if (!isSuccess)
+        {
+            foreach (Boss2Controller boss in FindObjectsOfType<Boss2Controller>())
+            {
+                if (boss.gameObject.activeInHierarchy && !boss.isDead)
+                    boss.photonView.RPC("RPC_FailQTE", RpcTarget.All);
+            }
+            qteSubmittedPlayers = 0; // 초기화
+            return;
+        }
+
+        // 성공했을 때만 카운트 누적
+        qteSubmittedPlayers++;
+
+        int aliveBossCount = 0;
+        foreach (Boss2Controller b in FindObjectsOfType<Boss2Controller>())
+        {
+            if (b.gameObject.activeInHierarchy && !b.isDead) aliveBossCount++;
+        }
+
+        if (qteSubmittedPlayers >= aliveBossCount)
+        {
+            // 모든 플레이어가 3라운드까지 전부 완벽히 성공했을 때만 3페이즈로 돌입
+            foreach (Boss2Controller boss in FindObjectsOfType<Boss2Controller>())
+            {
+                if (boss.gameObject.activeInHierarchy && !boss.isDead)
+                    boss.photonView.RPC("RPC_SuccessQTE", RpcTarget.All);
+            }
+            qteSubmittedPlayers = 0;
+        }
+    }
+
+    [PunRPC]
+    void RPC_FailQTE()
+    {
+        Debug.Log($"💀 [{gameObject.name}] QTE 기믹 실패! 즉시 2페이즈로 돌아갑니다.");
+        isQTERunning = false;
+
+        ClearAllPatterns(); // 실패 시 장판 및 패턴 완벽 삭제
+
+        currentHp = phase2ThresholdHp;
+        Debug.Log($"💖 [{gameObject.name}] 보스 체력이 2페이즈 시작 상태({currentHp})로 리셋되었습니다!");
+
+        if (gameObject.name.Contains("Room1")) RestoreAllPlayersHealth();
+
+        // 실패를 통보받았을 때 QTE UI가 떠있다면 강제로 닫아줍니다.
+        QTEManager qteManager = FindObjectOfType<QTEManager>();
+        if (qteManager != null && qteManager.qtePanel != null) qteManager.qtePanel.SetActive(false);
+
+        StartCoroutine(Phase2ResetFromQTERoutine());
+    }
+
+    IEnumerator Phase2ResetFromQTERoutine()
+    {
+        isGroggy = true;
+        yield return new WaitForSeconds(phase2ResetDelay);
+        isGroggy = false;
+
+        SetPlayerMovement(true); // ⭐ 플레이어 이동 제한 해제!
+
+        lastAttackTime = Time.time;
+        lastWaveTime = Time.time;
+        lastLaserBarrageTime = Time.time;
+        lastPhase2SwordTime = Time.time;
+        lastBladeTime = Time.time;
+
+        Debug.Log($"🚀 [{gameObject.name}] 2페이즈 전투 재시작!");
+    }
+
+    [PunRPC]
+    void RPC_SuccessQTE()
+    {
+        Debug.Log($"🎯 [{gameObject.name}] QTE 완벽 성공! 3페이즈로 넘어갑니다.");
+        isQTERunning = false;
+        isPhase3Started = true;
+
+        StartCoroutine(Phase3StartRoutine());
+    }
+
+    IEnumerator Phase3StartRoutine()
+    {
+        isGroggy = true;
+        yield return new WaitForSeconds(postGimmickDelay);
+        isGroggy = false;
+
+        SetPlayerMovement(true); // ⭐ 플레이어 이동 제한 해제!
+
+        lastAttackTime = Time.time;
+        lastWaveTime = Time.time;
+        lastLaserBarrageTime = Time.time;
+        lastPhase2SwordTime = Time.time;
+        lastBladeTime = Time.time;
+
+        Debug.Log($"🚀 [{gameObject.name}] 3페이즈 전투 돌입!");
     }
 
     // ==========================================
@@ -532,16 +772,12 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ==========================================
-    // ⭐ 플레이어 스킬 연동: 환영 장판 동기화 및 글로벌 카운트 계산
-    // ==========================================
     public void ClearDotAreaBySkill(Vector3 hitCenter, float hitRadius)
     {
         List<int> idsToRemove = new List<int>();
 
         foreach (GameObject dot in activeDotAreas)
         {
-            // 스킬의 타격 범위 내에 들어온 장판(진짜, 겹침 상관없이 몽땅!)의 ID를 수집합니다.
             if (dot != null && Vector2.Distance(dot.transform.position, hitCenter) <= hitRadius)
             {
                 string[] parts = dot.name.Split('_');
@@ -588,24 +824,16 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                 string[] parts = dot.name.Split('_');
                 if (parts.Length == 2 && int.TryParse(parts[1], out int id))
                 {
-                    // 스킬에 맞은 묶음의 ID라면 싹 다 파괴합니다.
                     if (idsToDestroy.Contains(id))
                     {
-                        // 진짜 장판이었을 때만 내 오염도를 내립니다.
                         if (parts[0] == "RealDot")
                         {
                             myDotAreaCount = Mathf.Max(0, myDotAreaCount - 1);
                             removedRealDot = true;
-                            Debug.Log($"✨ [{gameObject.name}] 진짜 장판 정화! (오염도 1 감소)");
                         }
-                        else if (parts[0] == "OverlappedDot")
+                        else if (parts[0] == "OverlappedDot" || parts[0] == "OverlappedPhantom")
                         {
                             removedOverlappedCount++;
-                            Debug.Log($"🧹 [{gameObject.name}] 시야를 가리던 겹친 장판 청소! (오염도 변동 없음)");
-                        }
-                        else if (parts[0] == "PhantomDot" || parts[0] == "OverlappedPhantom")
-                        {
-                            Debug.Log($"✨ [{gameObject.name}] 동기화되어 환영 장판이 삭제되었습니다!");
                         }
 
                         Destroy(dot);
@@ -619,7 +847,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             }
         }
 
-        // 전체 카운트 합산 출력 로직 (진짜 장판이 지워졌을 때 갱신)
         if (removedRealDot)
         {
             int globalDotCount = 0;
@@ -631,17 +858,10 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                     globalDotCount += boss.myDotAreaCount;
                 }
             }
-            Debug.Log($"✨ 🌐 현재 전체 맵 오염도: {globalDotCount} / {phase2MaxDotAreas}");
-        }
-        else if (removedOverlappedCount > 0)
-        {
-            Debug.Log($"🧹 진짜 장판은 없었지만, 겹친 장판 {removedOverlappedCount}개를 청소했습니다!");
+            Debug.Log($"✨ [{gameObject.name}] 빛 확산! 진짜 장판 및 겹친 장판 정화 완료! 🌐 전체 맵 오염도: {globalDotCount} / {phase2MaxDotAreas}");
         }
     }
 
-    // ==========================================
-    // ⭐ 플레이어 체력 100% 회복 (자비로운 리셋)
-    // ==========================================
     void RestoreAllPlayersHealth()
     {
         GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
@@ -672,26 +892,15 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         Debug.Log($"💀 [{gameObject.name}] 전체 오염도가 한계에 달했습니다! 2페이즈를 실패 처리하고 리셋합니다!");
 
-        StopAllCoroutines();
-        isLaserBarraging = false;
-        isPhase2SwordTracking = false;
+        ClearAllPatterns(); // 실패 시 패턴 및 장판 싹쓸이
 
         if (gameObject.name.Contains("Room1"))
         {
             RestoreAllPlayersHealth();
         }
 
-        foreach (GameObject dot in activeDotAreas)
-        {
-            if (dot != null) Destroy(dot);
-        }
-        activeDotAreas.Clear();
-        myDotAreaCount = 0;
-
-        if (activePhase2Sword != null) Destroy(activePhase2Sword);
-        activeLasers.Clear();
-
         currentHp = phase2ThresholdHp;
+        Debug.Log($"💖 [{gameObject.name}] 보스 체력이 2페이즈 시작 상태({currentHp})로 리셋되었습니다!");
 
         StartCoroutine(Phase2ResetFromAreaLimitRoutine());
     }
@@ -708,6 +917,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         yield return new WaitForSeconds(phase2ResetDelay);
 
         isGroggy = false;
+        SetPlayerMovement(true); // 안전을 위해 플레이어 묶임 확실히 해제
 
         lastAttackTime = Time.time;
         lastWaveTime = Time.time;
@@ -730,23 +940,15 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             Destroy(effect, 3f);
         }
 
-        StopAllCoroutines();
-        isLaserBarraging = false;
-        isPhase2SwordTracking = false;
+        ClearAllPatterns(); // 실패 시 패턴 및 장판 싹쓸이
 
         if (gameObject.name.Contains("Room1"))
         {
             RestoreAllPlayersHealth();
         }
 
-        foreach (GameObject dot in activeDotAreas) { if (dot != null) Destroy(dot); }
-        activeDotAreas.Clear();
-        myDotAreaCount = 0;
-
-        if (activePhase2Sword != null) Destroy(activePhase2Sword);
-        activeLasers.Clear();
-
         currentHp = maxHp;
+        Debug.Log($"💖 [{gameObject.name}] 보스 체력이 1페이즈 시작 상태({currentHp})로 리셋되었습니다!");
 
         StartCoroutine(Phase1ResetRoutine());
     }
@@ -766,6 +968,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         isGimmickRunning = false;
         isPhase2Started = false;
 
+        SetPlayerMovement(true); // 안전을 위해 플레이어 묶임 확실히 해제
+
         lastAttackTime = Time.time;
         lastBladeTime = Time.time;
         lastWaveTime = Time.time;
@@ -776,7 +980,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     }
 
     // ==========================================
-    // ⭐ 기존 로직들 (텔레포트, 데미지, 즉사기)
+    // ⭐ 기존 로직들 (텔레포트, 데미지, 기타)
     // ==========================================
     void TeleportToPlayerAndAttack()
     {
@@ -850,21 +1054,28 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_TakeDamage(int damage)
     {
-        if (isDead || isGimmickRunning) return;
+        if (isDead || isGimmickRunning || isQTERunning || isWaitingForQTE) return;
 
-        if (!isPhase2Started && (currentHp - damage) <= phase2ThresholdHp)
+        if (!isPhase2Started && currentHp > phase2ThresholdHp && (currentHp - damage) <= phase2ThresholdHp)
         {
             currentHp = phase2ThresholdHp;
-
             if (!isWaitingForPhase2)
             {
                 EnterWaitPhase2();
             }
         }
+        else if (!isPhase3Started && currentHp > qteThresholdHp && (currentHp - damage) <= qteThresholdHp)
+        {
+            currentHp = qteThresholdHp;
+            if (!isWaitingForQTE)
+            {
+                EnterWaitQTE();
+            }
+        }
         else
         {
             currentHp -= damage;
-            if (!isBinded && !isWaitingForPhase2) StartCoroutine(HitFlashRoutine());
+            if (!isBinded && !isWaitingForPhase2 && !isWaitingForQTE) StartCoroutine(HitFlashRoutine());
         }
 
         if (currentHp <= 0)
@@ -877,7 +1088,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     void EnterWaitPhase2()
     {
         isWaitingForPhase2 = true;
-        Debug.Log($"⏳ [{gameObject.name}] 체력 25% 도달! 파트너 보스를 기다립니다.");
+        Debug.Log($"⏳ [{gameObject.name}] 체력 80% 도달! 파트너 보스를 기다립니다.");
 
         StopAllCoroutines();
         isLaserBarraging = false;
@@ -910,7 +1121,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (allReady)
         {
-            Debug.Log("🔥 [방장] 두 보스 모두 체력 25% 달성! 즉사기 기믹 패턴을 시작합니다!");
+            Debug.Log("🔥 [방장] 두 보스 모두 체력 80% 달성! 즉사기 기믹 패턴을 시작합니다!");
             foreach (Boss2Controller boss in allBosses)
             {
                 if (boss.gameObject.activeInHierarchy && !boss.isDead)
@@ -1102,9 +1313,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ==========================================
-    // ⭐ 기본 공격 패턴 및 보조 로직들
-    // ==========================================
     IEnumerator HitFlashRoutine()
     {
         if (sr != null)
@@ -1245,6 +1453,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         if (script != null)
         {
             script.Setup(bladeDamage, bladeSpeed, playerLayer, groundLayer, PhotonNetwork.IsMasterClient, angle);
+        }
+
+        SpriteRenderer bladeSr = blade.GetComponentInChildren<SpriteRenderer>();
+        if (bladeSr != null)
+        {
+            bladeSr.flipX = flipBladeX;
+            bladeSr.flipY = flipBladeY;
         }
     }
 
