@@ -157,6 +157,7 @@ MonoBehaviour:
   - RPC_SubmitQTEResult
   - RPC_SuccessQTE
   - RPC_PlayQTECutscene
+  - SyncTrapAnimation
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

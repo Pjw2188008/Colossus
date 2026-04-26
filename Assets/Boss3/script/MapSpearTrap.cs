@@ -1,44 +1,89 @@
 ﻿using UnityEngine;
 using Photon.Pun;
+using System.Collections;
 
 public class MapSpearTrap : MonoBehaviourPun
 {
     [Header("함정 설정")]
-    public string spearPrefabName = "BossSpear"; // Resources 폴더에 있는 창 투사체 프리팹 이름
-    public float attackCooldown = 3f;            // 창 발사 쿨타임 (몇 초마다 쏠지)
+    public string spearPrefabName = "BossSpear";
+    public float attackCooldown = 3f;
 
     [Header("인식 범위 설정")]
-    public float detectionRange = 10f;           // 플레이어 인식 범위 (반경)
-    public LayerMask playerLayer;                // 플레이어를 찾기 위한 레이어 마스크
+    public float detectionRange = 10f;
+    public LayerMask playerLayer;
 
-    [Header("스폰 위치")]
-    [Tooltip("창이 튀어나올 구체적인 위치 (비워두면 이 함정의 위치에서 나옵니다)")]
+    [Header("스폰 위치 (발사구)")]
+    [Tooltip("함정의 자식으로 빈 오브젝트를 만들고 위치를 맞춘 뒤 여기에 끌어다 넣으세요.")]
     public Transform spearSpawnPoint;
 
+    [Header("애니메이션 (이미지 변경) 설정")]
+    public bool useSimpleSpriteSwap = true;
+
+    [Tooltip("평상시(대기) 함정 이미지")]
+    public Sprite idleSprite;
+
+    [Tooltip("창을 쏠 때 0.5초 동안 보여줄 컷(이미지)")]
+    public Sprite attackSprite;
+
+    public string attackAnimName = "Trap_Attack";
+    public string idleAnimName = "Trap_Idle";
+
     private float attackTimer = 0f;
+    private SpriteRenderer sr;
+    private Animator anim;
+
+    // ⭐ 코루틴이 엉뚱하게 끊기는 걸 방지하기 위한 전용 변수
+    private Coroutine animCoroutine;
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (useSimpleSpriteSwap && idleSprite != null)
+        {
+            SpriteRenderer tempSr = GetComponent<SpriteRenderer>();
+            if (tempSr != null) tempSr.sprite = idleSprite;
+        }
+    }
+#endif
+
+    void Start()
+    {
+        sr = GetComponent<SpriteRenderer>();
+        anim = GetComponent<Animator>();
+
+        // ⭐ [핵심 해결책 1] 유니티 애니메이터 충돌 방지!
+        // 이미지만 2장 번갈아 끼울 거라면(useSimpleSpriteSwap),
+        // 오브젝트에 붙어있는 Animator를 강제로 꺼버려서 이미지가 굳는 현상을 원천 차단합니다.
+        if (useSimpleSpriteSwap && anim != null)
+        {
+            anim.enabled = false;
+        }
+
+        if (useSimpleSpriteSwap && sr != null && idleSprite != null)
+        {
+            sr.sprite = idleSprite;
+        }
+    }
 
     void Update()
     {
-        // 몬스터나 보스와 마찬가지로 함정의 작동(쿨타임 및 타겟 탐색)은 방장(MasterClient)만 계산합니다.
         if (!PhotonNetwork.IsConnected || !PhotonNetwork.IsMasterClient) return;
 
         attackTimer += Time.deltaTime;
+        float safeCooldown = Mathf.Max(attackCooldown, 3f);
 
-        // 쿨타임이 찼을 때
-        if (attackTimer >= attackCooldown)
+        if (attackTimer >= safeCooldown)
         {
             Transform target = FindClosestPlayer();
 
-            // 인식 범위 안에 살아있는 플레이어가 있다면 발사!
             if (target != null)
             {
+                attackTimer = 0f;
                 ShootSpear(target.position);
-                attackTimer = 0f; // 쿨타임 초기화
             }
         }
     }
 
-    // 💡 가장 가까운 플레이어를 찾는 함수
     private Transform FindClosestPlayer()
     {
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(transform.position, detectionRange, playerLayer);
@@ -63,27 +108,79 @@ public class MapSpearTrap : MonoBehaviourPun
         return closestPlayer;
     }
 
-    // 💡 창을 소환하고 날려보내는 함수
     private void ShootSpear(Vector3 targetPos)
     {
-        // 스폰 포인트가 설정되어 있으면 그곳에서, 아니면 함정의 현재 위치에서 스폰합니다.
-        Vector3 spawnPos = spearSpawnPoint != null ? spearSpawnPoint.position : transform.position;
-
-        // 포톤을 통해 창 오브젝트(BossSpear) 생성
-        GameObject spear = PhotonNetwork.Instantiate(spearPrefabName, spawnPos, Quaternion.identity);
-
-        BossSpear spearScript = spear.GetComponent<BossSpear>();
-        if (spearScript != null)
+        try
         {
-            // 창 투사체에게 대상의 위치로 날아가라고 명령!
-            spearScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+            Vector3 spawnPos = spearSpawnPoint != null ? spearSpawnPoint.position : transform.position;
+            GameObject spear = PhotonNetwork.Instantiate(spearPrefabName, spawnPos, Quaternion.identity);
+
+            BossSpear spearScript = spear.GetComponent<BossSpear>();
+            if (spearScript != null && spearScript.photonView != null)
+            {
+                spearScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+            }
+
+            if (photonView != null)
+            {
+                photonView.RPC("SyncTrapAnimation", RpcTarget.All);
+            }
+            else
+            {
+                Debug.LogError("🚨 맵에 있는 함정 오브젝트에 'Photon View' 컴포넌트가 없습니다!");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"🚨 창 발사 중 치명적 에러 발생: {e.Message}");
         }
     }
 
-    // 유니티 에디터에서 인식 범위를 쉽게 볼 수 있게 해주는 기능
+    [PunRPC]
+    private void SyncTrapAnimation()
+    {
+        // ⭐ [핵심 해결책 2] 다른 중요한 기능은 건드리지 않고, 오직 이 이미지 교체 코루틴만 리셋합니다.
+        if (animCoroutine != null) StopCoroutine(animCoroutine);
+        animCoroutine = StartCoroutine(TrapAnimationRoutine());
+    }
+
+    private IEnumerator TrapAnimationRoutine()
+    {
+        // 1. 발사 이미지 컷으로 변경
+        if (useSimpleSpriteSwap && sr != null && attackSprite != null)
+        {
+            sr.sprite = attackSprite;
+        }
+        else if (!useSimpleSpriteSwap && anim != null)
+        {
+            anim.Play(attackAnimName);
+        }
+
+        // 2. 정확히 0.5초 동안 대기
+        yield return new WaitForSeconds(0.5f);
+
+        // 3. 다시 평상시(Idle) 이미지로 복구
+        if (useSimpleSpriteSwap && sr != null)
+        {
+            if (idleSprite != null)
+            {
+                sr.sprite = idleSprite;
+            }
+            else
+            {
+                // 혹시라도 인스펙터에 이미지를 빼먹었다면 콘솔창에 경고를 띄웁니다!
+                Debug.LogError("🚨 [함정 이미지 오류] 돌아갈 'Idle Sprite' 이미지가 인스펙터에 비어있습니다!");
+            }
+        }
+        else if (!useSimpleSpriteSwap && anim != null)
+        {
+            anim.Play(idleAnimName);
+        }
+    }
+
     private void OnDrawGizmosSelected()
     {
-        Gizmos.color = new Color(1f, 0.5f, 0f, 0.3f); // 주황색 반투명 원
+        Gizmos.color = new Color(1f, 0.5f, 0f, 0.3f);
         Gizmos.DrawWireSphere(transform.position, detectionRange);
     }
 }

@@ -66,6 +66,37 @@ public class BossBehavior : MonoBehaviourPun
         {
             ChangeState(BossState.Patrol);
         }
+
+        // ⭐ "bossGround" 및 "OneWay" 태그를 가진 바닥과 충돌을 완벽히 무시하도록 설정합니다.
+        Collider2D[] myColliders = GetComponents<Collider2D>();
+
+        // bossGround 태그 무시
+        GameObject[] bossGrounds = GameObject.FindGameObjectsWithTag("bossGround");
+        foreach (GameObject bg in bossGrounds)
+        {
+            Collider2D[] bgColliders = bg.GetComponents<Collider2D>();
+            foreach (Collider2D myCol in myColliders)
+            {
+                foreach (Collider2D bgCol in bgColliders)
+                {
+                    Physics2D.IgnoreCollision(myCol, bgCol, true);
+                }
+            }
+        }
+
+        // OneWay 태그 무시 (추가됨)
+        GameObject[] oneWayGrounds = GameObject.FindGameObjectsWithTag("OneWay");
+        foreach (GameObject ow in oneWayGrounds)
+        {
+            Collider2D[] owColliders = ow.GetComponents<Collider2D>();
+            foreach (Collider2D myCol in myColliders)
+            {
+                foreach (Collider2D owCol in owColliders)
+                {
+                    Physics2D.IgnoreCollision(myCol, owCol, true);
+                }
+            }
+        }
     }
 
     void Update()
@@ -379,4 +410,22 @@ public class BossBehavior : MonoBehaviourPun
 
     public void ApplyBind(float duration, Vector3 exactPos) { StartCoroutine(BindRoutine(duration)); }
     private IEnumerator BindRoutine(float duration) { isBound = true; yield return new WaitForSeconds(duration); isBound = false; }
+
+    // ⭐ 혹시라도 게임 도중에 새로 생긴 bossGround나 OneWay 발판과 닿아도 즉시 통과하도록 추가 방어
+    private void OnCollisionEnter2D(Collision2D collision)
+    {
+        if (collision.gameObject.CompareTag("bossGround") || collision.gameObject.CompareTag("OneWay"))
+        {
+            Collider2D[] myColliders = GetComponents<Collider2D>();
+            Collider2D[] bgColliders = collision.gameObject.GetComponents<Collider2D>();
+
+            foreach (Collider2D myCol in myColliders)
+            {
+                foreach (Collider2D bgCol in bgColliders)
+                {
+                    Physics2D.IgnoreCollision(myCol, bgCol, true);
+                }
+            }
+        }
+    }
 }
