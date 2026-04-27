@@ -13293,7 +13293,7 @@ Transform:
   m_GameObject: {fileID: 1855600219}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 12.83, y: -2.98, z: 0}
+  m_LocalPosition: {x: 8.7, y: -2.98, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -14585,7 +14585,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1037832734912697046, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -7.981907
+      value: -8.055
       objectReference: {fileID: 0}
     - target: {fileID: 1037832734912697046, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: m_LocalPosition.z
@@ -14619,17 +14619,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1068900888730644585, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.93
+      objectReference: {fileID: 0}
+    - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: maxHp
+      value: 2000
+      objectReference: {fileID: 0}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: roomCenter
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 1855600220}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: roomSize.x
-      value: 22.7
+      value: 32.1
       objectReference: {fileID: 0}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: roomSize.y
-      value: 11.13
+      value: 12
       objectReference: {fileID: 0}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: attackRange

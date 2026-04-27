@@ -36,6 +36,8 @@ public class BossBehavior : MonoBehaviourPun
     public int spikeCount = 6;
     public float spikeSpacing = 1.5f;
     public float waveDelay = 0.15f;
+    [Tooltip("특수기 발사 후 마지막 자세를 유지할 시간 (초)")]
+    public float spikeEndDelay = 1.0f; // ⭐ 가시 공격 후딜레이 추가!
     private float attackTimer = 0f;
 
     [Header("투사체(파이어볼) 기본 공격 설정")]
@@ -43,6 +45,13 @@ public class BossBehavior : MonoBehaviourPun
     public float basicAttackCooldown = 3f;
     public float basicAttackRange = 15f;
     public Transform fireballSpawnPoint;
+
+    [Tooltip("공격 애니메이션 시작 후 파이어볼이 실제 생성되기까지의 시간 (초)")]
+    public float fireballSpawnDelay = 0.5f;
+
+    [Tooltip("파이어볼 발사 후 마지막 자세를 유지할 시간 (초)")]
+    public float attackEndDelay = 1.0f; // ⭐ 파이어볼 후딜레이 기본값 증가!
+
     private float basicAttackTimer = 0f;
 
     private enum BossState { Idle, Patrol, Attack, Dead }
@@ -67,7 +76,6 @@ public class BossBehavior : MonoBehaviourPun
             ChangeState(BossState.Patrol);
         }
 
-        // ⭐ "bossGround" 및 "OneWay" 태그를 가진 바닥과 충돌을 완벽히 무시하도록 설정합니다.
         Collider2D[] myColliders = GetComponents<Collider2D>();
 
         // bossGround 태그 무시
@@ -84,7 +92,7 @@ public class BossBehavior : MonoBehaviourPun
             }
         }
 
-        // OneWay 태그 무시 (추가됨)
+        // OneWay 태그 무시
         GameObject[] oneWayGrounds = GameObject.FindGameObjectsWithTag("OneWay");
         foreach (GameObject ow in oneWayGrounds)
         {
@@ -104,7 +112,6 @@ public class BossBehavior : MonoBehaviourPun
         if (currentState == BossState.Dead || isBound) return;
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
-        // 보스 공격 상태 고장 방지 안전장치
         if (currentState == BossState.Attack)
         {
             stuckTimer += Time.deltaTime;
@@ -182,7 +189,12 @@ public class BossBehavior : MonoBehaviourPun
     {
         if (targetPlayer == null) return;
         float distanceToPlayer = Mathf.Abs(targetPlayer.position.x - transform.position.x);
-        if (distanceToPlayer <= attackRange) return;
+
+        if (distanceToPlayer <= attackRange)
+        {
+            ChangeState(BossState.Idle);
+            return;
+        }
 
         if (targetPlayer.position.x > transform.position.x)
         {
@@ -210,7 +222,14 @@ public class BossBehavior : MonoBehaviourPun
 
     private void UpdateIdle(Transform targetPlayer)
     {
-        if (targetPlayer != null) ChangeState(BossState.Patrol);
+        if (targetPlayer != null)
+        {
+            float distanceToPlayer = Mathf.Abs(targetPlayer.position.x - transform.position.x);
+            if (distanceToPlayer > attackRange + 0.1f)
+            {
+                ChangeState(BossState.Patrol);
+            }
+        }
     }
 
     // ==========================================
@@ -236,13 +255,12 @@ public class BossBehavior : MonoBehaviourPun
 
     private IEnumerator BasicAttackRoutine(Vector3 targetPos)
     {
-        if (animator != null) animator.Play(idleAnimName);
+        if (animator != null) animator.Play(attackAnimName);
 
-        yield return new WaitForSeconds(0.4f);
+        yield return new WaitForSeconds(fireballSpawnDelay);
 
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
         {
-            // 여기의 try-catch는 안에 yield return이 없기 때문에 문법상 완벽하게 안전합니다.
             try
             {
                 Vector3 spawnPos = fireballSpawnPoint != null ? fireballSpawnPoint.position : transform.position;
@@ -253,17 +271,18 @@ public class BossBehavior : MonoBehaviourPun
             }
             catch (System.Exception e)
             {
-                Debug.LogError($"🚨 파이어볼 생성 에러 (Resources 폴더 확인 요망): {e.Message}");
+                Debug.LogError($"🚨 파이어볼 생성 에러: {e.Message}");
             }
         }
 
-        yield return new WaitForSeconds(0.6f);
+        // ⭐ 파이어볼 발사 후, 마지막 공격 컷을 여기서 설정한 시간만큼 유지합니다.
+        yield return new WaitForSeconds(attackEndDelay);
 
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
     }
 
     // ==========================================
-    // 💥 파도타기 특수 공격 (수정됨: C# 에러 해결)
+    // 💥 파도타기 특수 공격
     // ==========================================
     private void ExecuteSpikeWaveAttack()
     {
@@ -290,10 +309,10 @@ public class BossBehavior : MonoBehaviourPun
 
     private IEnumerator SpikeWaveRoutine(float direction)
     {
-        if (animator != null) animator.Play(idleAnimName);
+        if (animator != null) animator.Play(attackAnimName);
+
         yield return new WaitForSeconds(0.5f);
 
-        // ⭐ C# 문법 에러 원인인 try-catch를 걷어내고 if문으로 안전하게 교체했습니다!
         Vector3 startSpawnPos = transform.position;
         startSpawnPos.y -= 0.5f;
         GameObject previousSpike = null;
@@ -325,7 +344,8 @@ public class BossBehavior : MonoBehaviourPun
             else Destroy(previousSpike);
         }
 
-        yield return new WaitForSeconds(0.5f);
+        // ⭐ 가시 특수기 종료 후, 마지막 공격 컷을 설정한 시간만큼 유지합니다.
+        yield return new WaitForSeconds(spikeEndDelay);
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
     }
 
@@ -353,7 +373,6 @@ public class BossBehavior : MonoBehaviourPun
         {
             if (currentState == BossState.Idle) animator.Play(idleAnimName);
             else if (currentState == BossState.Patrol) animator.Play(walkAnimName);
-            else if (currentState == BossState.Attack) animator.Play(idleAnimName);
         }
     }
 
@@ -411,7 +430,6 @@ public class BossBehavior : MonoBehaviourPun
     public void ApplyBind(float duration, Vector3 exactPos) { StartCoroutine(BindRoutine(duration)); }
     private IEnumerator BindRoutine(float duration) { isBound = true; yield return new WaitForSeconds(duration); isBound = false; }
 
-    // ⭐ 혹시라도 게임 도중에 새로 생긴 bossGround나 OneWay 발판과 닿아도 즉시 통과하도록 추가 방어
     private void OnCollisionEnter2D(Collision2D collision)
     {
         if (collision.gameObject.CompareTag("bossGround") || collision.gameObject.CompareTag("OneWay"))
@@ -426,6 +444,19 @@ public class BossBehavior : MonoBehaviourPun
                     Physics2D.IgnoreCollision(myCol, bgCol, true);
                 }
             }
+        }
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (roomCenter != null)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireCube(roomCenter.position, new Vector3(roomSize.x, roomSize.y, 0));
+            Gizmos.color = new Color(1f, 0f, 0f, 0.15f);
+            Gizmos.DrawCube(roomCenter.position, new Vector3(roomSize.x, roomSize.y, 0));
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawSphere(roomCenter.position, 0.3f);
         }
     }
 }
