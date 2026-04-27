@@ -14,24 +14,26 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [Tooltip("인트로 컷신이 재생될 시간 (이 시간이 지나면 보스가 등장합니다)")]
     public float introDuration = 3.0f;
     public bool isIntroRunning = false;
+    public bool hasIntroPlayed = false;
 
     // ==========================================
     // ⭐ 페이즈 및 크로스 룸 즉사기 기믹 설정
     // ==========================================
     [Header("페이즈(기믹) 설정")]
-    [Tooltip("⭐ 2페이즈가 시작되는 체력 비율 (0.8 = 80% 남았을 때)")]
-    public float phase2HpRatio = 0.8f;
+    [Tooltip("⭐ 1페이즈 즉사 기믹이 시작되는 체력 비율 (0.5 = 50% 남았을 때)")]
+    public float phase2HpRatio = 0.5f;
     private int phase2ThresholdHp;
     public bool isWaitingForPhase2 = false;
     public bool isPhase2Started = false;
 
-    [Header("QTE (50% 3페이즈 진입) 기믹 설정")]
-    public float qteHpRatio = 0.5f;
+    [Header("QTE (0% 보스 처형) 기믹 설정")]
+    [Tooltip("⭐ QTE 처형이 시작되는 체력 비율 (0.0 = 0% 남았을 때)")]
+    public float qteHpRatio = 0.0f;
     private int qteThresholdHp;
     public bool isWaitingForQTE = false;
-    public bool isPhase3Started = false;
     public bool isQTERunning = false;
 
+    // ⭐ 각 보스가 따로 세지 않도록 서버용 글로벌 카운터(static) 도입
     private static int globalQteSubmittedPlayers = 0;
 
     [Tooltip("⭐ QTE 애니메이션(보호막 생성)이 재생되는 시간. 이 시간 이후에 QTE UI가 뜹니다!")]
@@ -41,6 +43,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [Tooltip("씬에 배치된 QTE_CutsceneManager(빈 오브젝트)를 연결하세요.")]
     public GameObject cutsceneManager;
     private Animator cutsceneAnim;
+
+    [Tooltip("⭐ 연출이 나올 때 비춰줄 컷신 전용 카메라")]
+    public GameObject cutsceneCamera;
 
     [Header("즉사기 기믹 설정")]
     public float gimmickPrepTime = 5.0f;
@@ -114,6 +119,10 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public int maxHp = 1000;
     public int currentHp;
     public bool isDead = false;
+
+    // ⭐ 사망 딜레이 세팅 (애니메이션 길이 맞춤용)
+    [Tooltip("⭐ 보스 사망 애니메이션 길이 (이 시간 후 맵에서 사라집니다)")]
+    public float deathAnimationDuration = 2.0f;
 
     [Header("보스 이동 설정")]
     public float moveSpeed = 3f;
@@ -250,29 +259,31 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // ⭐ [신규] 방에 들어왔을 때 인트로 컷신을 시작합니다.
     void Start()
     {
-        if (introCutsceneManager != null)
-        {
-            StartIntroCutscene();
-        }
+        if (sr != null) sr.enabled = false;
     }
 
     // ==========================================
-    // ⭐ 인트로 연출 로직
+    // ⭐ 방 진입 감지 및 인트로 연출 로직
     // ==========================================
+    [PunRPC]
+    void RPC_TriggerIntroCutscene()
+    {
+        if (hasIntroPlayed) return;
+        hasIntroPlayed = true;
+
+        StartIntroCutscene();
+    }
+
     public void StartIntroCutscene()
     {
         isIntroRunning = true;
 
-        // 보스는 연출이 끝날 때까지 보이지 않게 숨깁니다.
         if (sr != null) sr.enabled = false;
 
-        // 연출 중에는 플레이어도 움직일 수 없게 잠급니다.
         SetPlayerMovement(false);
 
-        // UI 컷신 패널 켜기
         if (introCutsceneManager != null) introCutsceneManager.SetActive(true);
 
         if (PhotonNetwork.IsMasterClient)
@@ -292,16 +303,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         isIntroRunning = false;
 
-        // 컷신 UI 끄기
         if (introCutsceneManager != null) introCutsceneManager.SetActive(false);
-
-        // 보스 등장!
         if (sr != null) sr.enabled = true;
 
-        // 플레이어 조작 잠금 해제
         SetPlayerMovement(true);
 
-        // 보스가 등장하자마자 때리면 불합리하니까 패턴 쿨타임을 초기화해줍니다.
         lastAttackTime = Time.time;
         lastBladeTime = Time.time;
         lastWaveTime = Time.time;
@@ -313,7 +319,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     void Update()
     {
-        // ⭐ 인트로 컷신이 나오는 동안에는 보스 AI 로직이 작동하지 않도록 방어합니다.
         if (isIntroRunning) return;
 
         if (activePhase2Sword != null)
@@ -361,6 +366,16 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (!PhotonNetwork.IsMasterClient) return;
         if (isDead) return;
+
+        if (!hasIntroPlayed)
+        {
+            FindTargetInMyRoom();
+            if (targetPlayer != null)
+            {
+                photonView.RPC("RPC_TriggerIntroCutscene", RpcTarget.All);
+            }
+            return;
+        }
 
         if (isBinded || isWaitingForPhase2 || isGimmickRunning || isGroggy || isWaitingForQTE || isQTERunning) return;
 
@@ -535,11 +550,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (index >= 3)
         {
-            Debug.Log($"🎬 [{gameObject.name}] QTE 3번째 성공. 연출을 생략하고 3페이즈로 넘어갑니다.");
+            Debug.Log($"🎬 [{gameObject.name}] QTE 3번째 성공. 연출을 생략하고 보스를 처형합니다.");
             return;
         }
 
         if (cutsceneManager != null) cutsceneManager.SetActive(true);
+        if (cutsceneCamera != null) cutsceneCamera.SetActive(true);
+
         if (cutsceneAnim != null)
         {
             cutsceneAnim.gameObject.SetActive(true);
@@ -560,21 +577,19 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void DeactivateCutsceneManager()
     {
-        if (cutsceneManager != null)
-        {
-            cutsceneManager.SetActive(false);
-        }
+        if (cutsceneManager != null) cutsceneManager.SetActive(false);
+        if (cutsceneCamera != null) cutsceneCamera.SetActive(false);
 
         SetRealAssetsActive(true);
     }
 
     // ==========================================
-    // ⭐ QTE (50% 3페이즈 진입) 기믹 동기화 로직
+    // ⭐ QTE (0% 처형) 기믹 동기화 로직
     // ==========================================
     void EnterWaitQTE()
     {
         isWaitingForQTE = true;
-        Debug.Log($"⏳ [{gameObject.name}] 체력 50% 도달! 파트너 보스를 기다립니다.");
+        Debug.Log($"⏳ [{gameObject.name}] 체력 0% 도달! 파트너 보스를 기다립니다.");
 
         ClearAllPatterns();
         isBinded = false;
@@ -596,7 +611,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         {
             if (boss.gameObject.activeInHierarchy && !boss.isDead)
             {
-                if (!boss.isWaitingForQTE && !boss.isPhase3Started)
+                if (!boss.isWaitingForQTE)
                 {
                     allReady = false;
                     break;
@@ -606,7 +621,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         if (allReady)
         {
-            Debug.Log("🔥 [방장] 두 보스 모두 체력 50% 달성! QTE 기믹을 일제히 시작합니다!");
+            Debug.Log("🔥 [방장] 두 보스 모두 체력 0% 달성! 최후의 처형 QTE 일제히 시작!");
             foreach (Boss2Controller boss in allBosses)
             {
                 if (boss.gameObject.activeInHierarchy && !boss.isDead)
@@ -690,7 +705,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         if (!gameObject.activeInHierarchy) return;
 
-        Debug.Log($"💀 [{gameObject.name}] QTE 기믹 실패! 즉시 2페이즈로 돌아갑니다.");
+        Debug.Log($"💀 [{gameObject.name}] 처형 실패! 보스의 체력이 50%로 회복되며 2페이즈로 돌아갑니다.");
         isQTERunning = false;
 
         DeactivateCutsceneManager();
@@ -725,27 +740,13 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         if (!gameObject.activeInHierarchy) return;
 
-        Debug.Log($"🎯 [{gameObject.name}] QTE 완벽 성공! 3페이즈로 넘어갑니다.");
+        Debug.Log($"🎯 [{gameObject.name}] 처형 완벽 성공! 보스가 사망합니다.");
         isQTERunning = false;
-        isPhase3Started = true;
 
         DeactivateCutsceneManager();
         SetPlayerMovement(true);
 
-        StartCoroutine(Phase3StartRoutine());
-    }
-
-    IEnumerator Phase3StartRoutine()
-    {
-        isGroggy = true;
-        yield return new WaitForSeconds(0.5f);
-        isGroggy = false;
-
-        lastAttackTime = Time.time;
-        lastWaveTime = Time.time;
-        lastLaserBarrageTime = Time.time;
-        lastPhase2SwordTime = Time.time;
-        lastBladeTime = Time.time;
+        Die();
     }
 
     // ==========================================
@@ -1106,7 +1107,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     [PunRPC]
     void RPC_TakeDamage(int damage)
     {
-        // ⭐ 인트로 컷신 중일 때는 무적!
         if (isDead || isIntroRunning || isGimmickRunning || isQTERunning || isWaitingForQTE) return;
 
         if (!isPhase2Started && currentHp > phase2ThresholdHp && (currentHp - damage) <= phase2ThresholdHp)
@@ -1114,9 +1114,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             currentHp = phase2ThresholdHp;
             if (!isWaitingForPhase2) EnterWaitPhase2();
         }
-        else if (!isPhase3Started && currentHp > qteThresholdHp && (currentHp - damage) <= qteThresholdHp)
+        else if (currentHp > 0 && (currentHp - damage) <= 0)
         {
-            currentHp = qteThresholdHp;
+            currentHp = 0;
             if (!isWaitingForQTE) EnterWaitQTE();
         }
         else
@@ -1124,8 +1124,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             currentHp -= damage;
             if (!isBinded && !isWaitingForPhase2 && !isWaitingForQTE && gameObject.activeInHierarchy) StartCoroutine(HitFlashRoutine());
         }
-
-        if (currentHp <= 0) { currentHp = 0; Die(); }
     }
 
     void EnterWaitPhase2()
@@ -1295,13 +1293,42 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         }
     }
 
-    void Die()
+    // ⭐ 사망 애니메이션 재생 및 소멸 로직
+    public void Die()
     {
         isDead = true;
-        if (anim != null) anim.SetTrigger("doDie");
-        StopAllCoroutines(); isLaserBarraging = false; activeLasers.Clear();
+
+        // 코루틴 멈추기 (공격 패턴 취소)
+        StopAllCoroutines();
+        isLaserBarraging = false;
+        activeLasers.Clear();
+
+        // 피격 판정 없애기
         Collider2D coll = GetComponent<Collider2D>();
         if (coll != null) coll.enabled = false;
+
+        // 사망 애니메이션 실행
+        if (anim != null) anim.SetTrigger("doDie");
+
+        // StopAllCoroutines 이후에 소멸 코루틴 시작
+        StartCoroutine(DieRoutine());
+    }
+
+    IEnumerator DieRoutine()
+    {
+        // 애니메이션이 재생될 시간 동안 대기
+        yield return new WaitForSeconds(deathAnimationDuration);
+
+        // ⭐ 중요: 최종 매니저에게 내가 죽었음을 보고합니다!
+        FinalBossEntranceManager finalManager = FindObjectOfType<FinalBossEntranceManager>();
+        if (finalManager != null)
+        {
+            finalManager.RegisterBossDeath(); // Trigger 대신 Register 호출!
+        }
+
+        // 보스 오브젝트 비활성화 (맵에서 사라짐)
+        gameObject.SetActive(false);
+        Debug.Log($"💀 [{gameObject.name}] 보스2 소멸 및 최종 연출 대기");
     }
 
     void ExecuteRandomAttack()
@@ -1471,7 +1498,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         if (!PhotonNetwork.IsMasterClient || isWaitingForPhase2 || isGimmickRunning || isGroggy) return;
 
         float direction = isFacingLeft ? 1f : -1f;
-        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slamHitOffset.x * direction, slamHitOffset.y);
+        Vector2 finalHitPos = (Vector2)transform.position + new Vector2(slashHitOffset.x * direction, slamHitOffset.y);
         Collider2D[] hitPlayers = Physics2D.OverlapBoxAll(finalHitPos, slamHitSize, 0f, playerLayer);
         foreach (Collider2D player in hitPlayers)
         {

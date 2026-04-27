@@ -159,6 +159,8 @@ MonoBehaviour:
   - RPC_PlayQTECutscene
   - SyncTrapAnimation
   - RPC_EndIntroCutscene
+  - RPC_TriggerIntroCutscene
+  - RPC_StartFinalEntrance
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
