@@ -161,6 +161,9 @@ MonoBehaviour:
   - RPC_EndIntroCutscene
   - RPC_TriggerIntroCutscene
   - RPC_StartFinalEntrance
+  - SyncHideAndSpawn
+  - SyncReappear
+  - ThrowTo
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

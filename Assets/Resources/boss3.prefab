@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 2009983318946478817}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.446, y: 1.166, z: 0}
+  m_LocalPosition: {x: 0.446, y: 0.909, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -65,7 +65,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -2.37, y: -3.9, z: 0}
-  m_LocalScale: {x: 2, y: 2, z: 1}
+  m_LocalScale: {x: 2.6, y: 2.6, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1068900888730644585}
@@ -155,8 +155,8 @@ CapsuleCollider2D:
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: -0.070839584, y: 0.9275893}
-  m_Size: {x: 1.1619629, y: 1.9968579}
+  m_Offset: {x: -0.07083957, y: 0.9658583}
+  m_Size: {x: 1.1619629, y: 1.9203202}
   m_Direction: 0
 --- !u!50 &3030351770988570239
 Rigidbody2D:
@@ -228,17 +228,35 @@ MonoBehaviour:
   walkAnimName: boss3_run
   idleAnimName: boss3_Idle
   attackAnimName: boss3_Attack
+  barrelPrefabName: Barrel
   monsterPrefabName: monster
+  barrelSpawnOrigins:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  monsterSpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   spawnDistance: 2
+  chairObjectName: BossChair
+  phase2ChairSprite: {fileID: -1488910176, guid: c6b4442d6e8d6ec41ad1e5b3c62c93ca, type: 3}
+  originalChairSprite: {fileID: -446599445, guid: 7b9314b238da1224095438ad3e4a5bff, type: 3}
   spikePrefab: {fileID: 2008907233044905367, guid: 6b0092651c4445f4e856a2ad888f54cd, type: 3}
   attackCooldown: 5
   spikeCount: 16
   spikeSpacing: 0.7
   waveDelay: 0.15
+  spikeEndDelay: 1
   fireballPrefabName: BossFireball
   basicAttackCooldown: 3
   basicAttackRange: 10
   fireballSpawnPoint: {fileID: 1068900888730644585}
+  fireballSpawnDelay: 0.5
+  attackEndDelay: 1
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0

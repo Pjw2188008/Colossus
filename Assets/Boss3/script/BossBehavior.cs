@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using Photon.Pun;
 using System.Collections;
+using System.Collections.Generic;
 
 public class BossBehavior : MonoBehaviourPun
 {
@@ -25,10 +26,29 @@ public class BossBehavior : MonoBehaviourPun
     public string idleAnimName = "boss3_Idle";
     public string attackAnimName = "boss3_Attack";
 
-    [Header("몬스터 소환 설정")]
+    [Header("몬스터 소환 설정 (오크통 연출)")]
+    [Tooltip("던질 오크통 프리팹 이름 (Resources 폴더에 있어야 함)")]
+    public string barrelPrefabName = "Barrel";
     public string monsterPrefabName = "monster";
+
+    [Tooltip("⭐ 오크통들이 각각 처음 나타날(출발할) 위치들 (목표 위치와 개수를 똑같이 맞추는 것이 좋습니다)")]
+    public Transform[] barrelSpawnOrigins; // ⭐ 여러 개의 출발 위치를 담는 배열로 변경!
+
+    [Tooltip("오크통이 날아갈(몬스터가 스폰될) 특정 위치들")]
+    public Transform[] monsterSpawnPoints;
+
+    [Tooltip("만약 위 스폰 위치들이 비어있을 경우, 보스 주변에 던질 때의 기본 간격")]
     public float spawnDistance = 1.5f;
+
     private bool hasSpawnedMonsters = false;
+    private int expectedMonsterCount = 0;
+    private List<GameObject> spawnedMonstersList = new List<GameObject>();
+
+    [Header("페이즈 전환(의자) 연출 설정")]
+    public string chairObjectName = "BossChair";
+    public Sprite phase2ChairSprite;
+    public Sprite originalChairSprite;
+    private SpriteRenderer actualChairRenderer;
 
     [Header("가시 파도타기 공격 설정 (특수기)")]
     public GameObject spikePrefab;
@@ -36,8 +56,7 @@ public class BossBehavior : MonoBehaviourPun
     public int spikeCount = 6;
     public float spikeSpacing = 1.5f;
     public float waveDelay = 0.15f;
-    [Tooltip("특수기 발사 후 마지막 자세를 유지할 시간 (초)")]
-    public float spikeEndDelay = 1.0f; // ⭐ 가시 공격 후딜레이 추가!
+    public float spikeEndDelay = 1.0f;
     private float attackTimer = 0f;
 
     [Header("투사체(파이어볼) 기본 공격 설정")]
@@ -45,16 +64,11 @@ public class BossBehavior : MonoBehaviourPun
     public float basicAttackCooldown = 3f;
     public float basicAttackRange = 15f;
     public Transform fireballSpawnPoint;
-
-    [Tooltip("공격 애니메이션 시작 후 파이어볼이 실제 생성되기까지의 시간 (초)")]
     public float fireballSpawnDelay = 0.5f;
-
-    [Tooltip("파이어볼 발사 후 마지막 자세를 유지할 시간 (초)")]
-    public float attackEndDelay = 1.0f; // ⭐ 파이어볼 후딜레이 기본값 증가!
-
+    public float attackEndDelay = 1.0f;
     private float basicAttackTimer = 0f;
 
-    private enum BossState { Idle, Patrol, Attack, Dead }
+    private enum BossState { Idle, Patrol, Attack, Dead, Hidden }
     private BossState currentState;
 
     private float startPosX;
@@ -76,9 +90,20 @@ public class BossBehavior : MonoBehaviourPun
             ChangeState(BossState.Patrol);
         }
 
-        Collider2D[] myColliders = GetComponents<Collider2D>();
+        if (!string.IsNullOrEmpty(chairObjectName))
+        {
+            GameObject chairObj = GameObject.Find(chairObjectName);
+            if (chairObj != null)
+            {
+                actualChairRenderer = chairObj.GetComponent<SpriteRenderer>();
+            }
+            else
+            {
+                Debug.LogWarning($"⚠️ [보스] '{chairObjectName}' 이름을 가진 의자를 맵에서 찾을 수 없습니다!");
+            }
+        }
 
-        // bossGround 태그 무시
+        Collider2D[] myColliders = GetComponents<Collider2D>();
         GameObject[] bossGrounds = GameObject.FindGameObjectsWithTag("bossGround");
         foreach (GameObject bg in bossGrounds)
         {
@@ -92,7 +117,6 @@ public class BossBehavior : MonoBehaviourPun
             }
         }
 
-        // OneWay 태그 무시
         GameObject[] oneWayGrounds = GameObject.FindGameObjectsWithTag("OneWay");
         foreach (GameObject ow in oneWayGrounds)
         {
@@ -109,7 +133,7 @@ public class BossBehavior : MonoBehaviourPun
 
     void Update()
     {
-        if (currentState == BossState.Dead || isBound) return;
+        if (currentState == BossState.Dead || currentState == BossState.Hidden || isBound) return;
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
         if (currentState == BossState.Attack)
@@ -232,9 +256,6 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
-    // ==========================================
-    // 🔥 파이어볼 공격
-    // ==========================================
     private void ExecuteBasicAttack(Transform target)
     {
         basicAttackTimer = 0f;
@@ -249,6 +270,7 @@ public class BossBehavior : MonoBehaviourPun
     [PunRPC]
     private void SyncBasicAttack(Vector3 targetPos)
     {
+        if (currentState == BossState.Hidden || currentState == BossState.Dead) return;
         ChangeState(BossState.Attack);
         StartCoroutine(BasicAttackRoutine(targetPos));
     }
@@ -256,8 +278,8 @@ public class BossBehavior : MonoBehaviourPun
     private IEnumerator BasicAttackRoutine(Vector3 targetPos)
     {
         if (animator != null) animator.Play(attackAnimName);
-
         yield return new WaitForSeconds(fireballSpawnDelay);
+        if (currentState == BossState.Hidden || currentState == BossState.Dead) yield break;
 
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
         {
@@ -265,30 +287,20 @@ public class BossBehavior : MonoBehaviourPun
             {
                 Vector3 spawnPos = fireballSpawnPoint != null ? fireballSpawnPoint.position : transform.position;
                 GameObject fireball = PhotonNetwork.Instantiate(fireballPrefabName, spawnPos, Quaternion.identity);
-
                 BossFireball fbScript = fireball.GetComponent<BossFireball>();
                 if (fbScript != null) fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
             }
-            catch (System.Exception e)
-            {
-                Debug.LogError($"🚨 파이어볼 생성 에러: {e.Message}");
-            }
+            catch (System.Exception e) { Debug.LogError($"🚨 파이어볼 생성 에러: {e.Message}"); }
         }
 
-        // ⭐ 파이어볼 발사 후, 마지막 공격 컷을 여기서 설정한 시간만큼 유지합니다.
         yield return new WaitForSeconds(attackEndDelay);
-
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
+        if (currentState != BossState.Hidden && (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)) ChangeState(BossState.Idle);
     }
 
-    // ==========================================
-    // 💥 파도타기 특수 공격
-    // ==========================================
     private void ExecuteSpikeWaveAttack()
     {
         attackTimer = 0f;
         Transform closestPlayer = GetTargetPlayerInRoom();
-
         float attackDirection = 1f;
         if (closestPlayer != null)
         {
@@ -303,6 +315,7 @@ public class BossBehavior : MonoBehaviourPun
     [PunRPC]
     private void SyncSpikeWave(float direction)
     {
+        if (currentState == BossState.Hidden || currentState == BossState.Dead) return;
         ChangeState(BossState.Attack);
         StartCoroutine(SpikeWaveRoutine(direction));
     }
@@ -310,8 +323,8 @@ public class BossBehavior : MonoBehaviourPun
     private IEnumerator SpikeWaveRoutine(float direction)
     {
         if (animator != null) animator.Play(attackAnimName);
-
         yield return new WaitForSeconds(0.5f);
+        if (currentState == BossState.Hidden || currentState == BossState.Dead) yield break;
 
         Vector3 startSpawnPos = transform.position;
         startSpawnPos.y -= 0.5f;
@@ -319,6 +332,8 @@ public class BossBehavior : MonoBehaviourPun
 
         for (int i = 1; i <= spikeCount; i++)
         {
+            if (currentState == BossState.Hidden || currentState == BossState.Dead) yield break;
+
             if (previousSpike != null)
             {
                 var pillar = previousSpike.GetComponent<SpikePillar>();
@@ -336,7 +351,6 @@ public class BossBehavior : MonoBehaviourPun
         }
 
         yield return new WaitForSeconds(0.5f);
-
         if (previousSpike != null)
         {
             var pillar = previousSpike.GetComponent<SpikePillar>();
@@ -344,14 +358,10 @@ public class BossBehavior : MonoBehaviourPun
             else Destroy(previousSpike);
         }
 
-        // ⭐ 가시 특수기 종료 후, 마지막 공격 컷을 설정한 시간만큼 유지합니다.
         yield return new WaitForSeconds(spikeEndDelay);
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) ChangeState(BossState.Idle);
+        if (currentState != BossState.Hidden && (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)) ChangeState(BossState.Idle);
     }
 
-    // ==========================================
-    // 상태 변경 및 공통 로직
-    // ==========================================
     private void ChangeState(BossState newState)
     {
         if (PhotonNetwork.IsConnected) photonView.RPC("SyncChangeState", RpcTarget.All, (int)newState);
@@ -363,13 +373,13 @@ public class BossBehavior : MonoBehaviourPun
     {
         currentState = (BossState)stateIndex;
 
-        if (currentState == BossState.Attack || currentState == BossState.Idle)
+        if (currentState == BossState.Attack || currentState == BossState.Idle || currentState == BossState.Hidden)
         {
             Rigidbody2D rb = GetComponent<Rigidbody2D>();
             if (rb != null) rb.velocity = Vector2.zero;
         }
 
-        if (animator != null && currentState != BossState.Dead)
+        if (animator != null && currentState != BossState.Dead && currentState != BossState.Hidden)
         {
             if (currentState == BossState.Idle) animator.Play(idleAnimName);
             else if (currentState == BossState.Patrol) animator.Play(walkAnimName);
@@ -391,7 +401,7 @@ public class BossBehavior : MonoBehaviourPun
 
     public void TakeDamage(int damage)
     {
-        if (currentState == BossState.Dead) return;
+        if (currentState == BossState.Dead || currentState == BossState.Hidden) return;
         if (PhotonNetwork.IsConnected) photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
         else SyncTakeDamage(damage);
     }
@@ -399,23 +409,162 @@ public class BossBehavior : MonoBehaviourPun
     [PunRPC]
     private void SyncTakeDamage(int damage)
     {
-        if (currentState == BossState.Dead) return;
-        currentHp -= damage;
-        if (currentHp <= maxHp / 2 && !hasSpawnedMonsters) SpawnMonsters();
-        if (currentHp <= 0) Die();
-    }
+        if (currentState == BossState.Dead || currentState == BossState.Hidden) return;
 
-    private void SpawnMonsters()
-    {
-        hasSpawnedMonsters = true;
-        if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
-        float direction = isMovingRight ? 1f : -1f;
-        for (int i = 1; i <= 3; i++)
+        currentHp -= damage;
+
+        if (currentHp <= 0)
         {
-            Vector3 spawnPos = transform.position + new Vector3(direction * (spawnDistance * i), 0f, 0f);
-            PhotonNetwork.Instantiate(monsterPrefabName, spawnPos, Quaternion.identity);
+            Die();
+            return;
+        }
+
+        if (currentHp <= maxHp / 2 && !hasSpawnedMonsters)
+        {
+            hasSpawnedMonsters = true;
+            if (PhotonNetwork.IsMasterClient)
+            {
+                photonView.RPC("SyncHideAndSpawn", RpcTarget.All);
+            }
         }
     }
+
+    // ==========================================
+    // 💥 오크통 던지기 & 몬스터 소환 로직 (다중 출발 위치 지원)
+    // ==========================================
+    [PunRPC]
+    private void SyncHideAndSpawn()
+    {
+        ChangeState(BossState.Hidden);
+
+        if (actualChairRenderer != null && phase2ChairSprite != null)
+        {
+            actualChairRenderer.sprite = phase2ChairSprite;
+        }
+
+        SpriteRenderer[] srs = GetComponentsInChildren<SpriteRenderer>();
+        foreach (var sr in srs) sr.enabled = false;
+
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            rb.simulated = false;
+        }
+
+        if (PhotonNetwork.IsMasterClient)
+        {
+            StartCoroutine(ThrowBarrelsAndWaitRoutine());
+        }
+    }
+
+    private IEnumerator ThrowBarrelsAndWaitRoutine()
+    {
+        spawnedMonstersList.Clear();
+        expectedMonsterCount = 0;
+
+        // ⭐ 목표 지점이 설정되어 있는 경우
+        if (monsterSpawnPoints != null && monsterSpawnPoints.Length > 0)
+        {
+            expectedMonsterCount = monsterSpawnPoints.Length;
+
+            for (int i = 0; i < monsterSpawnPoints.Length; i++)
+            {
+                Transform targetPoint = monsterSpawnPoints[i];
+                if (targetPoint != null)
+                {
+                    // 출발 위치 결정 (현재 인덱스에 맞는 출발 지점이 있다면 사용, 없으면 보스 위치 사용)
+                    Vector3 spawnOrigin = transform.position;
+                    spawnOrigin.y += 1f; // 기본 출발 위치는 보스 살짝 위
+
+                    if (barrelSpawnOrigins != null && i < barrelSpawnOrigins.Length && barrelSpawnOrigins[i] != null)
+                    {
+                        spawnOrigin = barrelSpawnOrigins[i].position; // 배열에 지정된 각자의 출발 지점 사용!
+                    }
+
+                    // 오크통 생성
+                    GameObject barrelObj = PhotonNetwork.Instantiate(barrelPrefabName, spawnOrigin, Quaternion.identity);
+                    BarrelProjectile barrelScript = barrelObj.GetComponent<BarrelProjectile>();
+
+                    if (barrelScript != null)
+                    {
+                        // 오크통아 목표 지점으로 날아가라!
+                        barrelScript.photonView.RPC("ThrowTo", RpcTarget.All, targetPoint.position);
+                    }
+                }
+            }
+        }
+        // 목표 지점이 없는 경우 (예비용: 보스 근처에 던짐)
+        else
+        {
+            expectedMonsterCount = 3;
+            float direction = isMovingRight ? 1f : -1f;
+            Vector3 defaultOrigin = transform.position;
+            defaultOrigin.y += 1f;
+
+            for (int i = 1; i <= 3; i++)
+            {
+                Vector3 targetPos = transform.position + new Vector3(direction * (spawnDistance * i), 0f, 0f);
+
+                GameObject barrelObj = PhotonNetwork.Instantiate(barrelPrefabName, defaultOrigin, Quaternion.identity);
+                BarrelProjectile barrelScript = barrelObj.GetComponent<BarrelProjectile>();
+
+                if (barrelScript != null)
+                {
+                    barrelScript.photonView.RPC("ThrowTo", RpcTarget.All, targetPos);
+                }
+            }
+        }
+
+        while (spawnedMonstersList.Count < expectedMonsterCount)
+        {
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        while (true)
+        {
+            bool allDead = true;
+            foreach (var mob in spawnedMonstersList)
+            {
+                if (mob != null)
+                {
+                    allDead = false;
+                    break;
+                }
+            }
+
+            if (allDead) break;
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        photonView.RPC("SyncReappear", RpcTarget.All);
+    }
+
+    public void AddSpawnedMonster(GameObject mob)
+    {
+        if (mob != null)
+        {
+            spawnedMonstersList.Add(mob);
+        }
+    }
+
+    [PunRPC]
+    private void SyncReappear()
+    {
+        if (actualChairRenderer != null && originalChairSprite != null)
+        {
+            actualChairRenderer.sprite = originalChairSprite;
+        }
+
+        SpriteRenderer[] srs = GetComponentsInChildren<SpriteRenderer>();
+        foreach (var sr in srs) sr.enabled = true;
+
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null) rb.simulated = true;
+
+        ChangeState(BossState.Idle);
+    }
+    // ==========================================
 
     private void Die()
     {

@@ -10,6 +10,10 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     public int touchDamage = 15;
     public float stunDuration = 0.5f;
 
+    // ⭐ 플레이어와 겹쳤을 때 데미지를 입히는 쿨타임 변수
+    private float nextDamageTime = 0f;
+    private float damageTickRate = 1.0f;
+
     [Header("이동 및 순찰 설정")]
     public float moveSpeed = 2f;
     public Transform leftPoint;
@@ -23,7 +27,7 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     [Header("추적(Aggro) 설정")]
     public float detectionRange = 5f; // 플레이어 인식 범위
     public float chaseSpeed = 3.5f;   // 추적할 때의 이동 속도
-    public LayerMask playerLayer;     // ⭐ 플레이어를 인식할 레이어 마스크 (다시 추가됨!)
+    public LayerMask playerLayer;     // 플레이어를 인식할 레이어 마스크 
 
     private Transform targetPlayer;   // 현재 추적 중인 플레이어
 
@@ -69,6 +73,9 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
             fixedLeftX = transform.position.x - autoPatrolRange;
             fixedRightX = transform.position.x + autoPatrolRange;
         }
+
+        // ⭐ 시작 시 플레이어와의 물리적 충돌(밀어내기)을 무시하는 코루틴을 실행합니다.
+        StartCoroutine(IgnorePlayerCollisionRoutine());
     }
 
     void Update()
@@ -83,6 +90,23 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
             {
                 isMoving = movingNow;
                 anim.SetBool("monstermove", isMoving);
+            }
+
+            // ⭐ 플레이어와 겹쳐서 물리 충돌이 없더라도, 거리가 가까우면(겹치면) 수동으로 터치 데미지를 입힙니다!
+            if (targetPlayer != null && !isStunned && !isBound)
+            {
+                float dist = Vector2.Distance(transform.position, targetPlayer.position);
+
+                // 거리가 1.2f (캐릭터가 겹칠 정도) 이하일 때 데미지 적용
+                if (dist < 1.2f && Time.time >= nextDamageTime)
+                {
+                    PlayerController pc = targetPlayer.GetComponent<PlayerController>();
+                    if (pc != null && !pc.isDead)
+                    {
+                        pc.TakeDamage(touchDamage);
+                        nextDamageTime = Time.time + damageTickRate;
+                    }
+                }
             }
         }
         else
@@ -108,21 +132,18 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // 💡 레이어 기반 탐색 + 문제 원인 파악용 디버그 코드 추가
+    // 레이어 기반 탐색
     void FindTarget()
     {
-        // 1. 지정된 레이어(playerLayer)를 가진 모든 콜라이더를 인식 범위 안에서 찾습니다.
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(transform.position, detectionRange, playerLayer);
 
         float minDistance = Mathf.Infinity;
         Transform closestPlayer = null;
 
-        // 인식 범위 내에 해당 레이어를 가진 오브젝트가 아예 없다면
         if (hitPlayers.Length == 0)
         {
             if (!hasLoggedEmptyLayer && targetPlayer == null)
             {
-                //Debug.LogWarning($"[{gameObject.name}] 탐색 중... 설정된 Player Layer를 가진 오브젝트가 범위 내에 없습니다.");
                 hasLoggedEmptyLayer = true;
             }
         }
@@ -133,7 +154,6 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
 
         foreach (Collider2D hit in hitPlayers)
         {
-            // 2. 찾은 오브젝트에 PlayerController가 있는지 확인합니다.
             PlayerController pc = hit.GetComponent<PlayerController>();
             if (pc == null) pc = hit.GetComponentInParent<PlayerController>();
 
@@ -149,8 +169,7 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
             }
             else if (pc == null)
             {
-                // ⭐ 핵심 문제 파악: 레이어는 맞는데 스크립트가 없는 경우
-                Debug.LogError($"🚨 [{gameObject.name}] 문제 발견: '{hit.gameObject.name}' 오브젝트가 Player Layer를 가지고 있지만, PlayerController 스크립트가 없습니다! 이 오브젝트가 진짜 플레이어가 맞나요?");
+                Debug.LogError($"🚨 [{gameObject.name}] 문제 발견: '{hit.gameObject.name}' 오브젝트가 Player Layer를 가지고 있지만, PlayerController 스크립트가 없습니다!");
             }
         }
 
@@ -163,7 +182,6 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         targetPlayer = closestPlayer;
     }
 
-    // 💡 플레이어를 쫓아가는 로직
     void ChasePlayer()
     {
         float directionToPlayer = targetPlayer.position.x - transform.position.x;
@@ -274,6 +292,31 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     {
         Debug.Log($"💀 [{gameObject.name}] 처치 완료!");
         if (photonView.IsMine) PhotonNetwork.Destroy(gameObject);
+    }
+
+    // ⭐ 핵심 변경: 모든 플레이어를 찾아서 서로의 충돌(밀어내기)을 무시합니다.
+    private IEnumerator IgnorePlayerCollisionRoutine()
+    {
+        Collider2D myCollider = GetComponent<Collider2D>();
+        if (myCollider == null) yield break;
+
+        while (true)
+        {
+            // 방 안에 있는 모든 플레이어를 검색
+            PlayerController[] players = FindObjectsOfType<PlayerController>();
+            foreach (PlayerController pc in players)
+            {
+                Collider2D playerCollider = pc.GetComponent<Collider2D>();
+                if (playerCollider != null)
+                {
+                    // true: 서로 튕겨내거나 길을 막지 않고 통과하도록 지시합니다.
+                    Physics2D.IgnoreCollision(myCollider, playerCollider, true);
+                }
+            }
+
+            // 뒤늦게 들어온 멀티플레이어가 있을 수 있으므로 1초마다 갱신합니다.
+            yield return new WaitForSeconds(1.0f);
+        }
     }
 
     private void OnDrawGizmosSelected()
