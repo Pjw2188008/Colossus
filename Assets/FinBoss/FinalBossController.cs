@@ -1,160 +1,156 @@
 ﻿using UnityEngine;
 using Photon.Pun;
+using System.Collections;
 
 public class FinalBossController : MonoBehaviourPun, IPunObservable
 {
     [Header("⭐ 보스 이동 설정")]
     public float moveSpeed = 4f;
-    [Tooltip("보스가 공격하기 위해 플레이어에게 접근하는 사거리")]
     public float attackRange = 2.5f;
 
-    [Header("⭐ 방 범위 설정 (보스가 나가지 못하는 구역)")]
+    [Header("⭐ 방 범위 설정")]
     public Transform roomMinX;
     public Transform roomMaxX;
     public Transform roomMinY;
     public Transform roomMaxY;
 
     [Header("⭐ 타겟팅 설정")]
-    [Tooltip("플레이어로 인식할 레이어를 선택하세요.")]
     public LayerMask playerLayer;
 
-    // 내부 컴포넌트
+    [Header("⭐ 페이즈 1 연출 설정")]
+    public GameObject minionObject;
+    public float waitBeforeSummon = 1.0f;
+
+    public bool isPhase1Active = false;
+    private bool hasStartedEncounter = false;
+
     private Animator anim;
     private SpriteRenderer sr;
     private Transform targetPlayer;
     private bool isFacingLeft = false;
-
-    // ⭐ [신규 추가] 2P에게 위치를 부드럽게 전송하기 위한 변수
     private Vector3 networkPosition;
 
     void Awake()
     {
         anim = GetComponentInChildren<Animator>();
         sr = GetComponentInChildren<SpriteRenderer>();
+    }
 
-        // 처음 시작할 때 엉뚱한 곳으로 날아가지 않게 초기 위치 저장
+    void Start()
+    {
         networkPosition = transform.position;
+
+        // 시작부터 무조건 앉히기
+        if (anim != null) anim.SetBool("isSitting", true);
     }
 
     void Update()
     {
-        // ==================================================
-        // 🎮 [2P (게스트) 전용 처리]
-        // 방장이 계산해서 보내준 좌표로 부드럽게(Lerp) 따라갑니다.
-        // ==================================================
         if (!PhotonNetwork.IsMasterClient)
         {
-            // 방장이 보낸 위치로 스르륵 이동
             transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 10f);
-            return; // 2P는 AI 계산을 스스로 하지 않고 여기서 멈춥니다!
+            return;
         }
 
-
-        // ==================================================
-        // 👑 [1P (방장) 전용 AI 연산]
-        // ==================================================
-
-        // 1. 내 방 안에서 '플레이어 레이어'를 가진 타겟 찾기
         FindTargetInMyRoom();
 
-        // 2. 타겟(플레이어)이 방 안에 있다면 무조건 쫓아갑니다!
-        if (targetPlayer != null)
+        // 1. 플레이어가 방에 들어오면 즉시 '관전 모드' 시작
+        if (!hasStartedEncounter && targetPlayer != null)
         {
-            float horizontalDistance = Mathf.Abs(transform.position.x - targetPlayer.position.x);
-
-            // 타겟이 공격 사거리보다 멀리 있을 때만 이동
-            if (horizontalDistance > attackRange)
-            {
-                // 플레이어의 X 좌표를 향해 이동
-                Vector2 groundTargetPos = new Vector2(targetPlayer.position.x, transform.position.y);
-                Vector2 nextPos = Vector2.MoveTowards(transform.position, groundTargetPos, moveSpeed * Time.deltaTime);
-
-                // 보스가 방 밖으로 나가지 못하게 경계선으로 가둡니다
-                if (roomMinX != null && roomMaxX != null)
-                    nextPos.x = Mathf.Clamp(nextPos.x, roomMinX.position.x, roomMaxX.position.x);
-                if (roomMinY != null && roomMaxY != null)
-                    nextPos.y = Mathf.Clamp(nextPos.y, roomMinY.position.y, roomMaxY.position.y);
-
-                // 보스가 바라보는 방향(좌/우 반전) 설정
-                if (nextPos.x < transform.position.x) isFacingLeft = false;
-                else if (nextPos.x > transform.position.x) isFacingLeft = true;
-
-                if (sr != null) sr.flipX = isFacingLeft;
-
-                transform.position = nextPos;
-
-                if (anim != null) anim.SetBool("isMoving", true);
-            }
-            else
-            {
-                if (anim != null) anim.SetBool("isMoving", false);
-
-                if (targetPlayer.position.x < transform.position.x) isFacingLeft = false;
-                else if (targetPlayer.position.x > transform.position.x) isFacingLeft = true;
-                if (sr != null) sr.flipX = isFacingLeft;
-            }
+            hasStartedEncounter = true;
+            isPhase1Active = true;
+            StartCoroutine(SummonSequence());
         }
-        else
+
+        // ⭐ [절대 고정 락] 페이즈 1(부하 살아있음) 동안에는 무조건 앉아만 있게 강제합니다!
+        if (isPhase1Active)
         {
-            if (anim != null) anim.SetBool("isMoving", false);
+            if (anim != null)
+            {
+                anim.SetBool("isSitting", true);
+                anim.SetBool("isMoving", false);
+            }
+            return; // 여기서 코드를 끊어버려서 절대 걷거나 쫓아가지 못하게 막음!
         }
+
+        // 3. 부하가 죽고 isPhase1Active가 false가 되면 비로소 일어남
+        ExecuteBossAI();
     }
 
-    // ==========================================
-    // ⭐ 타겟 탐색 로직
-    // ==========================================
+    IEnumerator SummonSequence()
+    {
+        // 지정된 시간(예: 1초) 대기 후
+        yield return new WaitForSeconds(waitBeforeSummon);
+
+        // 지팡이 모션조차 빼버렸습니다! 
+        // 그냥 시간 되면 앉은 채로 부하만 화면에 짠! 나타납니다.
+        photonView.RPC("RPC_ActivateMinion", RpcTarget.All);
+    }
+
+    [PunRPC]
+    void RPC_ActivateMinion()
+    {
+        if (minionObject != null) minionObject.SetActive(true);
+    }
+
+    void ExecuteBossAI()
+    {
+        // 의자에서 일어나기
+        if (anim != null && anim.GetBool("isSitting"))
+        {
+            anim.SetBool("isSitting", false);
+        }
+
+        if (targetPlayer == null) { if (anim != null) anim.SetBool("isMoving", false); return; }
+
+        float horizontalDistance = Mathf.Abs(transform.position.x - targetPlayer.position.x);
+        if (horizontalDistance > attackRange)
+        {
+            Vector2 targetPos = new Vector2(targetPlayer.position.x, transform.position.y);
+            transform.position = Vector2.MoveTowards(transform.position, targetPos, moveSpeed * Time.deltaTime);
+            isFacingLeft = (targetPlayer.position.x < transform.position.x);
+            if (sr != null) sr.flipX = isFacingLeft;
+            if (anim != null) anim.SetBool("isMoving", true);
+        }
+        else { if (anim != null) anim.SetBool("isMoving", false); }
+    }
+
     void FindTargetInMyRoom()
     {
         targetPlayer = null;
-
         if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null) return;
-
         Vector2 pointA = new Vector2(roomMinX.position.x, roomMinY.position.y);
         Vector2 pointB = new Vector2(roomMaxX.position.x, roomMaxY.position.y);
-
         Collider2D[] playersInRoom = Physics2D.OverlapAreaAll(pointA, pointB, playerLayer);
-
         float minDistance = Mathf.Infinity;
-
         foreach (Collider2D col in playersInRoom)
         {
             float dist = Vector2.Distance(transform.position, col.transform.position);
-            if (dist < minDistance)
-            {
-                minDistance = dist;
-                targetPlayer = col.transform;
-            }
+            if (dist < minDistance) { minDistance = dist; targetPlayer = col.transform; }
         }
     }
 
-    // ==========================================
-    // ⭐ 멀티플레이 동기화 (위치, 움직임, 좌우 반전)
-    // ==========================================
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         if (stream.IsWriting)
         {
-            // ⭐ [방장] 계산된 현재 위치(좌표)와 애니메이션 상태를 2P에게 쏩니다!
             stream.SendNext(transform.position);
             stream.SendNext((anim != null) ? anim.GetBool("isMoving") : false);
             stream.SendNext(isFacingLeft);
+            stream.SendNext((anim != null) ? anim.GetBool("isSitting") : false);
         }
         else
         {
-            // ⭐ [2P] 방장이 쏴준 위치(좌표)와 애니메이션 상태를 받습니다!
             networkPosition = (Vector3)stream.ReceiveNext();
-
             bool receivedIsMoving = (bool)stream.ReceiveNext();
-            if (anim != null) { anim.SetBool("isMoving", receivedIsMoving); }
-
+            if (anim != null) anim.SetBool("isMoving", receivedIsMoving);
             isFacingLeft = (bool)stream.ReceiveNext();
-            if (sr != null) { sr.flipX = isFacingLeft; }
+            if (sr != null) sr.flipX = isFacingLeft;
+            bool receivedIsSitting = (bool)stream.ReceiveNext();
+            if (anim != null) anim.SetBool("isSitting", receivedIsSitting);
         }
     }
 
-    // ==========================================
-    // ⭐ 에디터 디버깅용 기즈모 (Gizmos)
-    // ==========================================
     private void OnDrawGizmos()
     {
         if (roomMinX != null && roomMaxX != null && roomMinY != null && roomMaxY != null)
@@ -165,7 +161,6 @@ public class FinalBossController : MonoBehaviourPun, IPunObservable
             Vector3 center = new Vector3(roomMinX.position.x + width / 2f, roomMinY.position.y + height / 2f, 0f);
             Gizmos.DrawWireCube(center, new Vector3(width, height, 0f));
         }
-
         Gizmos.color = Color.magenta;
         Gizmos.DrawWireSphere(transform.position, attackRange);
     }

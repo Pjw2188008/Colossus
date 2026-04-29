@@ -164,6 +164,12 @@ MonoBehaviour:
   - SyncHideAndSpawn
   - SyncReappear
   - ThrowTo
+  - RPC_ActivateMinion
+  - RPC_PlaySummonAnim
+  - RPC_PlaySitAndActivateMinion
+  - RPC_PlaySummonOnly
+  - RPC_PlaySit
+  - RPC_MinionTakeDamage
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
