@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using Photon.Pun;
 using System.Collections;
 
 public class LightSword : MonoBehaviour
@@ -126,7 +127,7 @@ public class LightSword : MonoBehaviour
 
         if (isMine)
         {
-            // ⭐ [추가된 부분] 신규 보스(Boss2Controller) 타격 판정
+            // 신규 보스(Boss2Controller) 타격 판정
             Boss2Controller boss2 = collision.GetComponent<Boss2Controller>();
             if (boss2 != null)
             {
@@ -176,13 +177,23 @@ public class LightSword : MonoBehaviour
                 ApplyDamageEffect(collision.gameObject.name, simpleMonster.TakeDamage);
                 return;
             }
+
+            // ⭐ 5. [신규 추가] 국왕 보스의 부하(Minion) 타격 판정!
+            MinionController minion = collision.GetComponent<MinionController>();
+            if (minion != null)
+            {
+                ApplyDamageEffect(collision.gameObject.name, minion.TakeDamage);
+                return;
+            }
         }
         else
         {
-            // ⭐ 남이 쏜 검이라도 적(신규 보스 포함)에게 닿으면 파괴 연출
+            // 남이 쏜 검이라도 적(신규 보스 포함)에게 닿으면 파괴 연출
+            // ⭐ [MinionController 조건 추가됨]
             if (collision.GetComponent<Boss2Controller>() || collision.GetComponent<BossBehavior>() ||
                 collision.GetComponent<PhaseCrystal>() || collision.GetComponent<BossArmController>() ||
-                collision.GetComponent<DummyEnemy>() || collision.GetComponent<SimpleMonster>())
+                collision.GetComponent<DummyEnemy>() || collision.GetComponent<SimpleMonster>() ||
+                collision.GetComponent<MinionController>())
             {
                 Destroy(gameObject);
             }

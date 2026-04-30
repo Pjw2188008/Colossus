@@ -170,6 +170,12 @@ MonoBehaviour:
   - RPC_PlaySummonOnly
   - RPC_PlaySit
   - RPC_MinionTakeDamage
+  - RPC_MinionAttack
+  - RPC_PlayerTakeDamage
+  - RPC_StartFallSequence
+  - RPC_StartFallSequenceAt
+  - RPC_SpawnAndDropStatues
+  - RPC_SpawnMultipleStatues
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

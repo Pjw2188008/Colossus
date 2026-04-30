@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 1977262473370877787}
   - component: {fileID: 440805473630174995}
   - component: {fileID: 3918940506302294969}
-  m_Layer: 0
+  m_Layer: 12
   m_Name: Rook
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -209,9 +209,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxHp: 300
   moveSpeed: 3.5
+  detectionRange: 10
   roomMinX: {fileID: 0}
   roomMaxX: {fileID: 0}
   playerLayer:
     serializedVersion: 2
     m_Bits: 0
+  isSpriteOriginallyFacingLeft: 1
+  attackRange: 1.5
+  attackCooldown: 2
+  attackDamage: 15
+  damageDelay: 0.3
+  hitSize: {x: 1.25, y: 0.98}
+  hitOffset: {x: -0.69, y: 0.96}
   myKing: {fileID: 0}

@@ -654,6 +654,10 @@ public class PlayerController : MonoBehaviourPun
 
             Boss2Controller boss2 = enemy.GetComponent<Boss2Controller>();
             if (boss2 != null) boss2.TakeDamage(iaijutsuDamage);
+
+            // ⭐ [신규 추가] 그림자 발도로 부하 몬스터 데미지 처리
+            MinionController minion = enemy.GetComponent<MinionController>();
+            if (minion != null) minion.TakeDamage(iaijutsuDamage);
         }
     }
 
@@ -1128,7 +1132,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ [핵심 수정] 에너지 폭발 (E키) 기믹에 "보스 장판 지우기" 연동
     void TryEnergyBurst()
     {
         if (isAttacking) CancelAttack();
@@ -1147,7 +1150,6 @@ public class PlayerController : MonoBehaviourPun
 
         Vector2 boxCenter = (Vector2)transform.position + interactionOffset;
 
-        // 1. 기존 상호작용 객체들 처리
         Collider2D[] hitAnchors = Physics2D.OverlapBoxAll(boxCenter, flashBoxSize, 0f, anchorLayer);
         foreach (Collider2D hit in hitAnchors)
         {
@@ -1169,20 +1171,16 @@ public class PlayerController : MonoBehaviourPun
             if (fog != null && fog.photonView != null) fog.photonView.RPC("ClearFog", RpcTarget.All);
         }
 
-        // ⭐ 2. [신규 추가] 보스 2페이즈 오염 장판 정화 연동
-        // 씬에 있는 내 방 보스를 찾아서 장판 삭제 함수를 호출합니다!
         Boss2Controller myBoss = null;
         Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
         foreach (Boss2Controller boss in allBosses)
         {
-            // 방장(1P)이면 Room1의 보스를, 아니면 Room2의 보스를 찾습니다.
             if (photonView.Owner.IsMasterClient && boss.gameObject.name.Contains("Room1")) myBoss = boss;
             else if (!photonView.Owner.IsMasterClient && boss.gameObject.name.Contains("Room2")) myBoss = boss;
         }
 
         if (myBoss != null)
         {
-            // 스킬의 빛 반경(flashRadius) 내에 있는 장판을 모조리 정화!
             myBoss.ClearDotAreaBySkill(boxCenter, flashRadius);
         }
 
@@ -1244,6 +1242,16 @@ public class PlayerController : MonoBehaviourPun
         {
             StartCoroutine(HitCooldownRoutine());
         }
+    }
+
+    // ==========================================
+    // ⭐ 부하(미니언) 또는 보스에게 맞았을 때 호출되는 전용 RPC 함수
+    // ==========================================
+    [PunRPC]
+    public void RPC_PlayerTakeDamage(int damage)
+    {
+        // 기획자님이 이미 완벽하게 만들어두신 피격/사망/무적 판정 함수(RPC_ApplyDamage)를 그대로 재사용합니다!
+        RPC_ApplyDamage(damage);
     }
 
     IEnumerator HitCooldownRoutine()
@@ -1428,6 +1436,10 @@ public class PlayerController : MonoBehaviourPun
 
                     Boss2Controller boss2 = enemy.GetComponent<Boss2Controller>();
                     if (boss2 != null) boss2.TakeDamage(attackDamage);
+
+                    // ⭐ [신규 추가] 기본 공격(좌클릭)으로 부하 몬스터 데미지 처리
+                    MinionController minion = enemy.GetComponent<MinionController>();
+                    if (minion != null) minion.TakeDamage(attackDamage);
 
                     alreadyHitEnemies.Add(enemy.gameObject);
                 }
