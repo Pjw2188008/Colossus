@@ -176,6 +176,8 @@ MonoBehaviour:
   - RPC_StartFallSequenceAt
   - RPC_SpawnAndDropStatues
   - RPC_SpawnMultipleStatues
+  - RPC_SpawnPuddle
+  - RPC_SetDashVisual
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
