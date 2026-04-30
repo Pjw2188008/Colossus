@@ -178,6 +178,8 @@ MonoBehaviour:
   - RPC_SpawnMultipleStatues
   - RPC_SpawnPuddle
   - RPC_SetDashVisual
+  - SyncMagicCircleAttack
+  - SyncSkyDropAttack
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

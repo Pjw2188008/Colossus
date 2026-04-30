@@ -246,17 +246,27 @@ MonoBehaviour:
   phase2ChairSprite: {fileID: -1488910176, guid: c6b4442d6e8d6ec41ad1e5b3c62c93ca, type: 3}
   originalChairSprite: {fileID: -446599445, guid: 7b9314b238da1224095438ad3e4a5bff, type: 3}
   spikePrefab: {fileID: 2008907233044905367, guid: 6b0092651c4445f4e856a2ad888f54cd, type: 3}
-  attackCooldown: 5
+  attackCooldown: 10
   spikeCount: 16
   spikeSpacing: 0.7
   waveDelay: 0.15
   spikeEndDelay: 1
   fireballPrefabName: BossFireball
-  basicAttackCooldown: 3
+  basicAttackCooldown: 5
   basicAttackRange: 10
   fireballSpawnPoint: {fileID: 1068900888730644585}
   fireballSpawnDelay: 0.5
   attackEndDelay: 1
+  magicCirclePrefab: {fileID: 5883153851282292745, guid: 614d8ab01de84b846b6a37b0d51c8702, type: 3}
+  magicArrowPrefabName: MagicArrow
+  magicCircleOffset: {x: 0, y: 2.5, z: 0}
+  magicArrowCount: 5
+  magicArrowDelay: 0.2
+  magicCircleCooldown: 7
+  skyMagicCirclePrefab: {fileID: 4903424954206679541, guid: 5a45eafef1246b34a95df8cbb2edfe8e, type: 3}
+  fallingSpherePrefabName: FallingSphere
+  skyCircleHeight: 10
+  sphereDropCooldown: 15
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0

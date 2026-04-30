@@ -27,17 +27,10 @@ public class BossBehavior : MonoBehaviourPun
     public string attackAnimName = "boss3_Attack";
 
     [Header("몬스터 소환 설정 (오크통 연출)")]
-    [Tooltip("던질 오크통 프리팹 이름 (Resources 폴더에 있어야 함)")]
     public string barrelPrefabName = "Barrel";
     public string monsterPrefabName = "monster";
-
-    [Tooltip("⭐ 오크통들이 각각 처음 나타날(출발할) 위치들 (목표 위치와 개수를 똑같이 맞추는 것이 좋습니다)")]
-    public Transform[] barrelSpawnOrigins; // ⭐ 여러 개의 출발 위치를 담는 배열로 변경!
-
-    [Tooltip("오크통이 날아갈(몬스터가 스폰될) 특정 위치들")]
+    public Transform[] barrelSpawnOrigins;
     public Transform[] monsterSpawnPoints;
-
-    [Tooltip("만약 위 스폰 위치들이 비어있을 경우, 보스 주변에 던질 때의 기본 간격")]
     public float spawnDistance = 1.5f;
 
     private bool hasSpawnedMonsters = false;
@@ -68,6 +61,33 @@ public class BossBehavior : MonoBehaviourPun
     public float attackEndDelay = 1.0f;
     private float basicAttackTimer = 0f;
 
+    [Header("2페이즈 전용: 마법진 화살 공격 (가만히 서서 쏘기)")]
+    public GameObject magicCirclePrefab;
+    public string magicArrowPrefabName = "MagicArrow";
+    public Vector3 magicCircleOffset = new Vector3(0, 2.5f, 0);
+    public int magicArrowCount = 8;
+    public float magicArrowDelay = 0.2f;
+    public float magicCircleCooldown = 8f;
+    private float magicCircleTimer = 0f;
+
+    // ==========================================
+    // ⭐ [신규] 2페이즈 전용: 플레이어 추적 구체 낙하
+    // ==========================================
+    [Header("2페이즈 전용: 플레이어 추적 낙하 공격")]
+    [Tooltip("플레이어 머리 위에 나타날 마법진 프리팹")]
+    public GameObject skyMagicCirclePrefab;
+
+    [Tooltip("떨어질 구체 프리팹 이름 (Resources 폴더에 있어야 함)")]
+    public string fallingSpherePrefabName = "FallingSphere";
+
+    [Tooltip("플레이어 발밑을 기준으로 마법진이 생성될 높이")]
+    public float skyCircleHeight = 6.0f;
+
+    [Tooltip("낙하 공격이 발생하는 간격 (초)")]
+    public float sphereDropCooldown = 10.0f;
+
+    private float sphereDropTimer = 0f;
+
     private enum BossState { Idle, Patrol, Attack, Dead, Hidden }
     private BossState currentState;
 
@@ -93,14 +113,7 @@ public class BossBehavior : MonoBehaviourPun
         if (!string.IsNullOrEmpty(chairObjectName))
         {
             GameObject chairObj = GameObject.Find(chairObjectName);
-            if (chairObj != null)
-            {
-                actualChairRenderer = chairObj.GetComponent<SpriteRenderer>();
-            }
-            else
-            {
-                Debug.LogWarning($"⚠️ [보스] '{chairObjectName}' 이름을 가진 의자를 맵에서 찾을 수 없습니다!");
-            }
+            if (chairObj != null) actualChairRenderer = chairObj.GetComponent<SpriteRenderer>();
         }
 
         Collider2D[] myColliders = GetComponents<Collider2D>();
@@ -110,10 +123,7 @@ public class BossBehavior : MonoBehaviourPun
             Collider2D[] bgColliders = bg.GetComponents<Collider2D>();
             foreach (Collider2D myCol in myColliders)
             {
-                foreach (Collider2D bgCol in bgColliders)
-                {
-                    Physics2D.IgnoreCollision(myCol, bgCol, true);
-                }
+                foreach (Collider2D bgCol in bgColliders) Physics2D.IgnoreCollision(myCol, bgCol, true);
             }
         }
 
@@ -123,10 +133,7 @@ public class BossBehavior : MonoBehaviourPun
             Collider2D[] owColliders = ow.GetComponents<Collider2D>();
             foreach (Collider2D myCol in myColliders)
             {
-                foreach (Collider2D owCol in owColliders)
-                {
-                    Physics2D.IgnoreCollision(myCol, owCol, true);
-                }
+                foreach (Collider2D owCol in owColliders) Physics2D.IgnoreCollision(myCol, owCol, true);
             }
         }
     }
@@ -139,7 +146,7 @@ public class BossBehavior : MonoBehaviourPun
         if (currentState == BossState.Attack)
         {
             stuckTimer += Time.deltaTime;
-            if (stuckTimer > 5f)
+            if (stuckTimer > 8f)
             {
                 ChangeState(BossState.Idle);
                 stuckTimer = 0f;
@@ -155,12 +162,33 @@ public class BossBehavior : MonoBehaviourPun
             return;
         }
 
+        // ⭐ [신규] 2페이즈 패시브 공격: 10초마다 플레이어 머리 위에 구체 낙하
+        if (hasSpawnedMonsters && currentState != BossState.Dead)
+        {
+            sphereDropTimer += Time.deltaTime;
+            if (sphereDropTimer >= sphereDropCooldown)
+            {
+                sphereDropTimer = 0f; // 타이머 초기화
+                ExecuteSkyDropAttack(targetPlayer);
+            }
+        }
+
         if (currentState != BossState.Attack && targetPlayer != null)
         {
             attackTimer += Time.deltaTime;
             basicAttackTimer += Time.deltaTime;
 
-            if (attackTimer >= attackCooldown)
+            if (hasSpawnedMonsters)
+            {
+                magicCircleTimer += Time.deltaTime;
+            }
+
+            if (hasSpawnedMonsters && magicCircleTimer >= magicCircleCooldown)
+            {
+                ExecuteMagicCircleAttack();
+                return;
+            }
+            else if (attackTimer >= attackCooldown)
             {
                 ExecuteSpikeWaveAttack();
                 return;
@@ -180,6 +208,65 @@ public class BossBehavior : MonoBehaviourPun
         else if (currentState == BossState.Idle) UpdateIdle(targetPlayer);
     }
 
+    // ==========================================
+    // ☄️ [신규] 플레이어 추적 낙하 공격 (패시브)
+    // ==========================================
+    private void ExecuteSkyDropAttack(Transform targetPlayer)
+    {
+        // 이 공격은 보스의 상태(Animation)를 바꾸지 않고 백그라운드에서 실행됩니다!
+        Vector3 targetPos = targetPlayer.position;
+
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncSkyDropAttack", RpcTarget.All, targetPos);
+        else SyncSkyDropAttack(targetPos);
+    }
+
+    [PunRPC]
+    private void SyncSkyDropAttack(Vector3 targetPos)
+    {
+        if (currentState == BossState.Hidden || currentState == BossState.Dead) return;
+        StartCoroutine(SkyDropRoutine(targetPos));
+    }
+
+    private IEnumerator SkyDropRoutine(Vector3 targetPos)
+    {
+        // 플레이어 위치에서 지정된 높이만큼 위에 마법진 생성 위치 잡기
+        Vector3 spawnPos = targetPos;
+        spawnPos.y += skyCircleHeight;
+
+        // 1. 하늘에 마법진 생성 (경고 표시)
+        GameObject skyCircle = null;
+        if (skyMagicCirclePrefab != null)
+        {
+            skyCircle = Instantiate(skyMagicCirclePrefab, spawnPos, Quaternion.identity);
+        }
+
+        // 1.5초 대기 (플레이어가 피할 수 있는 시간을 줍니다)
+        yield return new WaitForSeconds(1.5f);
+
+        if (currentState == BossState.Hidden || currentState == BossState.Dead)
+        {
+            if (skyCircle != null) Destroy(skyCircle);
+            yield break;
+        }
+
+        // 2. 마법진 위치에서 구체 낙하!
+        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
+        {
+            try
+            {
+                PhotonNetwork.Instantiate(fallingSpherePrefabName, spawnPos, Quaternion.identity);
+            }
+            catch (System.Exception e) { Debug.LogError($"🚨 낙하 구체 생성 에러: {e.Message}"); }
+        }
+
+        // 3. 마법진 조금 뒤에 소멸
+        yield return new WaitForSeconds(0.5f);
+        if (skyCircle != null) Destroy(skyCircle);
+    }
+
+    // ==========================================
+    // 공통 로직 및 기타 함수들
+    // ==========================================
     private Transform GetTargetPlayerInRoom()
     {
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
@@ -249,17 +336,113 @@ public class BossBehavior : MonoBehaviourPun
         if (targetPlayer != null)
         {
             float distanceToPlayer = Mathf.Abs(targetPlayer.position.x - transform.position.x);
-            if (distanceToPlayer > attackRange + 0.1f)
+            if (distanceToPlayer > attackRange + 0.1f) ChangeState(BossState.Patrol);
+        }
+    }
+
+    private void ExecuteMagicCircleAttack()
+    {
+        magicCircleTimer = 0f;
+
+        Transform target = GetTargetPlayerInRoom();
+        if (target != null)
+        {
+            if (target.position.x < transform.position.x && isMovingRight) Flip();
+            else if (target.position.x > transform.position.x && !isMovingRight) Flip();
+        }
+
+        if (PhotonNetwork.IsConnected) photonView.RPC("SyncMagicCircleAttack", RpcTarget.All);
+        else SyncMagicCircleAttack();
+    }
+
+    [PunRPC]
+    private void SyncMagicCircleAttack()
+    {
+        if (currentState == BossState.Hidden || currentState == BossState.Dead) return;
+
+        ChangeState(BossState.Attack);
+        StartCoroutine(MagicCircleRoutine());
+    }
+
+    private IEnumerator MagicCircleRoutine()
+    {
+        if (animator != null) animator.Play(idleAnimName);
+
+        GameObject magicCircle = null;
+        if (magicCirclePrefab != null)
+        {
+            Vector3 spawnPos = transform.position + magicCircleOffset;
+            magicCircle = Instantiate(magicCirclePrefab, spawnPos, Quaternion.identity);
+            magicCircle.transform.SetParent(transform);
+        }
+
+        yield return new WaitForSeconds(1.0f);
+
+        if (currentState == BossState.Hidden || currentState == BossState.Dead)
+        {
+            if (magicCircle != null) Destroy(magicCircle);
+            yield break;
+        }
+
+        for (int i = 0; i < magicArrowCount; i++)
+        {
+            if (currentState == BossState.Hidden || currentState == BossState.Dead) break;
+
+            if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
             {
-                ChangeState(BossState.Patrol);
+                Transform targetPlayer = GetTargetPlayerInRoom();
+                if (targetPlayer != null)
+                {
+                    Vector3 arrowSpawnPos = magicCircle != null ? magicCircle.transform.position : transform.position + magicCircleOffset;
+
+                    Vector3 groundTargetPos = targetPlayer.position;
+                    groundTargetPos.y -= 1.5f;
+
+                    try
+                    {
+                        float spreadDistance = 2.0f;
+
+                        FireSingleArrow(arrowSpawnPos, groundTargetPos);
+
+                        Vector3 targetUp = groundTargetPos;
+                        targetUp.y += spreadDistance;
+                        FireSingleArrow(arrowSpawnPos, targetUp);
+
+                        Vector3 targetDown = groundTargetPos;
+                        targetDown.y -= spreadDistance;
+                        FireSingleArrow(arrowSpawnPos, targetDown);
+                    }
+                    catch (System.Exception e) { Debug.LogError($"🚨 마법 화살 생성 에러: {e.Message}"); }
+                }
             }
+
+            yield return new WaitForSeconds(magicArrowDelay);
+        }
+
+        yield return new WaitForSeconds(0.5f);
+
+        if (magicCircle != null) Destroy(magicCircle);
+
+        if (currentState != BossState.Hidden && (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient))
+        {
+            ChangeState(BossState.Idle);
+        }
+    }
+
+    private void FireSingleArrow(Vector3 spawnPos, Vector3 targetPos)
+    {
+        GameObject arrow = PhotonNetwork.Instantiate(magicArrowPrefabName, spawnPos, Quaternion.identity);
+        MagicArrow arrowScript = arrow.GetComponent<MagicArrow>();
+
+        if (arrowScript != null)
+        {
+            arrowScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
         }
     }
 
     private void ExecuteBasicAttack(Transform target)
     {
         basicAttackTimer = 0f;
-
         if (target.position.x < transform.position.x && isMovingRight) Flip();
         else if (target.position.x > transform.position.x && !isMovingRight) Flip();
 
@@ -290,7 +473,7 @@ public class BossBehavior : MonoBehaviourPun
                 BossFireball fbScript = fireball.GetComponent<BossFireball>();
                 if (fbScript != null) fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
             }
-            catch (System.Exception e) { Debug.LogError($"🚨 파이어볼 생성 에러: {e.Message}"); }
+            catch (System.Exception e) { }
         }
 
         yield return new WaitForSeconds(attackEndDelay);
@@ -429,9 +612,6 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
-    // ==========================================
-    // 💥 오크통 던지기 & 몬스터 소환 로직 (다중 출발 위치 지원)
-    // ==========================================
     [PunRPC]
     private void SyncHideAndSpawn()
     {
@@ -463,7 +643,6 @@ public class BossBehavior : MonoBehaviourPun
         spawnedMonstersList.Clear();
         expectedMonsterCount = 0;
 
-        // ⭐ 목표 지점이 설정되어 있는 경우
         if (monsterSpawnPoints != null && monsterSpawnPoints.Length > 0)
         {
             expectedMonsterCount = monsterSpawnPoints.Length;
@@ -473,28 +652,24 @@ public class BossBehavior : MonoBehaviourPun
                 Transform targetPoint = monsterSpawnPoints[i];
                 if (targetPoint != null)
                 {
-                    // 출발 위치 결정 (현재 인덱스에 맞는 출발 지점이 있다면 사용, 없으면 보스 위치 사용)
                     Vector3 spawnOrigin = transform.position;
-                    spawnOrigin.y += 1f; // 기본 출발 위치는 보스 살짝 위
+                    spawnOrigin.y += 1f;
 
                     if (barrelSpawnOrigins != null && i < barrelSpawnOrigins.Length && barrelSpawnOrigins[i] != null)
                     {
-                        spawnOrigin = barrelSpawnOrigins[i].position; // 배열에 지정된 각자의 출발 지점 사용!
+                        spawnOrigin = barrelSpawnOrigins[i].position;
                     }
 
-                    // 오크통 생성
                     GameObject barrelObj = PhotonNetwork.Instantiate(barrelPrefabName, spawnOrigin, Quaternion.identity);
                     BarrelProjectile barrelScript = barrelObj.GetComponent<BarrelProjectile>();
 
                     if (barrelScript != null)
                     {
-                        // 오크통아 목표 지점으로 날아가라!
                         barrelScript.photonView.RPC("ThrowTo", RpcTarget.All, targetPoint.position);
                     }
                 }
             }
         }
-        // 목표 지점이 없는 경우 (예비용: 보스 근처에 던짐)
         else
         {
             expectedMonsterCount = 3;
@@ -542,10 +717,7 @@ public class BossBehavior : MonoBehaviourPun
 
     public void AddSpawnedMonster(GameObject mob)
     {
-        if (mob != null)
-        {
-            spawnedMonstersList.Add(mob);
-        }
+        if (mob != null) spawnedMonstersList.Add(mob);
     }
 
     [PunRPC]
@@ -562,9 +734,11 @@ public class BossBehavior : MonoBehaviourPun
         Rigidbody2D rb = GetComponent<Rigidbody2D>();
         if (rb != null) rb.simulated = true;
 
+        // 2페이즈 타이머 초기화
+        magicCircleTimer = 0f;
+        sphereDropTimer = 0f;
         ChangeState(BossState.Idle);
     }
-    // ==========================================
 
     private void Die()
     {
@@ -588,10 +762,7 @@ public class BossBehavior : MonoBehaviourPun
 
             foreach (Collider2D myCol in myColliders)
             {
-                foreach (Collider2D bgCol in bgColliders)
-                {
-                    Physics2D.IgnoreCollision(myCol, bgCol, true);
-                }
+                foreach (Collider2D bgCol in bgColliders) Physics2D.IgnoreCollision(myCol, bgCol, true);
             }
         }
     }
@@ -607,5 +778,8 @@ public class BossBehavior : MonoBehaviourPun
             Gizmos.color = Color.yellow;
             Gizmos.DrawSphere(roomCenter.position, 0.3f);
         }
+
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawWireSphere(transform.position + magicCircleOffset, 0.5f);
     }
 }
