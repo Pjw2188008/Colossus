@@ -219,6 +219,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   maxHp: 100
+  currentHp: 0
   moveSpeed: 1
   idleDuration: 2
   roomCenter: {fileID: 0}
@@ -242,6 +243,10 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   spawnDistance: 2
+  towerPrefabName: BossTower
+  towerSpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
   chairObjectName: BossChair
   phase2ChairSprite: {fileID: -1488910176, guid: c6b4442d6e8d6ec41ad1e5b3c62c93ca, type: 3}
   originalChairSprite: {fileID: -446599445, guid: 7b9314b238da1224095438ad3e4a5bff, type: 3}

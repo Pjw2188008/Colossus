@@ -23,7 +23,6 @@ public class BarrelProjectile : MonoBehaviourPun
 
     private Vector3 startPos;
     private Vector3 targetPos;
-    private bool isFlying = false;
 
     // 보스가 이 함수를 호출하여 오크통을 던집니다.
     [PunRPC]
@@ -35,7 +34,6 @@ public class BarrelProjectile : MonoBehaviourPun
         targetPos = target;
         targetPos.y += landingYOffset;
 
-        isFlying = true;
         StartCoroutine(FlyRoutine());
     }
 
@@ -67,7 +65,6 @@ public class BarrelProjectile : MonoBehaviourPun
         // 정확히 목표 지점(높이가 보정된 지점)에 도착
         transform.position = targetPos;
         transform.rotation = Quaternion.identity; // 땅에 박힌 후 똑바로 서있도록 회전 초기화
-        isFlying = false;
 
         // 땅에 닿은 직후 대기 후 몬스터 소환
         StartCoroutine(SpawnMonsterRoutine());

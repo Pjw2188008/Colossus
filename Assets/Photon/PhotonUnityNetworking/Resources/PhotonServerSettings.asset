@@ -180,6 +180,8 @@ MonoBehaviour:
   - RPC_SetDashVisual
   - SyncMagicCircleAttack
   - SyncSkyDropAttack
+  - SyncTowerDamage
+  - SyncTowerAnimation
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

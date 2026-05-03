@@ -35,6 +35,9 @@ public class MapSpearTrap : MonoBehaviourPun
     // ⭐ 코루틴이 엉뚱하게 끊기는 걸 방지하기 위한 전용 변수
     private Coroutine animCoroutine;
 
+    // ⭐ 보스 생존 여부를 확인하기 위한 변수 추가
+    private BossBehavior mainBoss;
+
 #if UNITY_EDITOR
     private void OnValidate()
     {
@@ -63,11 +66,21 @@ public class MapSpearTrap : MonoBehaviourPun
         {
             sr.sprite = idleSprite;
         }
+
+        // ⭐ 시작할 때 맵에 있는 보스(본체)를 찾아 연결합니다.
+        mainBoss = FindObjectOfType<BossBehavior>();
     }
 
     void Update()
     {
         if (!PhotonNetwork.IsConnected || !PhotonNetwork.IsMasterClient) return;
+
+        // ⭐ 보스가 죽었다면 창 함정도 보스와 함께 파괴(삭제)됩니다!
+        if (mainBoss != null && mainBoss.currentHp <= 0)
+        {
+            PhotonNetwork.Destroy(gameObject);
+            return;
+        }
 
         attackTimer += Time.deltaTime;
         float safeCooldown = Mathf.Max(attackCooldown, 3f);
