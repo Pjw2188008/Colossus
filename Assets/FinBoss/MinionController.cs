@@ -50,9 +50,9 @@ public class MinionController : MonoBehaviourPun, IPunObservable
 
     private List<Transform> steppedNodes = new List<Transform>();
 
-    // ⭐ [신규 추가] 각 노드별 장판 남은 시간 기억용 딕셔너리
+    // ⭐ 각 노드별 장판 남은 시간 기억용 딕셔너리
     private Dictionary<Transform, float> activePuddleTimers = new Dictionary<Transform, float>();
-    private float puddleDuration = 4f; // 프리팹에서 읽어올 기본값
+    private float puddleDuration = 4f;
 
     [Header("⭐ 국왕 보스 연결")]
     public FinalBossController myKing;
@@ -72,7 +72,6 @@ public class MinionController : MonoBehaviourPun, IPunObservable
 
     void Start()
     {
-        // ⭐ 시작할 때 프리팹에 설정된 장판 유지 시간을 코드가 스스로 읽어옵니다.
         if (puddlePrefab != null)
         {
             DamagePuddle dp = puddlePrefab.GetComponent<DamagePuddle>();
@@ -86,6 +85,9 @@ public class MinionController : MonoBehaviourPun, IPunObservable
         networkPosition = transform.position;
         lastDashTime = Time.time;
         if (anim != null) anim.SetBool("isMoving", false);
+
+        // ⭐ [핵심 버그 픽스] 다시 소환될 때 무조건 돌진 상태를 해제하여 멈춤 버그 방지!
+        isDashing = false;
     }
 
     void Update()
@@ -175,23 +177,19 @@ public class MinionController : MonoBehaviourPun, IPunObservable
 
                     if (!steppedNodes.Contains(node) && Vector2.Distance(transform.position, node.position) <= nodeTriggerDistance)
                     {
-                        steppedNodes.Add(node); // 이번 돌진에서는 더 이상 검사 안 함
+                        steppedNodes.Add(node);
 
-                        // ⭐ [핵심 로직] 이 위치에 기존 장판이 아직 살아있는지 타이머 검사!
                         bool isPuddleActive = false;
                         if (activePuddleTimers.ContainsKey(node))
                         {
-                            // 현재 시간이 '장판 소멸 예정 시간'보다 작다면 장판이 아직 살아있다는 뜻
                             if (Time.time < activePuddleTimers[node])
                             {
                                 isPuddleActive = true;
                             }
                         }
 
-                        // ⭐ 장판이 없거나, 기존 장판 수명이 끝났을 때만 새로 생성
                         if (!isPuddleActive)
                         {
-                            // 다음 장판 소멸 예정 시간 기록
                             activePuddleTimers[node] = Time.time + puddleDuration;
                             photonView.RPC("RPC_SpawnPuddle", RpcTarget.All, node.position);
                         }

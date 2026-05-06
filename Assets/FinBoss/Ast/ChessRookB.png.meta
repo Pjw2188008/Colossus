@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: e76609a6b5230424d9bf69efb8b6e501
+guid: 1ef0d6546a6b28a439640c792dc0acb8
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 400
+  spritePixelsToUnits: 500
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -97,13 +97,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ChessRookW_0
+      name: ChessRookB_0
       rect:
         serializedVersion: 2
-        x: 156
+        x: 155
         y: 764
-        width: 460
-        height: 700
+        width: 454
+        height: 693
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -111,20 +111,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 7e56c1710200f73429e3c4a06808e727
-      internalID: 330623471
+      spriteID: ef68677ad7414704a8c838f1aa4f9a10
+      internalID: -1198809605
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_1
+      name: ChessRookB_1
       rect:
         serializedVersion: 2
-        x: 877
+        x: 867
         y: 764
-        width: 460
-        height: 700
+        width: 455
+        height: 694
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -132,20 +132,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 62dfd365011b333418693078c3370546
-      internalID: -440302713
+      spriteID: bc9720de60bd724438543b83b9ec704f
+      internalID: 1842702117
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_2
+      name: ChessRookB_2
       rect:
         serializedVersion: 2
-        x: 1597
+        x: 1579
         y: 764
-        width: 460
-        height: 700
+        width: 455
+        height: 693
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -153,20 +153,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: afd799de4ff730744ae5e5279f8b8f97
-      internalID: 2075554523
+      spriteID: 401cab63d948faf409b7ee020e02df92
+      internalID: -801935199
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_3
+      name: ChessRookB_3
       rect:
         serializedVersion: 2
-        x: 2304
+        x: 2292
         y: 764
-        width: 451
-        height: 700
+        width: 448
+        height: 693
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -174,20 +174,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: ac1417e9bbb9ef74aaba70389ce19d4c
-      internalID: 2101867274
+      spriteID: 56e68f81263ce2242b722c9fdd91e3f7
+      internalID: -1989623924
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_4
+      name: ChessRookB_4
       rect:
         serializedVersion: 2
         x: 152
         y: 0
-        width: 471
-        height: 705
+        width: 463
+        height: 706
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -195,20 +195,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: d5801df5b240c724a9d793921c16d145
-      internalID: 1251483249
+      spriteID: 59cc0e6752002244687603245b7ab036
+      internalID: 1721819919
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_5
+      name: ChessRookB_5
       rect:
         serializedVersion: 2
-        x: 872
+        x: 863
         y: 0
-        width: 470
-        height: 705
+        width: 464
+        height: 706
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -216,20 +216,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 6919d34bfe076224b976beb901f8eb70
-      internalID: 1709134718
+      spriteID: dfad1a2e358761a4c9dfc0d40d68ef19
+      internalID: -1667591082
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_6
+      name: ChessRookB_6
       rect:
         serializedVersion: 2
-        x: 1594
+        x: 1577
         y: 0
-        width: 469
-        height: 705
+        width: 462
+        height: 706
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -237,20 +237,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 2bd16c06fb5a96e40ae79ba1b153d621
-      internalID: -1172941498
+      spriteID: e58127b5fcb4a6542a54837fdafa91d3
+      internalID: 32550726
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ChessRookW_7
+      name: ChessRookB_7
       rect:
         serializedVersion: 2
-        x: 2282
+        x: 2287
         y: 0
-        width: 473
-        height: 705
+        width: 450
+        height: 706
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -258,8 +258,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: ed7d1888812061c4d941fba3e29e960c
-      internalID: 1921066545
+      spriteID: 2aa201b0d4c74df40b2740375e2d6fff
+      internalID: -1933405030
       vertices: []
       indices: 
       edges: []
@@ -275,14 +275,14 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      ChessRookW_0: 330623471
-      ChessRookW_1: -440302713
-      ChessRookW_2: 2075554523
-      ChessRookW_3: 2101867274
-      ChessRookW_4: 1251483249
-      ChessRookW_5: 1709134718
-      ChessRookW_6: -1172941498
-      ChessRookW_7: 1921066545
+      ChessRookB_0: -1198809605
+      ChessRookB_1: 1842702117
+      ChessRookB_2: -801935199
+      ChessRookB_3: -1989623924
+      ChessRookB_4: 1721819919
+      ChessRookB_5: -1667591082
+      ChessRookB_6: 32550726
+      ChessRookB_7: -1933405030
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

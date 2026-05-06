@@ -26,6 +26,9 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     public bool isWaitingForPhase2 = false;
     public bool isPhase2Started = false;
 
+    [HideInInspector]
+    public bool isResetting = false; // ⭐ 리셋 무한반복 방지용 플래그
+
     [Header("QTE (0% 보스 처형) 기믹 설정")]
     [Tooltip("⭐ QTE 처형이 시작되는 체력 비율 (0.0 = 0% 남았을 때)")]
     public float qteHpRatio = 0.0f;
@@ -319,7 +322,14 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     void Update()
     {
-        if (isIntroRunning) return;
+        // ⭐ 인트로가 실행 중이거나 전멸기로 인한 1페이즈 리셋 중일 때는 동작 일시 정지!
+        if (isIntroRunning || isResetting) return;
+
+        // ⭐ [핵심 추가] 방장이 실시간으로 누군가 죽었는지 감시
+        if (PhotonNetwork.IsMasterClient && !isDead)
+        {
+            if (CheckPlayerDeathAndReset()) return; // 누군가 죽어서 리셋시켰다면 Update 조기 종료
+        }
 
         if (activePhase2Sword != null)
         {
@@ -463,6 +473,35 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             hasEnteredAttackRange = false;
             if (anim != null) anim.SetBool("isMoving", false);
         }
+    }
+
+    // ==========================================
+    // ⭐ [신규 추가] 플레이어 사망 감지 로직
+    // ==========================================
+    bool CheckPlayerDeathAndReset()
+    {
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject p in players)
+        {
+            PlayerController pc = p.GetComponent<PlayerController>();
+            // 한 명이라도 죽어있거나 체력이 0 이하인 상태를 포착하면
+            if (pc != null && (pc.isDead || pc.currentHealth <= 0))
+            {
+                Debug.Log($"🚨 플레이어 전멸 감지! 연대 책임으로 보스전이 1페이즈로 강제 초기화됩니다.");
+
+                // 모든 방의 보스에게 "1페이즈로 돌아가라!" 명령 하달
+                Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
+                foreach (Boss2Controller boss in allBosses)
+                {
+                    if (boss.gameObject.activeInHierarchy && !boss.isDead)
+                    {
+                        boss.photonView.RPC("RPC_ResetToPhase1", RpcTarget.All);
+                    }
+                }
+                return true; // 리셋을 진행했으므로 true 반환
+            }
+        }
+        return false;
     }
 
     public Vector3 GetRoomCenter()
@@ -1016,16 +1055,23 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         lastAttackTime = Time.time; lastWaveTime = Time.time; lastLaserBarrageTime = Time.time; lastPhase2SwordTime = Time.time; lastBladeTime = Time.time;
     }
 
+    // ==========================================
+    // ⭐ 1페이즈 리셋(초기화) 로직 
+    // ==========================================
     [PunRPC]
     void RPC_ResetToPhase1()
     {
         if (!gameObject.activeInHierarchy) return;
+
+        // ⭐ 리셋 플래그 켜기 (중복 호출 방지)
+        isResetting = true;
 
         Vector3 explosionPos = GetRoomCenter() + gimmickAttackOffset;
         if (gimmickAttackEffectPrefab != null) { GameObject effect = Instantiate(gimmickAttackEffectPrefab, explosionPos, Quaternion.identity); Destroy(effect, 3f); }
 
         ClearAllPatterns();
 
+        // 1명이라도 죽으면 연대책임이므로 양쪽 방 플레이어 체력 풀피로 다 살리기
         if (gameObject.name.Contains("Room1")) RestoreAllPlayersHealth();
 
         currentHp = maxHp;
@@ -1036,11 +1082,20 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         isGroggy = true;
         if (anim != null) { anim.SetBool("isMoving", false); anim.SetTrigger("doGimmickPrep"); }
+
+        // 잠시 대기했다가 패턴 재개
         yield return new WaitForSeconds(phase2ResetDelay);
-        isGroggy = false; isGimmickRunning = false; isPhase2Started = false;
+
+        isGroggy = false;
+        isGimmickRunning = false;
+        isPhase2Started = false;
+
         SetPlayerMovement(true);
 
         lastAttackTime = Time.time; lastBladeTime = Time.time; lastWaveTime = Time.time; lastLaserBarrageTime = Time.time; lastPhase2SwordTime = Time.time;
+
+        // ⭐ 리셋 플래그 끄기 (다시 사망 감지 가능)
+        isResetting = false;
     }
 
     void TeleportToPlayerAndAttack()
@@ -1298,35 +1353,28 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         isDead = true;
 
-        // 코루틴 멈추기 (공격 패턴 취소)
         StopAllCoroutines();
         isLaserBarraging = false;
         activeLasers.Clear();
 
-        // 피격 판정 없애기
         Collider2D coll = GetComponent<Collider2D>();
         if (coll != null) coll.enabled = false;
 
-        // 사망 애니메이션 실행
         if (anim != null) anim.SetTrigger("doDie");
 
-        // StopAllCoroutines 이후에 소멸 코루틴 시작
         StartCoroutine(DieRoutine());
     }
 
     IEnumerator DieRoutine()
     {
-        // 애니메이션이 재생될 시간 동안 대기
         yield return new WaitForSeconds(deathAnimationDuration);
 
-        // ⭐ 중요: 최종 매니저에게 내가 죽었음을 보고합니다!
         FinalBossEntranceManager finalManager = FindObjectOfType<FinalBossEntranceManager>();
         if (finalManager != null)
         {
-            finalManager.RegisterBossDeath(); // Trigger 대신 Register 호출!
+            finalManager.RegisterBossDeath();
         }
 
-        // 보스 오브젝트 비활성화 (맵에서 사라짐)
         gameObject.SetActive(false);
         Debug.Log($"💀 [{gameObject.name}] 보스2 소멸 및 최종 연출 대기");
     }

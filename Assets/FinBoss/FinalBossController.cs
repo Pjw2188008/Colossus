@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using Photon.Pun;
 using System.Collections;
+using System.Collections.Generic;
 
 public class FinalBossController : MonoBehaviourPun, IPunObservable
 {
@@ -24,6 +25,19 @@ public class FinalBossController : MonoBehaviourPun, IPunObservable
     public bool isPhase1Active = false;
     private bool hasStartedEncounter = false;
 
+    // ==========================================
+    // ⭐ [신규] 리셋 및 부활 시스템 설정
+    // ==========================================
+    [Header("⭐ 플레이어 부활(리셋) 위치")]
+    [Tooltip("전멸 시 플레이어들이 안전하게 부활할 바닥 위 위치(빈 오브젝트)를 넣어주세요.")]
+    public Transform playerRespawnPoint;
+
+    [HideInInspector] public bool isResetting = false;
+    private Vector3 initialBossPosition;
+
+    // ⭐ 부하(Minion)의 초기 위치 기억용
+    private Vector3 initialMinionLocalPos;
+
     private Animator anim;
     private SpriteRenderer sr;
     private Transform targetPlayer;
@@ -39,22 +53,31 @@ public class FinalBossController : MonoBehaviourPun, IPunObservable
     void Start()
     {
         networkPosition = transform.position;
+        initialBossPosition = transform.position;
 
-        // 시작부터 무조건 앉히기
+        // ⭐ 부하의 맨 처음 (의자 옆) 위치를 기억해 둡니다.
+        if (minionObject != null)
+        {
+            initialMinionLocalPos = minionObject.transform.localPosition;
+        }
+
         if (anim != null) anim.SetBool("isSitting", true);
     }
 
     void Update()
     {
+        if (isResetting) return;
+
         if (!PhotonNetwork.IsMasterClient)
         {
             transform.position = Vector3.Lerp(transform.position, networkPosition, Time.deltaTime * 10f);
             return;
         }
 
+        // ⭐ 1. 일단 내 방(보스방)에 플레이어가 들어왔는지부터 먼저 찾습니다.
         FindTargetInMyRoom();
 
-        // 1. 플레이어가 방에 들어오면 즉시 '관전 모드' 시작
+        // ⭐ 2. 플레이어가 방에 들어와서 '보스전이 최초로 시작'되었는지 체크합니다.
         if (!hasStartedEncounter && targetPlayer != null)
         {
             hasStartedEncounter = true;
@@ -62,7 +85,13 @@ public class FinalBossController : MonoBehaviourPun, IPunObservable
             StartCoroutine(SummonSequence());
         }
 
-        // ⭐ [절대 고정 락] 페이즈 1(부하 살아있음) 동안에는 무조건 앉아만 있게 강제합니다!
+        // ⭐ 3. [핵심 버그 픽스] 보스전이 시작된 상태(hasStartedEncounter)일 때만! 사망 검사를 합니다.
+        // 초반에 체력이 0으로 세팅되거나 다른 맵에서 죽었을 때 보스방으로 강제 납치되는 현상을 막아줍니다.
+        if (hasStartedEncounter)
+        {
+            if (CheckPlayerDeathAndReset()) return;
+        }
+
         if (isPhase1Active)
         {
             if (anim != null)
@@ -70,20 +99,127 @@ public class FinalBossController : MonoBehaviourPun, IPunObservable
                 anim.SetBool("isSitting", true);
                 anim.SetBool("isMoving", false);
             }
-            return; // 여기서 코드를 끊어버려서 절대 걷거나 쫓아가지 못하게 막음!
+            return;
         }
 
-        // 3. 부하가 죽고 isPhase1Active가 false가 되면 비로소 일어남
         ExecuteBossAI();
+    }
+
+    bool CheckPlayerDeathAndReset()
+    {
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject p in players)
+        {
+            PlayerController pc = p.GetComponent<PlayerController>();
+            if (pc != null && (pc.isDead || pc.currentHealth <= 0))
+            {
+                Debug.Log($"🚨 [최종 보스전] 플레이어 사망 감지! 연대 책임으로 1페이즈(부하 소환)로 리셋됩니다.");
+
+                FinalBossController[] allFinalBosses = FindObjectsOfType<FinalBossController>();
+                foreach (FinalBossController boss in allFinalBosses)
+                {
+                    if (boss.gameObject.activeInHierarchy)
+                    {
+                        boss.photonView.RPC("RPC_ResetToPhase1", RpcTarget.All);
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [PunRPC]
+    void RPC_ResetToPhase1()
+    {
+        if (!gameObject.activeInHierarchy) return;
+
+        isResetting = true;
+        StopAllCoroutines();
+
+        RestoreAllPlayersHealth();
+
+        transform.position = initialBossPosition;
+        if (anim != null)
+        {
+            anim.SetBool("isMoving", false);
+            anim.SetBool("isSitting", true);
+        }
+
+        // ⭐ 부하를 강제로 끄고, 맨 처음 대기하던 예쁜 위치로 강제 복귀시킵니다.
+        if (minionObject != null)
+        {
+            minionObject.SetActive(false);
+            minionObject.transform.localPosition = initialMinionLocalPos;
+        }
+
+        StartCoroutine(Phase1ResetRoutine());
+    }
+
+    IEnumerator Phase1ResetRoutine()
+    {
+        yield return new WaitForSeconds(2.0f);
+
+        hasStartedEncounter = false;
+        isPhase1Active = false;
+
+        isResetting = false;
+        Debug.Log($"🔄 [최종 보스전] 1페이즈 완벽 리셋 완료! 다시 유저를 기다립니다.");
+    }
+
+    // ==========================================
+    // ⭐ 땅 꺼짐 방지 & 각자 방으로 텔레포트
+    // ==========================================
+    void RestoreAllPlayersHealth()
+    {
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+        foreach (GameObject p in players)
+        {
+            PlayerController pc = p.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                pc.currentHealth = pc.maxHealth;
+
+                // 내 캐릭터일 경우 물리력 초기화 및 위치 조정
+                if (pc.photonView.IsMine)
+                {
+                    if (pc.isDead)
+                    {
+                        pc.ReviveAndTeleport();
+                    }
+
+                    // 1. 낙하 가속도(Velocity) 강제 초기화!
+                    Rigidbody2D rb = p.GetComponent<Rigidbody2D>();
+                    if (rb != null)
+                    {
+                        rb.velocity = Vector2.zero;
+                        rb.angularVelocity = 0f;
+                    }
+
+                    // 2. 사망 시 꺼졌을 수도 있는 콜라이더 강제 활성화
+                    Collider2D col = p.GetComponent<Collider2D>();
+                    if (col != null) col.enabled = true;
+
+                    // 3. 내 캐릭터를 내 방의 보스만 당겨갈 수 있도록 제한!
+                    bool isRoom1Boss = gameObject.name.Contains("Room1");
+                    bool iAmMaster = PhotonNetwork.IsMasterClient;
+
+                    // 방장(P1)은 Room1 보스의 명령만, 게스트(P2)는 Room2 보스의 명령만 듣습니다.
+                    if ((isRoom1Boss && iAmMaster) || (!isRoom1Boss && !iAmMaster))
+                    {
+                        if (playerRespawnPoint != null)
+                        {
+                            p.transform.position = playerRespawnPoint.position;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     IEnumerator SummonSequence()
     {
-        // 지정된 시간(예: 1초) 대기 후
         yield return new WaitForSeconds(waitBeforeSummon);
-
-        // 지팡이 모션조차 빼버렸습니다! 
-        // 그냥 시간 되면 앉은 채로 부하만 화면에 짠! 나타납니다.
         photonView.RPC("RPC_ActivateMinion", RpcTarget.All);
     }
 
@@ -95,7 +231,6 @@ public class FinalBossController : MonoBehaviourPun, IPunObservable
 
     void ExecuteBossAI()
     {
-        // 의자에서 일어나기
         if (anim != null && anim.GetBool("isSitting"))
         {
             anim.SetBool("isSitting", false);

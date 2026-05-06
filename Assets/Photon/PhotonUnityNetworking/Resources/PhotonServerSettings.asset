@@ -182,6 +182,9 @@ MonoBehaviour:
   - SyncSkyDropAttack
   - SyncTowerDamage
   - SyncTowerAnimation
+  - RPC_FinalStatueFail
+  - RPC_FinalStatueSuccess
+  - RPC_StartFinalStatueGimmick
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
