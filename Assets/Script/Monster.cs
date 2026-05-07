@@ -41,6 +41,9 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     private bool isStunned = false;
     private bool isMoving = false;
 
+    // ⭐ 피격 색상 변경 코루틴이 꼬이지 않도록 추적하는 변수 추가
+    private Coroutine hitFlashCoroutine;
+
     [Header("그림자 구속 연출")]
     public GameObject bindChainsVFXPrefab;
     private GameObject currentChainsInstance;
@@ -232,7 +235,11 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         currentHealth -= damage;
 
         if (spriteRenderer != null && gameObject.activeInHierarchy)
-            StartCoroutine(HitFlashRoutine());
+        {
+            // ⭐ 연속 피격 시 색상이 꼬이거나 멈추는 현상 방지! (기존 깜빡임을 끄고 새로 시작)
+            if (hitFlashCoroutine != null) StopCoroutine(hitFlashCoroutine);
+            hitFlashCoroutine = StartCoroutine(HitFlashRoutine());
+        }
 
         if (currentHealth <= 0) Die();
     }
@@ -241,16 +248,21 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     {
         isStunned = true;
         if (rb != null) rb.velocity = new Vector2(0, rb.velocity.y);
+
+        // ⭐ 확실하게 티가 나도록 완전한 빨간색으로 변경
         spriteRenderer.color = Color.red;
 
-        yield return new WaitForSeconds(0.1f);
+        // ⭐ 눈에 잘 띄게 빨간색 유지 시간을 0.2초로 약간 늘림
+        yield return new WaitForSeconds(0.2f);
 
+        // 다시 원래 색상으로 복구 (만약 그림자에 묶인 상태라면 보라색으로 복구)
         if (spriteRenderer != null)
             spriteRenderer.color = isBound ? new Color(0.5f, 0f, 0.8f) : originalColor;
 
-        if (stunDuration > 0.1f) yield return new WaitForSeconds(stunDuration - 0.1f);
+        if (stunDuration > 0.2f) yield return new WaitForSeconds(stunDuration - 0.2f);
 
         isStunned = false;
+        hitFlashCoroutine = null;
     }
 
     public void ApplyBind(float duration, Vector3 exactPos)

@@ -185,6 +185,12 @@ MonoBehaviour:
   - RPC_FinalStatueFail
   - RPC_FinalStatueSuccess
   - RPC_StartFinalStatueGimmick
+  - SyncActivateBox
+  - SyncResetBossRoom
+  - SyncResetBox
+  - SyncWakeUpBoss
+  - SyncPortalAction
+  - SyncForceRevivePlayers
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

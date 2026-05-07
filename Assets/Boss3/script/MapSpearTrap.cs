@@ -54,9 +54,6 @@ public class MapSpearTrap : MonoBehaviourPun
         sr = GetComponent<SpriteRenderer>();
         anim = GetComponent<Animator>();
 
-        // ⭐ [핵심 해결책 1] 유니티 애니메이터 충돌 방지!
-        // 이미지만 2장 번갈아 끼울 거라면(useSimpleSpriteSwap),
-        // 오브젝트에 붙어있는 Animator를 강제로 꺼버려서 이미지가 굳는 현상을 원천 차단합니다.
         if (useSimpleSpriteSwap && anim != null)
         {
             anim.enabled = false;
@@ -67,15 +64,30 @@ public class MapSpearTrap : MonoBehaviourPun
             sr.sprite = idleSprite;
         }
 
-        // ⭐ 시작할 때 맵에 있는 보스(본체)를 찾아 연결합니다.
+        // 시작할 때 맵에 있는 보스(본체)를 찾아 연결합니다.
         mainBoss = FindObjectOfType<BossBehavior>();
     }
 
     void Update()
     {
+        // ⭐ 추가됨: 방장/손님 상관없이 보스가 잠들어 있으면 함정을 숨기고 작동을 일시정지합니다.
+        if (mainBoss != null)
+        {
+            if (mainBoss.isAsleep)
+            {
+                if (sr != null) sr.enabled = false;
+                return; // 보스가 잘 때는 공격 쿨다운도 멈추고 완전히 대기함
+            }
+            else
+            {
+                if (sr != null) sr.enabled = true; // 보스가 깨어나면 다시 보임
+            }
+        }
+
+        // ⭐ 여기서부터 아래는 기존과 동일하게 "방장(MasterClient)만 투사체를 쏘는 계산"을 합니다.
         if (!PhotonNetwork.IsConnected || !PhotonNetwork.IsMasterClient) return;
 
-        // ⭐ 보스가 죽었다면 창 함정도 보스와 함께 파괴(삭제)됩니다!
+        // 보스가 죽었다면 창 함정도 보스와 함께 파괴됩니다.
         if (mainBoss != null && mainBoss.currentHp <= 0)
         {
             PhotonNetwork.Destroy(gameObject);
