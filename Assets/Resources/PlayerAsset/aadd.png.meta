@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 7f258e171238c2f4eafe55df646f2014
+guid: 71d52c23c09b4734bbc69c1361fb8f8b
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 24
+  spritePixelsToUnits: 30
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -93,17 +93,30 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: p1Skill_0
+      name: aadd_1
       rect:
         serializedVersion: 2
-        x: 23
-        y: 5
-        width: 185
-        height: 399
+        x: 31
+        y: 21
+        width: 385
+        height: 486
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -111,20 +124,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: deadeffdf7d20e945b5a2520db4fe130
-      internalID: 373609074
+      spriteID: 0070bbdf2830ffa45bdfbf83f8b70d57
+      internalID: 1321938796
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: p1Skill_1
+      name: aadd_2
       rect:
         serializedVersion: 2
-        x: 217
-        y: 5
-        width: 184
-        height: 399
+        x: 611
+        y: 21
+        width: 374
+        height: 478
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -132,20 +145,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 16171d3949c7e5046a5b584de13f60a8
-      internalID: 65611833
+      spriteID: a530e9e4dc3a61644b8ada8f86746ae9
+      internalID: 1904023891
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: p1Skill_2
+      name: aadd_3
       rect:
         serializedVersion: 2
-        x: 420
-        y: 5
-        width: 184
-        height: 399
+        x: 1082
+        y: 8
+        width: 482
+        height: 488
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -153,50 +166,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: e4aaadba7fe784a45b64ecc22f9fa0a6
-      internalID: -895814614
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: p1Skill_3
-      rect:
-        serializedVersion: 2
-        x: 621
-        y: 5
-        width: 196
-        height: 377
-      alignment: 7
-      pivot: {x: 0.5, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 1c0e618c87c0a5146880895c020e32d2
-      internalID: -1971970837
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: p1Skill_4
-      rect:
-        serializedVersion: 2
-        x: 819
-        y: 5
-        width: 205
-        height: 376
-      alignment: 7
-      pivot: {x: 0.5, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: a9a627933a5792c478883d7c163f7ecb
-      internalID: 858532627
+      spriteID: c86461a004fcd7440bab02f4fd800a5e
+      internalID: 1064431539
       vertices: []
       indices: 
       edges: []
@@ -212,11 +183,10 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      p1Skill_0: 373609074
-      p1Skill_1: 65611833
-      p1Skill_2: -895814614
-      p1Skill_3: -1971970837
-      p1Skill_4: 858532627
+      aadd_0: -317223417
+      aadd_1: 1321938796
+      aadd_2: 1904023891
+      aadd_3: 1064431539
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

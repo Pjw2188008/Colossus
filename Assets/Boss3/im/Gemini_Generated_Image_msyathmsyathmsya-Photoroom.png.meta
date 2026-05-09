@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: cac9838b9ce4048428bad230668af6eb
+guid: 9f1f7ee9ac020a845812f0d16ade8210
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 11
+  spritePixelsToUnits: 450
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -93,89 +93,39 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: p1Dash_0
+      name: Gemini_Generated_Image_msyathmsyathmsya-Photoroom_0
       rect:
         serializedVersion: 2
-        x: 0
-        y: 393
-        width: 124
-        height: 164
-      alignment: 7
-      pivot: {x: 0.5, y: 0}
+        x: 77
+        y: 103
+        width: 1883
+        height: 1711
+      alignment: 0
+      pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 69512c50aaa2ae944888c3ee9304633b
-      internalID: 1818342553
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: p1Dash_1
-      rect:
-        serializedVersion: 2
-        x: 125
-        y: 393
-        width: 124
-        height: 165
-      alignment: 7
-      pivot: {x: 0.5, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: a615f067676b4884babf4d167ba63b28
-      internalID: -180730156
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: p1Dash_2
-      rect:
-        serializedVersion: 2
-        x: 379
-        y: 394
-        width: 129
-        height: 160
-      alignment: 7
-      pivot: {x: 0.5, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: d43f7c7439cc9d84984a60927a0cbbcd
-      internalID: -342720296
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: p1Dash_3
-      rect:
-        serializedVersion: 2
-        x: 250
-        y: 396
-        width: 126
-        height: 160
-      alignment: 7
-      pivot: {x: 0.5, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 17b9eeb59bc4dee4e889a8f5e1240eed
-      internalID: -1855163471
+      spriteID: 3dbc4b98a192978469426923b66939ee
+      internalID: 181807416
       vertices: []
       indices: 
       edges: []
@@ -191,10 +141,7 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      p1Dash_0: 1818342553
-      p1Dash_1: -180730156
-      p1Dash_2: -342720296
-      p1Dash_3: -1855163471
+      Gemini_Generated_Image_msyathmsyathmsya-Photoroom_0: 181807416
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

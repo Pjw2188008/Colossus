@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: bd497db4d22c0074ebc014db3cdeffee
+guid: ae2604a13aa886749a18df9465557423
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -93,17 +93,30 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: p1Attack_0
+      name: pAttack_0
       rect:
         serializedVersion: 2
-        x: 89
-        y: 82
-        width: 921
-        height: 568
+        x: 87
+        y: 74
+        width: 922
+        height: 577
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -111,8 +124,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 6d1bc3b0457454a4c950190664c8195a
-      internalID: -1118933696
+      spriteID: 76d46931becad8e46b9715f39fd19454
+      internalID: 1860832151
       vertices: []
       indices: 
       edges: []
@@ -128,7 +141,7 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      p1Attack_0: -1118933696
+      pAttack_0: 1860832151
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

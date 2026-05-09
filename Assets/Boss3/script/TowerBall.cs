@@ -1,16 +1,30 @@
-using UnityEngine;
+ï»¿using UnityEngine;
 using Photon.Pun;
 using System.Collections;
 
 public class TowerBall : MonoBehaviourPun
 {
-    [Header("ÅõÃ´ °ø ¼³Á¤")]
-    public float flyDuration = 1.2f;    // ³¯¾Æ°¡´Â ½Ã°£
-    public float arcHeight = 4.0f;      // Æ÷¹°¼± ³ôÀÌ
-    public int damage = 15;             // µ¥¹ÌÁö
+    [Header("íˆ¬ì²™ ê¶¤ë„ ì„¤ì •")]
+    public float flyDuration = 1.2f;
+    public float arcHeight = 4.0f;
 
-    [Header("ÀÌÆåÆ®")]
+    [Header("ì‹œí•œí­íƒ„ ì„¤ì •")]
+    [Tooltip("ì˜¤í¬í†µì²˜ëŸ¼ ë•…ì— ë°•í ë•Œ ë†’ì´ ë³´ì • (ì˜ˆ: 0.5)")]
+    public float landingYOffset = 0.5f;
+    [Tooltip("ë•…ì— ë°•íŒ í›„ í„°ì§ˆ ë•Œê¹Œì§€ ê±¸ë¦¬ëŠ” ì‹œê°„ (ì´ˆ)")]
+    public float explosionDelay = 1.5f;
+
+    [Header("ì¥íŒ ì†Œí™˜ ì„¤ì • (ë°”ë‹¥)")]
+    [Tooltip("í„°ì§ˆ ë•Œ ë°”ë‹¥ì— ìƒì„±í•  ë¶ˆì¥íŒ í”„ë¦¬íŒ¹ ì´ë¦„ (Resources í´ë” ì•ˆ)")]
+    public string fireZonePrefabName = "FireZone";
+    [Tooltip("ë¶ˆì¥íŒì´ ë°”ë‹¥ì— ë”± ë§ê²Œ ìœ„ì¹˜ë¥¼ ì¡°ì ˆí•©ë‹ˆë‹¤. (ë³´í†µ 0 ë˜ëŠ” -0.5)")]
+    public float fireZoneYOffset = 0f;
+
+    [Header("ì‹œê° íš¨ê³¼ ì„¤ì • (ê³µì¤‘)")]
+    [Tooltip("í‘ í„°ì§ˆ ë•Œ ìƒì„±ë  í­ë°œ ì´ë¯¸ì§€(í”„ë¦¬íŒ¹)")]
     public GameObject explosionEffectPrefab;
+    [Tooltip("í­ë°œ ì´í™íŠ¸ê°€ ê³µì¤‘ì— ì˜ˆì˜ê²Œ ëœ¨ë„ë¡ ë†’ì´ë¥¼ ì¡°ì ˆí•©ë‹ˆë‹¤. (ì˜ˆ: 1.0)")]
+    public float explosionYOffset = 1.0f;
 
     private Vector3 startPos;
     private Vector3 targetPos;
@@ -18,19 +32,43 @@ public class TowerBall : MonoBehaviourPun
 
     void Start()
     {
-        // ¾îµğ¿¡µµ ´êÁö ¸øÇßÀ» ¶§ 5ÃÊ µÚ °­Á¦ ¼Ò¸ê (¾ÈÀüÀåÄ¡)
-        if (photonView.IsMine) Invoke("RequestDestroy", 5f);
+        // ì¼ì • ì‹œê°„ í›„ ì•ˆì „ ì‚­ì œ (ë²„ê·¸ ë°©ì§€)
+        if (photonView.IsMine) Invoke("RequestDestroy", 10f);
+
+        // ë‚ ì•„ê°€ëŠ” ë„ì¤‘ ë¬¼ë¦¬ì  ì¶©ëŒì´ ì¼ì–´ë‚˜ì§€ ì•Šë„ë¡ ì½œë¼ì´ë”ë¥¼ ë•ë‹ˆë‹¤.
+        Collider2D col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
     }
 
     [PunRPC]
     public void ThrowTo(Vector3 target)
     {
         startPos = transform.position;
-        targetPos = target;
-        StartCoroutine(FlyRoutine());
+
+        Vector3 realGroundPos = target;
+
+        // â­ í•µì‹¬: í”Œë ˆì´ì–´ê°€ ê³µì¤‘ ë°œíŒì— ìˆì–´ë„, ê·¸ ì•„ë˜ì— ìˆëŠ” 'ì§„ì§œ ë°”ë‹¥'ì„ ì°¾ì•„ëƒ…ë‹ˆë‹¤!
+        // ëª©í‘œ Xì¢Œí‘œì—ì„œ ì‚´ì§ ìœ„(target.y + 5f)ë¶€í„° ì•„ë˜(Vector2.down)ë¡œ ì­‰ íƒìƒ‰í•©ë‹ˆë‹¤.
+        RaycastHit2D[] hits = Physics2D.RaycastAll(new Vector2(target.x, target.y + 5f), Vector2.down, 50f);
+
+        foreach (var hit in hits)
+        {
+            // ë¶€ë”ªíŒ ë¬¼ì²´ì˜ íƒœê·¸ê°€ "Ground" ì´ê±°ë‚˜ "bossGround" ì¼ ê²½ìš°
+            if (hit.collider != null && (hit.collider.CompareTag("Ground") || hit.collider.CompareTag("bossGround")))
+            {
+                realGroundPos = hit.point; // ê·¸ ìœ„ì¹˜ë¥¼ ì§„ì§œ ë°”ë‹¥(ìµœì¢… ëª©ì ì§€)ìœ¼ë¡œ í™•ì •!
+                break;
+            }
+        }
+
+        // ì°¾ì•„ë‚¸ ì§„ì§œ ë°”ë‹¥ ìœ„ì¹˜ì— ë†’ì´ ë³´ì •ì¹˜ë¥¼ ë”í•´ ìµœì¢… íƒ€ê²Ÿ ì„¤ì •
+        targetPos = realGroundPos;
+        targetPos.y += landingYOffset;
+
+        StartCoroutine(FlyAndExplodeRoutine());
     }
 
-    private IEnumerator FlyRoutine()
+    private IEnumerator FlyAndExplodeRoutine()
     {
         float elapsedTime = 0f;
 
@@ -38,62 +76,67 @@ public class TowerBall : MonoBehaviourPun
         {
             float t = elapsedTime / flyDuration;
 
-            // X, Z´Â ¸ñÇ¥¸¦ ÇâÇØ Á÷¼± ÀÌµ¿
             Vector3 currentPos = Vector3.Lerp(startPos, targetPos, t);
 
-            // YÃà Æ÷¹°¼± °è»ê (°¡¿îµ¥¼­ °¡Àå ³ôÀÌ ¿Ã¶ó°¨)
             float arc = arcHeight * 4 * (t - t * t);
             currentPos.y += arc;
 
             transform.position = currentPos;
 
-            // °øÀÌ ±¼·¯°¡¸ç È¸ÀüÇÏ´Â ¿¬Ãâ
             transform.Rotate(0, 0, 360f * Time.deltaTime * 2f);
 
             elapsedTime += Time.deltaTime;
             yield return null;
         }
 
+        // ë°”ë‹¥ì— ì•ˆì°©
         transform.position = targetPos;
+        transform.rotation = Quaternion.identity;
 
-        HitAndDestroy(); // ¸ñÀûÁö ¹Ù´Ú¿¡ ´êÀ¸¸é Æø¹ß!
-    }
+        float timer = 0f;
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
 
-    void OnTriggerEnter2D(Collider2D col)
-    {
-        if (!photonView.IsMine || isDestroyed) return;
-        if (col.isTrigger) return; // Åõ¸íÇÑ ½ºÅ³ ¹üÀ§ ¹«½Ã
-        if (col.CompareTag("Boss") || col.gameObject.layer == LayerMask.NameToLayer("Boss")) return; // º¸½º ÆÀÅ³ ¹æÁö
-
-        // 1. ÇÃ·¹ÀÌ¾î Á÷°İ
-        if (col.CompareTag("Player"))
+        // 1.5ì´ˆ ë™ì•ˆ ê¹œë¹¡ê±°ë¦¬ë©° ëŒ€ê¸°
+        while (timer < explosionDelay)
         {
-            PlayerController pc = col.GetComponent<PlayerController>();
-            if (pc == null) pc = col.GetComponentInParent<PlayerController>();
-
-            if (pc != null && !pc.isDead)
+            if (sr != null)
             {
-                pc.TakeDamage(damage);
-                HitAndDestroy();
+                sr.color = Color.Lerp(Color.white, Color.red, Mathf.PingPong(timer * 5f, 1f));
             }
+
+            timer += Time.deltaTime;
+            yield return null;
         }
-        // 2. ¹Ù´Ú, º® µî ±¸Á¶¹°¿¡ ¸ÕÀú ¸ÂÀ¸¸é Æø¹ß
-        else if (col.CompareTag("bossGround") || col.CompareTag("Ground") || col.CompareTag("OneWay") || col.gameObject.layer == LayerMask.NameToLayer("Wall"))
-        {
-            HitAndDestroy();
-        }
+
+        Explode();
     }
 
-    private void HitAndDestroy()
+    private void Explode()
     {
         if (isDestroyed) return;
         isDestroyed = true;
 
-        if (explosionEffectPrefab != null)
+        if (PhotonNetwork.IsMasterClient)
         {
-            PhotonNetwork.Instantiate(explosionEffectPrefab.name, transform.position, Quaternion.identity);
+            // 1. ë°”ë‹¥ì— 'ë¶ˆì¥íŒ' ì†Œí™˜ (ë°ë¯¸ì§€ìš©)
+            if (!string.IsNullOrEmpty(fireZonePrefabName))
+            {
+                Vector3 firePos = transform.position;
+                firePos.y += fireZoneYOffset;
+                PhotonNetwork.Instantiate(fireZonePrefabName, firePos, Quaternion.identity);
+            }
+
+            // 2. ê³µì¤‘ì— 'í­ë°œ ì´í™íŠ¸' ì†Œí™˜ (ì‹œê° íš¨ê³¼ìš©)
+            if (explosionEffectPrefab != null)
+            {
+                Vector3 explosionPos = transform.position;
+                explosionPos.y += explosionYOffset;
+                PhotonNetwork.Instantiate(explosionEffectPrefab.name, explosionPos, Quaternion.identity);
+            }
+
+            // 3. í­íƒ„(ê³µ) ì—­í•  ì¢…ë£Œ ë° ì‚­ì œ
+            RequestDestroy();
         }
-        RequestDestroy();
     }
 
     private void RequestDestroy()

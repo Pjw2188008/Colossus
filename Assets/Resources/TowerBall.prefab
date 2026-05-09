@@ -75,7 +75,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: -1
   m_Sprite: {fileID: 470889745, guid: b66dc3296088f0b448fa7f6c3b2d25ee, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -101,8 +101,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   flyDuration: 1.2
   arcHeight: 4
-  damage: 15
-  explosionEffectPrefab: {fileID: 0}
+  landingYOffset: 0.2
+  explosionDelay: 1.5
+  fireZonePrefabName: FireZone
+  fireZoneYOffset: 0
+  explosionEffectPrefab: {fileID: 8551427868951765895, guid: ff48317004df21a45999d4b695a314d0, type: 3}
+  explosionYOffset: -0.3
 --- !u!114 &-8466060932439585402
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 6bbf856ad94e60b47a6de031d76de946
+guid: 65061b0aaa3bd98489d6959938340b2e
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 13
+  spritePixelsToUnits: 30
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -93,17 +93,30 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: p2Run_0
+      name: asdasdasd_0
       rect:
         serializedVersion: 2
-        x: 2
-        y: 400
-        width: 129
-        height: 208
+        x: 10
+        y: 23
+        width: 402
+        height: 476
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -111,20 +124,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: d669f044f1986d34fbc214749d65f7cb
-      internalID: 1853311860
+      spriteID: 62da0bd832e696d46bf69779cf494981
+      internalID: -1928708945
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: p2Run_1
+      name: asdasdasd_1
       rect:
         serializedVersion: 2
-        x: 138
-        y: 400
-        width: 122
-        height: 211
+        x: 1265
+        y: 498
+        width: 5
+        height: 4
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -132,20 +145,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 5a910384b1d412d49923f7023608af33
-      internalID: 223282380
+      spriteID: e82f181be37bab74389a820947308b87
+      internalID: 1843113755
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: p2Run_2
+      name: asdasdasd_3
       rect:
         serializedVersion: 2
-        x: 269
-        y: 400
-        width: 122
-        height: 208
+        x: 606
+        y: 23
+        width: 370
+        height: 474
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -153,20 +166,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 78a05fdb919a6f34087ba1e4bebbd944
-      internalID: -54784263
+      spriteID: 574784046b2a14c459627e719364d4ae
+      internalID: -1061396337
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: p2Run_3
+      name: asdasdasd_4
       rect:
         serializedVersion: 2
-        x: 392
-        y: 404
-        width: 130
-        height: 204
+        x: 1078
+        y: 15
+        width: 478
+        height: 481
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -174,20 +187,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: cbc83fd5d9769df42a7a3311c12384de
-      internalID: 571641455
+      spriteID: a0fe343badb2c4b4581579a9b7c8b829
+      internalID: -557582302
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: p2Run_4
+      name: asdasdasd_5
       rect:
         serializedVersion: 2
-        x: 527
-        y: 400
-        width: 130
-        height: 208
+        x: 1554
+        y: 179
+        width: 9
+        height: 11
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -195,8 +208,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 7a0c67f5eb66a014c9dcc7be6ac237c0
-      internalID: -1864986145
+      spriteID: 1ae588b8710dec348968db12b45d38d7
+      internalID: 875380393
       vertices: []
       indices: 
       edges: []
@@ -212,11 +225,12 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      p2Run_0: 1853311860
-      p2Run_1: 223282380
-      p2Run_2: -54784263
-      p2Run_3: 571641455
-      p2Run_4: -1864986145
+      asdasdasd_0: -1928708945
+      asdasdasd_1: 1843113755
+      asdasdasd_2: 1065640932
+      asdasdasd_3: -1061396337
+      asdasdasd_4: -557582302
+      asdasdasd_5: 875380393
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

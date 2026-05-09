@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: ae2604a13aa886749a18df9465557423
+guid: 215621cf4134208429b6f86b7184104a
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 40
+  spritePixelsToUnits: 13
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -93,17 +93,30 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: pAttack_0
+      name: Prun1_0
       rect:
         serializedVersion: 2
-        x: 87
-        y: 74
-        width: 922
-        height: 577
+        x: 2
+        y: 401
+        width: 131
+        height: 206
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -111,8 +124,92 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 76d46931becad8e46b9715f39fd19454
-      internalID: 1860832151
+      spriteID: eecc1b086cf24ad41afc167ff7400562
+      internalID: 1094100610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Prun1_1
+      rect:
+        serializedVersion: 2
+        x: 135
+        y: 399
+        width: 126
+        height: 208
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 863b9a624d9a8d44990bd0381bc7c7dd
+      internalID: 1460234176
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Prun1_2
+      rect:
+        serializedVersion: 2
+        x: 265
+        y: 400
+        width: 125
+        height: 206
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b9ac7c3a16dc7854b976ad51078ad525
+      internalID: 258400617
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Prun1_3
+      rect:
+        serializedVersion: 2
+        x: 393
+        y: 403
+        width: 128
+        height: 203
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3d070c62f32340c4c8eeb59f4ac26bd2
+      internalID: 729072688
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Prun1_4
+      rect:
+        serializedVersion: 2
+        x: 525
+        y: 400
+        width: 131
+        height: 206
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d679b1548678f2e4ab10ebe3c577062a
+      internalID: 456416823
       vertices: []
       indices: 
       edges: []
@@ -128,7 +225,11 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      pAttack_0: 1860832151
+      Prun1_0: 1094100610
+      Prun1_1: 1460234176
+      Prun1_2: 258400617
+      Prun1_3: 729072688
+      Prun1_4: 456416823
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

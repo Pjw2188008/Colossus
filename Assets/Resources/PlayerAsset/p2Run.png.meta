@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: f9ca0a79a452f174ab0bce67ec2c2061
+guid: 6bbf856ad94e60b47a6de031d76de946
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -48,7 +48,7 @@ TextureImporter:
   spriteMeshType: 1
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 32
+  spritePixelsToUnits: 13
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
@@ -93,17 +93,30 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ASDSAFDSS_0
+      name: p2Run_0
       rect:
         serializedVersion: 2
-        x: 31
-        y: 7
-        width: 487
-        height: 574
+        x: 2
+        y: 400
+        width: 129
+        height: 208
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -111,20 +124,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 7c56f898deb71ce46a2fef752bebdd6e
-      internalID: 1494831306
+      spriteID: d669f044f1986d34fbc214749d65f7cb
+      internalID: 1853311860
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ASDSAFDSS_1
+      name: p2Run_1
       rect:
         serializedVersion: 2
-        x: 575
-        y: 11
-        width: 508
-        height: 569
+        x: 138
+        y: 400
+        width: 122
+        height: 211
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -132,20 +145,20 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 2cf2e6c0372284d408d8761270b05273
-      internalID: -1487320554
+      spriteID: 5a910384b1d412d49923f7023608af33
+      internalID: 223282380
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ASDSAFDSS_2
+      name: p2Run_2
       rect:
         serializedVersion: 2
-        x: 1136
-        y: 11
-        width: 464
-        height: 569
+        x: 269
+        y: 400
+        width: 122
+        height: 208
       alignment: 7
       pivot: {x: 0.5, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -153,8 +166,50 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: fa4e98706ebaaa64bab34a92ac87d53e
-      internalID: 1731390248
+      spriteID: 78a05fdb919a6f34087ba1e4bebbd944
+      internalID: -54784263
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p2Run_3
+      rect:
+        serializedVersion: 2
+        x: 392
+        y: 404
+        width: 130
+        height: 204
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cbc83fd5d9769df42a7a3311c12384de
+      internalID: 571641455
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p2Run_4
+      rect:
+        serializedVersion: 2
+        x: 527
+        y: 400
+        width: 130
+        height: 208
+      alignment: 7
+      pivot: {x: 0.5, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a0c67f5eb66a014c9dcc7be6ac237c0
+      internalID: -1864986145
       vertices: []
       indices: 
       edges: []
@@ -170,9 +225,11 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     nameFileIdTable:
-      ASDSAFDSS_0: 1494831306
-      ASDSAFDSS_1: -1487320554
-      ASDSAFDSS_2: 1731390248
+      p2Run_0: 1853311860
+      p2Run_1: 223282380
+      p2Run_2: -54784263
+      p2Run_3: 571641455
+      p2Run_4: -1864986145
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
