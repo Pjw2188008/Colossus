@@ -3787,7 +3787,7 @@ Transform:
   m_GameObject: {fileID: 318647019}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4.15, y: -7.24, z: 0}
+  m_LocalPosition: {x: -9.2, y: -7.24, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -16605,7 +16605,7 @@ Transform:
   m_GameObject: {fileID: 1288329550}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -136.27328, y: -20.9, z: 0.18365969}
+  m_LocalPosition: {x: -17.72, y: 38.27, z: 0.18365969}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -21396,13 +21396,16 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1568735604}
+  - component: {fileID: 1568735606}
+  - component: {fileID: 1568735605}
+  - component: {fileID: 1568735607}
   m_Layer: 0
-  m_Name: BossRespawnPoint
+  m_Name: Boss3RespawnPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1568735604
 Transform:
   m_ObjectHideFlags: 0
@@ -21412,12 +21415,93 @@ Transform:
   m_GameObject: {fileID: 1568735603}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -6.28, y: -6.6, z: 0}
+  m_LocalPosition: {x: -6.25, y: -7.38, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2137962389}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!61 &1568735605
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1568735603}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_UsedByComposite: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  serializedVersion: 2
+  m_Size: {x: 4.26, y: 1.36}
+  m_EdgeRadius: 0
+--- !u!114 &1568735606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1568735603}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbc4beeb31a6c924299723a49f40c3ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  checkpointName: Boss3RespawnPoint
+  spawnPoint: {fileID: 1568735604}
+--- !u!114 &1568735607
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1568735603}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa584fbee541324448dd18d8409c7a41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  ObservedComponentsFoldoutOpen: 1
+  Group: 0
+  prefixField: -1
+  Synchronization: 3
+  OwnershipTransfer: 0
+  observableSearch: 2
+  ObservedComponents: []
+  sceneViewId: 63
+  InstantiationId: 0
+  isRuntimeInstantiated: 0
 --- !u!1 &1576884866
 GameObject:
   m_ObjectHideFlags: 0
@@ -26209,7 +26293,7 @@ BoxCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 1
-  m_Offset: {x: 29.158401, y: 40.764893}
+  m_Offset: {x: 29.158401, y: 43.6}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0, y: 0}
@@ -26220,7 +26304,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 301.545, y: 103.16708}
+  m_Size: {x: 315.3, y: 184.5}
   m_EdgeRadius: 0
 --- !u!66 &1920914246
 CompositeCollider2D:
@@ -26261,20 +26345,20 @@ CompositeCollider2D:
   m_ColliderPaths:
   - m_Collider: {fileID: 1920914245}
     m_ColliderPaths:
-    - - X: 1799309056
-        Y: 923484352
-      - X: -1216141056
-        Y: 923484352
-      - X: -1216141056
-        Y: -108186496
-      - X: 1799309056
-        Y: -108186496
+    - - X: 1868083968
+        Y: 1358500096
+      - X: -1284915968
+        Y: 1358500096
+      - X: -1284915968
+        Y: -486500000
+      - X: 1868083968
+        Y: -486500000
   m_CompositePaths:
     m_Paths:
-    - - {x: 179.93088, y: -10.818649}
-      - {x: 179.93088, y: 92.348434}
-      - {x: -121.614105, y: 92.348404}
-      - {x: -121.61408, y: -10.818649}
+    - - {x: 186.80838, y: -48.65}
+      - {x: 186.80838, y: 135.85}
+      - {x: -128.4916, y: 135.84999}
+      - {x: -128.49158, y: -48.65}
   m_VertexDistance: 0.0005
   m_OffsetDistance: 0.00005
   m_UseDelaunayMesh: 0
@@ -28538,7 +28622,7 @@ Transform:
   m_GameObject: {fileID: 2137962388}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 148.37392, y: 28, z: -0.18365969}
+  m_LocalPosition: {x: 22.1, y: -31.5, z: -0.18365969}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

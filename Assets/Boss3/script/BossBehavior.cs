@@ -85,6 +85,10 @@ public class BossBehavior : MonoBehaviourPun
     public float sphereDropCooldown = 10.0f;
     private float sphereDropTimer = 0f;
 
+    [Header("체크포인트 시스템")]
+    [Tooltip("이 보스방의 체크포인트 오브젝트 이름")]
+    public string targetCheckpointName = "Boss3RespawnPoint";
+
     private enum BossState { Idle, Patrol, Attack, Dead, Hidden, Asleep }
     private BossState currentState = BossState.Asleep;
 
@@ -146,14 +150,10 @@ public class BossBehavior : MonoBehaviourPun
 
     void Update()
     {
-        // ⭐ 1. 방장(MasterClient)이 아니면 연산하지 않음 (가장 먼저 체크)
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
-        // ⭐ 2. 보스가 아예 시작 전(잠듦)이거나 죽은 상태면 플레이어 사망 여부 무시
         if (currentState == BossState.Asleep || currentState == BossState.Dead) return;
 
-        // ⭐ 3. 플레이어 사망 체크! 
-        // (가장 중요: 보스가 투명 상태(Hidden)로 몬스터를 소환했거나, 기절(isBound)해 있어도 무조건 최우선으로 체크해야 함!)
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         bool anyPlayerDeadInRoom = false;
 
@@ -169,7 +169,39 @@ public class BossBehavior : MonoBehaviourPun
         if (anyPlayerDeadInRoom && !isWaitingForRevive)
         {
             isWaitingForRevive = true;
-            photonView.RPC("SyncResetBossRoom", RpcTarget.All);
+
+            Vector3 finalCheckpointPos = startPos;
+            GameObject cpObj = GameObject.Find(targetCheckpointName);
+
+            if (cpObj == null)
+            {
+                Transform[] allTransforms = Resources.FindObjectsOfTypeAll<Transform>();
+                foreach (Transform t in allTransforms)
+                {
+                    if (t.name == targetCheckpointName && t.gameObject.scene.isLoaded)
+                    {
+                        cpObj = t.gameObject;
+                        break;
+                    }
+                }
+            }
+
+            if (cpObj != null)
+            {
+                BossCheckpoint cpScript = cpObj.GetComponent<BossCheckpoint>();
+                finalCheckpointPos = (cpScript != null && cpScript.spawnPoint != null) ?
+                                cpScript.spawnPoint.position : cpObj.transform.position;
+            }
+            else
+            {
+                BossPortal portal = FindObjectOfType<BossPortal>();
+                if (portal != null && portal.bossRespawnPointObject != null)
+                {
+                    finalCheckpointPos = portal.bossRespawnPointObject.transform.position;
+                }
+            }
+
+            photonView.RPC("SyncResetBossRoomWithPos", RpcTarget.All, finalCheckpointPos);
             return;
         }
         else if (!anyPlayerDeadInRoom && isWaitingForRevive)
@@ -179,8 +211,6 @@ public class BossBehavior : MonoBehaviourPun
 
         if (isWaitingForRevive) return;
 
-        // ⭐ 4. 보스의 행동 정지 상태 체크 
-        // (플레이어 사망 체크가 끝난 '이후'에 확인해야 버그가 걸리지 않습니다.)
         if (currentState == BossState.Hidden || isBound) return;
 
         if (currentState == BossState.Attack)
@@ -285,13 +315,11 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
-    // ⭐ 단 0.1초도 기다리지 않고 즉시 보스 초기화 + 모든 캐릭터 즉시 부활 처리
     [PunRPC]
-    private void SyncResetBossRoom()
+    private void SyncResetBossRoomWithPos(Vector3 checkpointPos)
     {
         Debug.Log("🔄 [보스방 리셋] 플레이어 사망! 즉시 보스방 초기화 및 전원 부활을 진행합니다.");
 
-        // === 1. 보스 리셋 ===
         StopAllCoroutines();
         hitFlashCoroutine = null;
 
@@ -334,6 +362,33 @@ public class BossBehavior : MonoBehaviourPun
             {
                 if (b != null && b.photonView.IsMine) PhotonNetwork.Destroy(b.gameObject);
             }
+
+            BossFireball[] fireballs = FindObjectsOfType<BossFireball>();
+            foreach (var f in fireballs) { if (f != null && f.photonView.IsMine) PhotonNetwork.Destroy(f.gameObject); }
+
+            BossSpear[] spears = FindObjectsOfType<BossSpear>();
+            foreach (var s in spears) { if (s != null && s.photonView.IsMine) PhotonNetwork.Destroy(s.gameObject); }
+
+            MagicArrow[] arrows = FindObjectsOfType<MagicArrow>();
+            foreach (var a in arrows) { if (a != null && a.photonView.IsMine) PhotonNetwork.Destroy(a.gameObject); }
+
+            FallingSphere[] spheres = FindObjectsOfType<FallingSphere>();
+            foreach (var s in spheres) { if (s != null && s.photonView.IsMine) PhotonNetwork.Destroy(s.gameObject); }
+
+            TowerBall[] towerBalls = FindObjectsOfType<TowerBall>();
+            foreach (var tb in towerBalls) { if (tb != null && tb.photonView.IsMine) PhotonNetwork.Destroy(tb.gameObject); }
+
+            MonoBehaviourPun[] allPuns = FindObjectsOfType<MonoBehaviourPun>();
+            foreach (var p in allPuns)
+            {
+                if (p != null && p.photonView.IsMine)
+                {
+                    if (p.gameObject.name.Contains("FireZone") || p.gameObject.name.Contains("BombExplosion"))
+                    {
+                        PhotonNetwork.Destroy(p.gameObject);
+                    }
+                }
+            }
         }
 
         isAsleep = true;
@@ -346,37 +401,22 @@ public class BossBehavior : MonoBehaviourPun
             starterBox.photonView.RPC("SyncResetBox", RpcTarget.All);
         }
 
-        // === 2. 플레이어 전원 즉시 부활 ===
-        Vector3 respawnPos = startPos;
-
-        BossPortal portal = FindObjectOfType<BossPortal>();
-        if (portal != null && portal.bossRespawnPointObject != null)
-        {
-            respawnPos = portal.bossRespawnPointObject.transform.position;
-        }
-        else
-        {
-            GameObject rp = GameObject.Find("BossRespawnPoint");
-            if (rp != null) respawnPos = rp.transform.position;
-        }
-
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
 
         foreach (PlayerController pc in allPlayers)
         {
             if (pc != null)
             {
-                // ⭐ 핵심: 내 캐릭터/남의 캐릭터 가리지 않고 "모든 클라이언트"에서 상태를 즉시 '생존'으로 바꿉니다!
-                // (내 것만 바꾸면 다른 사람 화면에선 여전히 죽은 걸로 인식해 3초를 기다리게 되는 원인이었습니다)
+                bool wasDead = pc.isDead;
+
                 pc.isDead = false;
                 pc.currentHealth = pc.maxHealth;
 
-                // 시각/물리 엔진 즉시 복구 (전원 공통)
                 SpriteRenderer sr = pc.GetComponent<SpriteRenderer>();
                 if (sr != null)
                 {
                     sr.enabled = true;
-                    sr.color = Color.white; // ⭐ 추가됨: 피격 효과 도중 멈춰서 투명해진 캐릭터의 색상을 완전히(불투명하게) 복구합니다!
+                    if (wasDead) sr.color = Color.white;
                 }
 
                 Collider2D col = pc.GetComponent<Collider2D>();
@@ -389,11 +429,31 @@ public class BossBehavior : MonoBehaviourPun
                     rb.velocity = Vector2.zero;
                 }
 
-                // ⭐ 실제 위치 이동(순간이동)과 플레이어 자체 타이머 정지는 '내 캐릭터'만 실행 (네트워크 충돌 방지)
+                if (wasDead)
+                {
+                    Animator pAnim = pc.GetComponent<Animator>();
+                    if (pAnim == null) pAnim = pc.GetComponentInChildren<Animator>();
+                    if (pAnim != null)
+                    {
+                        pAnim.Rebind();
+                        pAnim.Update(0f);
+                    }
+                }
+
                 if (pc.photonView.IsMine)
                 {
-                    pc.StopAllCoroutines();
-                    pc.transform.position = respawnPos;
+                    if (wasDead) pc.StopAllCoroutines();
+
+                    // ⭐ 방장 튕김(Snapback) 물리 버그 완벽 해결 구간!
+                    // 물리 엔진에게 "과거 위치 지워버리고 이 위치로 확정해라" 라고 명시합니다.
+                    if (rb != null)
+                    {
+                        rb.velocity = Vector2.zero;
+                        rb.position = checkpointPos; // 물리적인 위치 강제 세팅
+                    }
+
+                    // 껍데기 위치 세팅
+                    pc.transform.position = checkpointPos;
                 }
             }
         }
@@ -783,50 +843,42 @@ public class BossBehavior : MonoBehaviourPun
     {
         if (currentState == BossState.Dead || currentState == BossState.Hidden || currentState == BossState.Asleep) return;
 
-        // ⭐ 피격 번쩍임 효과는 체력 잠금 여부와 상관없이 무조건 발생시킵니다.
         if (gameObject.activeInHierarchy)
         {
             if (hitFlashCoroutine != null) StopCoroutine(hitFlashCoroutine);
             hitFlashCoroutine = StartCoroutine(HitFlashRoutine());
         }
 
-        // 각 페이즈의 기준 체력을 계산합니다.
         int phase1Threshold = Mathf.RoundToInt(maxHp * 0.7f);
         int phase2Threshold = Mathf.RoundToInt(maxHp * 0.3f);
-
-        // 데미지를 입었을 때의 '예상 체력'을 미리 계산해봅니다.
         int predictedHp = currentHp - damage;
 
-        // ⭐ 1. 70% 페이즈 방어선 (한 번에 너무 많은 데미지가 들어와도 70%에서 딱 멈춤)
         if (!hasSpawnedMonsters && predictedHp <= phase1Threshold)
         {
-            currentHp = phase1Threshold; // 체력을 70%로 고정
+            currentHp = phase1Threshold;
             hasSpawnedMonsters = true;
 
             if (PhotonNetwork.IsMasterClient)
             {
                 photonView.RPC("SyncHideAndSpawn", RpcTarget.All, false);
             }
-            return; // ⚠️ 초과된 데미지를 무시하고 여기서 함수를 종료합니다!
+            return;
         }
 
-        // ⭐ 2. 30% 페이즈 방어선 (마찬가지로 30%에서 딱 멈춤)
         if (hasSpawnedMonsters && !hasSpawnedMonsters30 && predictedHp <= phase2Threshold)
         {
-            currentHp = phase2Threshold; // 체력을 30%로 고정
+            currentHp = phase2Threshold;
             hasSpawnedMonsters30 = true;
 
             if (PhotonNetwork.IsMasterClient)
             {
                 photonView.RPC("SyncHideAndSpawn", RpcTarget.All, true);
             }
-            return; // ⚠️ 초과된 데미지를 무시하고 여기서 함수를 종료합니다!
+            return;
         }
 
-        // 위 조건에 걸리지 않는 평범한 구간이라면 원래대로 데미지를 모두 깎습니다.
         currentHp = predictedHp;
 
-        // 체력이 0 이하가 되면 사망
         if (currentHp <= 0)
         {
             Die();
@@ -957,7 +1009,6 @@ public class BossBehavior : MonoBehaviourPun
             yield return new WaitForSeconds(0.1f);
         }
 
-        // ⭐ 변경된 부분: 20초 강제 부활 타이머를 없애고 몬스터가 0마리가 될 때까지 영원히 기다립니다.
         while (true)
         {
             int aliveCount = 0;
@@ -966,10 +1017,7 @@ public class BossBehavior : MonoBehaviourPun
                 if (mob != null) aliveCount++;
             }
 
-            // 몬스터가 모두 죽어야만 루프를 탈출해서 보스가 나타남
             if (aliveCount == 0) break;
-
-            // 기존에 있던 20초 강제 종료(emergencyTimer > 20.0f) 코드는 삭제되었습니다.
             yield return new WaitForSeconds(0.5f);
         }
 
