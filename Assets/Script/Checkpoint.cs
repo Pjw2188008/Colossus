@@ -17,7 +17,7 @@ public class Checkpoint : MonoBehaviour
             {
                 // 내 캐릭터일 때만 부활 위치를 현재 체크포인트 위치로 저장합니다.
                 player.SetCheckpoint(transform.position);
-                Debug.Log("✅ [내 캐릭터] 체크포인트 저장 완료!");
+                Debug.Log("✅ [내 캐릭터] 체크포인트 저장 완료! 범인 오브젝트 이름: " + this.gameObject.name);
             }
         }
     }

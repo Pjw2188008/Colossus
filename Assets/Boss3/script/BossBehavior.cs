@@ -152,66 +152,38 @@ public class BossBehavior : MonoBehaviourPun
     {
         if (PhotonNetwork.IsConnected && !PhotonNetwork.IsMasterClient) return;
 
-        if (currentState == BossState.Asleep || currentState == BossState.Dead) return;
-
-        PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
-        bool anyPlayerDeadInRoom = false;
-
-        foreach (PlayerController pc in allPlayers)
+        if (currentState != BossState.Asleep && currentState != BossState.Dead)
         {
-            if (pc != null && pc.isDead && IsPosInRoom(pc.transform.position))
+            PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
+            bool anyPlayerDeadInRoom = false;
+
+            foreach (PlayerController pc in allPlayers)
             {
-                anyPlayerDeadInRoom = true;
-                break;
-            }
-        }
-
-        if (anyPlayerDeadInRoom && !isWaitingForRevive)
-        {
-            isWaitingForRevive = true;
-
-            Vector3 finalCheckpointPos = startPos;
-            GameObject cpObj = GameObject.Find(targetCheckpointName);
-
-            if (cpObj == null)
-            {
-                Transform[] allTransforms = Resources.FindObjectsOfTypeAll<Transform>();
-                foreach (Transform t in allTransforms)
+                if (pc != null && (pc.isDead || pc.currentHealth <= 0))
                 {
-                    if (t.name == targetCheckpointName && t.gameObject.scene.isLoaded)
-                    {
-                        cpObj = t.gameObject;
-                        break;
-                    }
+                    anyPlayerDeadInRoom = true;
+                    break;
                 }
             }
 
-            if (cpObj != null)
+            if (anyPlayerDeadInRoom && !isWaitingForRevive)
             {
-                BossCheckpoint cpScript = cpObj.GetComponent<BossCheckpoint>();
-                finalCheckpointPos = (cpScript != null && cpScript.spawnPoint != null) ?
-                                cpScript.spawnPoint.position : cpObj.transform.position;
-            }
-            else
-            {
-                BossPortal portal = FindObjectOfType<BossPortal>();
-                if (portal != null && portal.bossRespawnPointObject != null)
-                {
-                    finalCheckpointPos = portal.bossRespawnPointObject.transform.position;
-                }
-            }
+                isWaitingForRevive = true;
 
-            photonView.RPC("SyncResetBossRoomWithPos", RpcTarget.All, finalCheckpointPos);
-            return;
-        }
-        else if (!anyPlayerDeadInRoom && isWaitingForRevive)
-        {
-            isWaitingForRevive = false;
+                Vector3 exactRespawnPos = GetCheckpointPosition();
+                photonView.RPC("SyncResetBossRoom", RpcTarget.All, exactRespawnPos);
+
+                return;
+            }
+            else if (!anyPlayerDeadInRoom && isWaitingForRevive)
+            {
+                isWaitingForRevive = false;
+            }
         }
 
         if (isWaitingForRevive) return;
 
-        if (currentState == BossState.Hidden || isBound) return;
+        if (currentState == BossState.Asleep || currentState == BossState.Dead || currentState == BossState.Hidden || isBound) return;
 
         if (currentState == BossState.Attack)
         {
@@ -277,6 +249,54 @@ public class BossBehavior : MonoBehaviourPun
         else if (currentState == BossState.Idle) UpdateIdle(targetPlayer);
     }
 
+    private bool IsPosInDeathZone(Vector3 pos)
+    {
+        if (roomCenter == null) return true;
+        float halfWidth = (roomSize.x / 2f) + 10f;
+        float halfHeight = (roomSize.y / 2f) + 10f;
+
+        if (pos.x < roomCenter.position.x - halfWidth || pos.x > roomCenter.position.x + halfWidth) return false;
+        if (pos.y < roomCenter.position.y - halfHeight || pos.y > roomCenter.position.y + halfHeight) return false;
+
+        return true;
+    }
+
+    private Vector3 GetCheckpointPosition()
+    {
+        Vector3 pos = startPos;
+        GameObject cpObj = GameObject.Find(targetCheckpointName);
+
+        if (cpObj == null)
+        {
+            BossCheckpoint[] allCheckpoints = Resources.FindObjectsOfTypeAll<BossCheckpoint>();
+            foreach (BossCheckpoint cp in allCheckpoints)
+            {
+                if (cp.gameObject.name == targetCheckpointName && cp.gameObject.scene.isLoaded)
+                {
+                    cpObj = cp.gameObject;
+                    break;
+                }
+            }
+        }
+
+        if (cpObj != null)
+        {
+            BossCheckpoint cpScript = cpObj.GetComponent<BossCheckpoint>();
+            pos = (cpScript != null && cpScript.spawnPoint != null) ?
+                  cpScript.spawnPoint.position : cpObj.transform.position;
+        }
+        else
+        {
+            BossPortal portal = FindObjectOfType<BossPortal>();
+            if (portal != null && portal.bossRespawnPointObject != null)
+            {
+                pos = portal.bossRespawnPointObject.transform.position;
+            }
+        }
+
+        return pos;
+    }
+
     public void WakeUpBoss()
     {
         if (photonView != null) photonView.RPC("SyncWakeUpBoss", RpcTarget.All);
@@ -316,7 +336,7 @@ public class BossBehavior : MonoBehaviourPun
     }
 
     [PunRPC]
-    private void SyncResetBossRoomWithPos(Vector3 checkpointPos)
+    private void SyncResetBossRoom(Vector3 checkpointPos)
     {
         Debug.Log("🔄 [보스방 리셋] 플레이어 사망! 즉시 보스방 초기화 및 전원 부활을 진행합니다.");
 
@@ -401,26 +421,52 @@ public class BossBehavior : MonoBehaviourPun
             starterBox.photonView.RPC("SyncResetBox", RpcTarget.All);
         }
 
+        // === 2. 플레이어 부활 적용 (최종 완벽 버전) ===
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
 
         foreach (PlayerController pc in allPlayers)
         {
             if (pc != null)
             {
-                bool wasDead = pc.isDead;
+                bool wasDead = pc.isDead || pc.currentHealth <= 0;
 
+                // ⭐ 핵심 원인 해결 1: '남의 캐릭터(!IsMine)'의 코루틴을 끄면 네트워크 먹통으로 투명 유령이 됩니다!
+                // 무조건 "내 화면 속의 내 캐릭터" 중 "죽었던" 캐릭터만 코루틴을 꺼서 타이머를 멈춥니다.
+                if (pc.photonView.IsMine)
+                {
+                    // 살아있는 내 캐릭터의 무적 코루틴은 절대 끄지 않음 (무적 버그 완벽 방지)
+                    if (wasDead) pc.StopAllCoroutines();
+                    pc.transform.position = checkpointPos;
+                }
+
+                // 모두에게 공통적으로 체력/상태 복구
                 pc.isDead = false;
                 pc.currentHealth = pc.maxHealth;
+                pc.gameObject.tag = "Player";
 
+                // 외형 복구
                 SpriteRenderer sr = pc.GetComponent<SpriteRenderer>();
                 if (sr != null)
                 {
-                    sr.enabled = true;
-                    if (wasDead) sr.color = Color.white;
+                    sr.enabled = true; // 무조건 다시 보이게 만듦
+
+                    // 죽어있던 캐릭터만 강제로 하얀색으로 덮어씌움.
+                    // 살아있는 캐릭터의 피격 깜빡임은 자연스럽게 끝나도록 내버려 둠.
+                    if (wasDead)
+                    {
+                        sr.color = Color.white;
+                    }
                 }
 
                 Collider2D col = pc.GetComponent<Collider2D>();
-                if (col != null) col.enabled = true;
+                if (col != null)
+                {
+                    if (wasDead)
+                    {
+                        col.enabled = false;
+                        col.enabled = true;
+                    }
+                }
 
                 Rigidbody2D rb = pc.GetComponent<Rigidbody2D>();
                 if (rb != null)
@@ -438,22 +484,6 @@ public class BossBehavior : MonoBehaviourPun
                         pAnim.Rebind();
                         pAnim.Update(0f);
                     }
-                }
-
-                if (pc.photonView.IsMine)
-                {
-                    if (wasDead) pc.StopAllCoroutines();
-
-                    // ⭐ 방장 튕김(Snapback) 물리 버그 완벽 해결 구간!
-                    // 물리 엔진에게 "과거 위치 지워버리고 이 위치로 확정해라" 라고 명시합니다.
-                    if (rb != null)
-                    {
-                        rb.velocity = Vector2.zero;
-                        rb.position = checkpointPos; // 물리적인 위치 강제 세팅
-                    }
-
-                    // 껍데기 위치 세팅
-                    pc.transform.position = checkpointPos;
                 }
             }
         }
