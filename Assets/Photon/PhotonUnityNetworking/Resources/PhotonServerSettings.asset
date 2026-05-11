@@ -196,6 +196,8 @@ MonoBehaviour:
   - SyncAnim
   - SyncAnimForceStart
   - SyncMoveAnim
+  - RPC_FullHealAndRevive
+  - RPC_GlobalRevive
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1

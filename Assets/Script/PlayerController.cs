@@ -29,6 +29,10 @@ public class PlayerController : MonoBehaviourPun
     public Text playerNameText;
     private Vector3 originalTextScale;
 
+    // HP 슬라이더 (체력바)
+    public Slider hpSlider;
+    private Vector3 originalHpBarScale;
+
     // ==========================================
     // 스킬 설정 모음
     // ==========================================
@@ -201,6 +205,13 @@ public class PlayerController : MonoBehaviourPun
         currentHoverTime = hoverMaxTime;
         isDead = false;
 
+        if (hpSlider != null)
+        {
+            hpSlider.maxValue = maxHealth;
+            hpSlider.value = currentHealth;
+            originalHpBarScale = hpSlider.transform.localScale;
+        }
+
         SpriteRenderer mySr = GetComponent<SpriteRenderer>();
         if (mySr != null) mySr.sortingOrder = 5;
 
@@ -215,8 +226,7 @@ public class PlayerController : MonoBehaviourPun
 
             if (isLightPlayer)
             {
-                playerNameText.text = "플레이어 1";
-                playerNameText.color = Color.yellow;
+                if (playerNameText != null) { playerNameText.text = "플레이어 1"; playerNameText.color = Color.yellow; }
 
                 if (player1Animator != null && anim != null)
                 {
@@ -225,8 +235,7 @@ public class PlayerController : MonoBehaviourPun
             }
             else
             {
-                playerNameText.text = "플레이어 2";
-                playerNameText.color = new Color(0.8f, 0.4f, 1f);
+                if (playerNameText != null) { playerNameText.text = "플레이어 2"; playerNameText.color = new Color(0.8f, 0.4f, 1f); }
 
                 if (player2Animator != null && anim != null)
                 {
@@ -335,6 +344,14 @@ public class PlayerController : MonoBehaviourPun
         respawnPosition = transform.position;
     }
 
+    public void UpdateHealthUI()
+    {
+        if (hpSlider != null)
+        {
+            hpSlider.value = currentHealth;
+        }
+    }
+
     void Update()
     {
         if (playerNameText != null)
@@ -342,6 +359,13 @@ public class PlayerController : MonoBehaviourPun
             Vector3 textScale = originalTextScale;
             textScale.x = transform.localScale.x > 0 ? Mathf.Abs(originalTextScale.x) : -Mathf.Abs(originalTextScale.x);
             playerNameText.transform.localScale = textScale;
+        }
+
+        if (hpSlider != null)
+        {
+            Vector3 hpScale = originalHpBarScale;
+            hpScale.x = transform.localScale.x > 0 ? Mathf.Abs(originalHpBarScale.x) : -Mathf.Abs(originalHpBarScale.x);
+            hpSlider.transform.localScale = hpScale;
         }
 
         if (!photonView.IsMine)
@@ -655,7 +679,6 @@ public class PlayerController : MonoBehaviourPun
             Boss2Controller boss2 = enemy.GetComponent<Boss2Controller>();
             if (boss2 != null) boss2.TakeDamage(iaijutsuDamage);
 
-            // ⭐ [신규 추가] 그림자 발도로 부하 몬스터 데미지 처리
             MinionController minion = enemy.GetComponent<MinionController>();
             if (minion != null) minion.TakeDamage(iaijutsuDamage);
         }
@@ -670,6 +693,8 @@ public class PlayerController : MonoBehaviourPun
             if (mySr != null) mySr.enabled = isVisible;
             if (auraSprite != null) auraSprite.enabled = isVisible;
             if (playerNameText != null) playerNameText.enabled = isVisible;
+
+            if (hpSlider != null) hpSlider.gameObject.SetActive(isVisible);
         }
     }
 
@@ -1226,6 +1251,8 @@ public class PlayerController : MonoBehaviourPun
         if (isDead || isInvincible || isHitCooldown) return;
 
         currentHealth -= damage;
+        UpdateHealthUI();
+
         Debug.Log($"🩸 [{playerNameText.text}] 피격! 받은 데미지: {damage} | 남은 체력: {currentHealth} / {maxHealth}");
 
         StartCoroutine(PlayerHitVisualRoutine());
@@ -1244,13 +1271,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ==========================================
-    // ⭐ 부하(미니언) 또는 보스에게 맞았을 때 호출되는 전용 RPC 함수
-    // ==========================================
     [PunRPC]
     public void RPC_PlayerTakeDamage(int damage)
     {
-        // 기획자님이 이미 완벽하게 만들어두신 피격/사망/무적 판정 함수(RPC_ApplyDamage)를 그대로 재사용합니다!
         RPC_ApplyDamage(damage);
     }
 
@@ -1296,8 +1319,9 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ⭐ 중요 수정: 다른 함수에서 안전하게 부를 수 있도록 public 으로 변경!
     [PunRPC]
-    void RPC_SetSpectatorMode(bool isSpectator)
+    public void RPC_SetSpectatorMode(bool isSpectator)
     {
         if (playerCollider != null) playerCollider.enabled = !isSpectator;
 
@@ -1308,10 +1332,13 @@ public class PlayerController : MonoBehaviourPun
         if (auraLight != null) auraLight.enabled = !isSpectator;
         if (playerNameText != null) playerNameText.enabled = !isSpectator;
 
+        // 관전 모드(사망)일 때는 끄고, 부활할 때는 켭니다.
+        if (hpSlider != null) hpSlider.gameObject.SetActive(!isSpectator);
+
         if (rb != null)
         {
             rb.simulated = !isSpectator;
-            rb.velocity = Vector2.zero;
+            if (isSpectator) rb.velocity = Vector2.zero;
         }
     }
 
@@ -1334,22 +1361,45 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
+    // ⭐ 핵심 수정: 누군가 부활하면 맵 전체에 있는 '모든 플레이어'의 체력을 채워주는 갓-명령을 쏩니다!
     public void ReviveAndTeleport()
     {
+        // 1. 관전 카메라 모드 중지
         if (followCameraCoroutine != null) StopCoroutine(followCameraCoroutine);
 
-        isDead = false;
-        currentHealth = maxHealth;
-        photonView.RPC("SyncIsDead", RpcTarget.Others, false);
+        // 2. 맵에 있는 "모든 플레이어"(죽은 사람 + 안 죽은 사람)를 찾아서 체력과 UI를 전부 복구하라는 명령 전송!
+        photonView.RPC("RPC_GlobalRevive", RpcTarget.All);
 
-        photonView.RPC("RPC_SetSpectatorMode", RpcTarget.All, false);
-
-        if (photonView.IsMine && vcam != null)
-        {
-            vcam.Follow = transform;
-        }
-
+        // 3. 버튼을 누른 (죽었던) 플레이어 당사자만 안전한 장소로 텔레포트
         TeleportToSafePosition();
+    }
+
+    // ⭐ 신규 추가: 네트워크 상의 모든 사람 화면에서 전원 체력 100% 회복 + UI 강제 활성화!
+    [PunRPC]
+    public void RPC_GlobalRevive()
+    {
+        // 맵의 모든 플레이어 검색
+        PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
+        foreach (PlayerController p in allPlayers)
+        {
+            p.isDead = false;
+            p.currentHealth = p.maxHealth;
+
+            // 💡 여기서 UI와 컴포넌트들을 강제로 먼저 켭니다! (버그 원인 원천 차단)
+            p.RPC_SetSpectatorMode(false);
+
+            // 💡 켜진 체력바 UI에 체력 100% 갱신
+            p.UpdateHealthUI();
+
+            if (p.followCameraCoroutine != null)
+                p.StopCoroutine(p.followCameraCoroutine);
+
+            // 카메라가 딴 데를 보고 있었다면 내 캐릭터로 다시 포커스
+            if (p.photonView.IsMine && p.vcam != null)
+            {
+                p.vcam.Follow = p.transform;
+            }
+        }
     }
 
     void GrabAnchor(Transform anchorTransform)
@@ -1437,7 +1487,6 @@ public class PlayerController : MonoBehaviourPun
                     Boss2Controller boss2 = enemy.GetComponent<Boss2Controller>();
                     if (boss2 != null) boss2.TakeDamage(attackDamage);
 
-                    // ⭐ [신규 추가] 기본 공격(좌클릭)으로 부하 몬스터 데미지 처리
                     MinionController minion = enemy.GetComponent<MinionController>();
                     if (minion != null) minion.TakeDamage(attackDamage);
 

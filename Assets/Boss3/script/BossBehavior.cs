@@ -349,7 +349,6 @@ public class BossBehavior : MonoBehaviourPun
         StopAllCoroutines();
         hitFlashCoroutine = null;
 
-        // 보스가 죽은 상태였다가 리셋되는 경우 애니메이터 다시 켜기
         if (animator != null) animator.enabled = true;
 
         currentHp = maxHp;
@@ -430,66 +429,18 @@ public class BossBehavior : MonoBehaviourPun
             starterBox.photonView.RPC("SyncResetBox", RpcTarget.All);
         }
 
-        // === 2. 플레이어 부활 적용 ===
+        // ⭐ 핵심 수정: 중복되던 복잡한 부활 코드를 지우고, 플레이어의 '만능 부활 버튼'을 직접 눌러줍니다!
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
-
         foreach (PlayerController pc in allPlayers)
         {
-            if (pc != null)
+            // 각 클라이언트가 '자기 자신의 캐릭터'만 책임지고 부활시키도록 합니다.
+            if (pc != null && pc.photonView.IsMine)
             {
-                bool wasDead = pc.isDead || pc.currentHealth <= 0;
+                // 플레이어가 부활할 위치(체크포인트)를 전달해줍니다.
+                pc.SetCheckpoint(checkpointPos);
 
-                if (!pc.photonView.IsMine || wasDead)
-                {
-                    pc.StopAllCoroutines();
-                }
-
-                pc.isDead = false;
-                pc.currentHealth = pc.maxHealth;
-                pc.gameObject.tag = "Player";
-
-                SpriteRenderer sr = pc.GetComponent<SpriteRenderer>();
-                if (sr != null)
-                {
-                    sr.enabled = true;
-                    if (!pc.photonView.IsMine || wasDead)
-                    {
-                        sr.color = Color.white;
-                    }
-                }
-
-                Collider2D col = pc.GetComponent<Collider2D>();
-                if (col != null)
-                {
-                    if (wasDead)
-                    {
-                        col.enabled = false;
-                        col.enabled = true;
-                    }
-                }
-
-                Rigidbody2D rb = pc.GetComponent<Rigidbody2D>();
-                if (rb != null)
-                {
-                    rb.simulated = true;
-                    rb.velocity = Vector2.zero;
-                }
-
-                if (wasDead)
-                {
-                    Animator pAnim = pc.GetComponent<Animator>();
-                    if (pAnim == null) pAnim = pc.GetComponentInChildren<Animator>();
-                    if (pAnim != null)
-                    {
-                        pAnim.Rebind();
-                        pAnim.Update(0f);
-                    }
-                }
-
-                if (pc.photonView.IsMine)
-                {
-                    pc.transform.position = checkpointPos;
-                }
+                // 플레이어 스크립트에 만들어둔 완벽한 부활 함수 호출! (체력 100% + 체력바 UI 복구 + 텔레포트)
+                pc.ReviveAndTeleport();
             }
         }
     }
@@ -916,7 +867,6 @@ public class BossBehavior : MonoBehaviourPun
 
         if (currentHp <= 0)
         {
-            // ⭐ 보스가 죽는 기능을 호출합니다.
             Die();
         }
     }
@@ -1092,16 +1042,13 @@ public class BossBehavior : MonoBehaviourPun
         ChangeState(BossState.Idle);
     }
 
-    // ⭐ 사망 처리 및 코루틴(애니메이션) 시작
     private void Die()
     {
         currentState = BossState.Dead;
 
-        // 1. 피격 판정 없애기
         Collider2D bossCollider = GetComponent<Collider2D>();
         if (bossCollider != null) bossCollider.enabled = false;
 
-        // 2. 보스의 모든 움직임 멈추기
         Rigidbody2D rb = GetComponent<Rigidbody2D>();
         if (rb != null)
         {
@@ -1109,17 +1056,13 @@ public class BossBehavior : MonoBehaviourPun
             rb.simulated = false;
         }
 
-        // 3. 진행 중이던 공격 등 모든 행동 강제 중지
         StopAllCoroutines();
 
-        // 4. 사망 이미지 재생 코루틴 시작!
         StartCoroutine(DeathAnimationRoutine());
     }
 
-    // ⭐ 사망 이미지 3개를 순서대로 보여주고 파괴하는 코루틴
     private IEnumerator DeathAnimationRoutine()
     {
-        // 일반 애니메이터가 켜져 있으면 이미지가 안 바뀔 수 있으므로 강제로 꺼줍니다.
         if (animator != null) animator.enabled = false;
 
         SpriteRenderer mainSr = null;
@@ -1128,7 +1071,6 @@ public class BossBehavior : MonoBehaviourPun
         else
             mainSr = GetComponent<SpriteRenderer>();
 
-        // 인스펙터에 데스 이미지 3개가 등록되어 있다면 순서대로 띄워줍니다.
         if (mainSr != null && deathSprites != null && deathSprites.Length > 0)
         {
             for (int i = 0; i < deathSprites.Length; i++)
@@ -1142,18 +1084,16 @@ public class BossBehavior : MonoBehaviourPun
         }
         else
         {
-            // 만약 이미지를 안 넣었다면 1초 대기 후 삭제됩니다.
             yield return new WaitForSeconds(1f);
         }
 
-        // 애니메이션이 끝나면 마스터 클라이언트(서버장)가 완전히 삭제합니다!
         if (PhotonNetwork.IsConnected && PhotonNetwork.IsMasterClient)
         {
             PhotonNetwork.Destroy(gameObject);
         }
         else if (!PhotonNetwork.IsConnected)
         {
-            Destroy(gameObject); // 오프라인 테스트용
+            Destroy(gameObject);
         }
     }
 
