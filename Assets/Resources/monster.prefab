@@ -168,7 +168,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   maxHealth: 100
+  attackDamage: 15
+  attackRange: 0.79
+  attackCooldown: 3
+  hitDelay: 0.5
+  attackAnimDuration: 1
   touchDamage: 15
+  idleAnim: monster_idle
+  moveAnim: monster_move
+  attackAnim: monster_attack
   stunDuration: 0.5
   moveSpeed: 2
   leftPoint: {fileID: 8657285748681028997}

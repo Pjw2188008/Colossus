@@ -89,6 +89,12 @@ public class BossBehavior : MonoBehaviourPun
     [Tooltip("이 보스방의 체크포인트 오브젝트 이름")]
     public string targetCheckpointName = "Boss3RespawnPoint";
 
+    [Header("사망 연출 설정")]
+    [Tooltip("보스가 죽을 때 순서대로 보여줄 이미지(Sprite) 3개를 넣어주세요.")]
+    public Sprite[] deathSprites;
+    [Tooltip("각 이미지가 화면에 유지되는 시간 (초)")]
+    public float deathFrameDelay = 0.4f;
+
     private enum BossState { Idle, Patrol, Attack, Dead, Hidden, Asleep }
     private BossState currentState = BossState.Asleep;
 
@@ -343,6 +349,9 @@ public class BossBehavior : MonoBehaviourPun
         StopAllCoroutines();
         hitFlashCoroutine = null;
 
+        // 보스가 죽은 상태였다가 리셋되는 경우 애니메이터 다시 켜기
+        if (animator != null) animator.enabled = true;
+
         currentHp = maxHp;
         hasSpawnedMonsters = false;
         hasSpawnedMonsters30 = false;
@@ -421,7 +430,7 @@ public class BossBehavior : MonoBehaviourPun
             starterBox.photonView.RPC("SyncResetBox", RpcTarget.All);
         }
 
-        // === 2. 플레이어 부활 적용 (최종 완벽 버전) ===
+        // === 2. 플레이어 부활 적용 ===
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
 
         foreach (PlayerController pc in allPlayers)
@@ -430,29 +439,20 @@ public class BossBehavior : MonoBehaviourPun
             {
                 bool wasDead = pc.isDead || pc.currentHealth <= 0;
 
-                // ⭐ 핵심 원인 해결 1: '남의 캐릭터(!IsMine)'의 코루틴을 끄면 네트워크 먹통으로 투명 유령이 됩니다!
-                // 무조건 "내 화면 속의 내 캐릭터" 중 "죽었던" 캐릭터만 코루틴을 꺼서 타이머를 멈춥니다.
-                if (pc.photonView.IsMine)
+                if (!pc.photonView.IsMine || wasDead)
                 {
-                    // 살아있는 내 캐릭터의 무적 코루틴은 절대 끄지 않음 (무적 버그 완벽 방지)
-                    if (wasDead) pc.StopAllCoroutines();
-                    pc.transform.position = checkpointPos;
+                    pc.StopAllCoroutines();
                 }
 
-                // 모두에게 공통적으로 체력/상태 복구
                 pc.isDead = false;
                 pc.currentHealth = pc.maxHealth;
                 pc.gameObject.tag = "Player";
 
-                // 외형 복구
                 SpriteRenderer sr = pc.GetComponent<SpriteRenderer>();
                 if (sr != null)
                 {
-                    sr.enabled = true; // 무조건 다시 보이게 만듦
-
-                    // 죽어있던 캐릭터만 강제로 하얀색으로 덮어씌움.
-                    // 살아있는 캐릭터의 피격 깜빡임은 자연스럽게 끝나도록 내버려 둠.
-                    if (wasDead)
+                    sr.enabled = true;
+                    if (!pc.photonView.IsMine || wasDead)
                     {
                         sr.color = Color.white;
                     }
@@ -484,6 +484,11 @@ public class BossBehavior : MonoBehaviourPun
                         pAnim.Rebind();
                         pAnim.Update(0f);
                     }
+                }
+
+                if (pc.photonView.IsMine)
+                {
+                    pc.transform.position = checkpointPos;
                 }
             }
         }
@@ -911,6 +916,7 @@ public class BossBehavior : MonoBehaviourPun
 
         if (currentHp <= 0)
         {
+            // ⭐ 보스가 죽는 기능을 호출합니다.
             Die();
         }
     }
@@ -1024,10 +1030,10 @@ public class BossBehavior : MonoBehaviourPun
 
             for (int i = 1; i <= 3; i++)
             {
-                Vector3 targetPos = transform.position + new Vector3(direction * (spawnDistance * i), 0f, 0f);
+                Vector3 점Pos = transform.position + new Vector3(direction * (spawnDistance * i), 0f, 0f);
                 GameObject barrelObj = PhotonNetwork.Instantiate(barrelPrefabName, defaultOrigin, Quaternion.identity);
                 BarrelProjectile barrelScript = barrelObj.GetComponent<BarrelProjectile>();
-                if (barrelScript != null) barrelScript.photonView.RPC("ThrowTo", RpcTarget.All, targetPos);
+                if (barrelScript != null) barrelScript.photonView.RPC("ThrowTo", RpcTarget.All, 점Pos);
             }
         }
 
@@ -1086,15 +1092,70 @@ public class BossBehavior : MonoBehaviourPun
         ChangeState(BossState.Idle);
     }
 
+    // ⭐ 사망 처리 및 코루틴(애니메이션) 시작
     private void Die()
     {
         currentState = BossState.Dead;
+
+        // 1. 피격 판정 없애기
         Collider2D bossCollider = GetComponent<Collider2D>();
         if (bossCollider != null) bossCollider.enabled = false;
-        if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient) Invoke("DestroyBossOnNetwork", 1f);
+
+        // 2. 보스의 모든 움직임 멈추기
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            rb.simulated = false;
+        }
+
+        // 3. 진행 중이던 공격 등 모든 행동 강제 중지
+        StopAllCoroutines();
+
+        // 4. 사망 이미지 재생 코루틴 시작!
+        StartCoroutine(DeathAnimationRoutine());
     }
 
-    private void DestroyBossOnNetwork() { if (gameObject != null) PhotonNetwork.Destroy(gameObject); }
+    // ⭐ 사망 이미지 3개를 순서대로 보여주고 파괴하는 코루틴
+    private IEnumerator DeathAnimationRoutine()
+    {
+        // 일반 애니메이터가 켜져 있으면 이미지가 안 바뀔 수 있으므로 강제로 꺼줍니다.
+        if (animator != null) animator.enabled = false;
+
+        SpriteRenderer mainSr = null;
+        if (bossSpriteRenderers != null && bossSpriteRenderers.Length > 0)
+            mainSr = bossSpriteRenderers[0];
+        else
+            mainSr = GetComponent<SpriteRenderer>();
+
+        // 인스펙터에 데스 이미지 3개가 등록되어 있다면 순서대로 띄워줍니다.
+        if (mainSr != null && deathSprites != null && deathSprites.Length > 0)
+        {
+            for (int i = 0; i < deathSprites.Length; i++)
+            {
+                if (deathSprites[i] != null)
+                {
+                    mainSr.sprite = deathSprites[i];
+                }
+                yield return new WaitForSeconds(deathFrameDelay);
+            }
+        }
+        else
+        {
+            // 만약 이미지를 안 넣었다면 1초 대기 후 삭제됩니다.
+            yield return new WaitForSeconds(1f);
+        }
+
+        // 애니메이션이 끝나면 마스터 클라이언트(서버장)가 완전히 삭제합니다!
+        if (PhotonNetwork.IsConnected && PhotonNetwork.IsMasterClient)
+        {
+            PhotonNetwork.Destroy(gameObject);
+        }
+        else if (!PhotonNetwork.IsConnected)
+        {
+            Destroy(gameObject); // 오프라인 테스트용
+        }
+    }
 
     public void ApplyBind(float duration, Vector3 exactPos) { StartCoroutine(BindRoutine(duration)); }
     private IEnumerator BindRoutine(float duration)

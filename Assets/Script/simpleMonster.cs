@@ -7,29 +7,48 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     [Header("능력치 및 전투")]
     public int maxHealth = 100;
     private int currentHealth;
-    public int touchDamage = 15;
-    public float stunDuration = 0.5f;
 
-    // ⭐ 플레이어와 겹쳤을 때 데미지를 입히는 쿨타임 변수
-    private float nextDamageTime = 0f;
-    private float damageTickRate = 1.0f;
+    [Header("공격 설정 (신규)")]
+    public int attackDamage = 15;
+    [Tooltip("이 거리 안으로 플레이어가 들어오면 공격을 시작합니다.")]
+    public float attackRange = 1.5f;
+    [Tooltip("다음 공격을 할 때까지 기다리는 쿨타임 (초)")]
+    public float attackCooldown = 2.0f;
+    [Tooltip("공격 애니메이션 시작 후 실제 데미지가 들어가는 타이밍 (초)")]
+    public float hitDelay = 0.5f;
+
+    [Tooltip("공격 애니메이션의 전체 길이 (초). 이 시간이 끝나면 다시 움직입니다.")]
+    public float attackAnimDuration = 1.0f;
+
+    private float nextAttackTime = 0f;
+
+    [HideInInspector]
+    public int touchDamage = 0;
+
+    [Header("애니메이션 이름")]
+    public string idleAnim = "monsteridle";
+    public string moveAnim = "monstermove";
+    public string attackAnim = "monster_attack";
+
+    private bool isAttacking = false;
+
+    public float stunDuration = 0.5f;
 
     [Header("이동 및 순찰 설정")]
     public float moveSpeed = 2f;
     public Transform leftPoint;
     public Transform rightPoint;
-    [Tooltip("보스에 의해 동적 소환될 때 자동으로 설정될 좌우 순찰 범위입니다.")]
     public float autoPatrolRange = 3f;
     private float fixedLeftX;
     private float fixedRightX;
     private int moveDirection = 1;
 
     [Header("추적(Aggro) 설정")]
-    public float detectionRange = 5f; // 플레이어 인식 범위
-    public float chaseSpeed = 3.5f;   // 추적할 때의 이동 속도
-    public LayerMask playerLayer;     // 플레이어를 인식할 레이어 마스크 
+    public float detectionRange = 5f;
+    public float chaseSpeed = 3.5f;
+    public LayerMask playerLayer;
 
-    private Transform targetPlayer;   // 현재 추적 중인 플레이어
+    private Transform targetPlayer;
 
     private Rigidbody2D rb;
     private SpriteRenderer spriteRenderer;
@@ -40,16 +59,21 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     public bool isBound = false;
     private bool isStunned = false;
     private bool isMoving = false;
+    private bool isDead = false;
 
-    // ⭐ 피격 색상 변경 코루틴이 꼬이지 않도록 추적하는 변수 추가
     private Coroutine hitFlashCoroutine;
 
     [Header("그림자 구속 연출")]
     public GameObject bindChainsVFXPrefab;
     private GameObject currentChainsInstance;
 
-    // 디버그용 변수 (로그 도배 방지)
-    private bool hasLoggedEmptyLayer = false;
+    void Awake()
+    {
+        // 인스펙터 창에 옛날 이름이 남아있어도, 게임이 켜지는 순간 코드가 강제로 올바른 이름으로 고쳐버립니다.
+        idleAnim = "monsteridle";
+        moveAnim = "monstermove";
+        attackAnim = "monster_attack";
+    }
 
     void Start()
     {
@@ -77,38 +101,28 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
             fixedRightX = transform.position.x + autoPatrolRange;
         }
 
-        // ⭐ 시작 시 플레이어와의 물리적 충돌(밀어내기)을 무시하는 코루틴을 실행합니다.
         StartCoroutine(IgnorePlayerCollisionRoutine());
     }
 
     void Update()
     {
-        if (anim == null) return;
+        if (anim == null || isDead) return;
 
         if (PhotonNetwork.IsMasterClient)
         {
-            bool movingNow = Mathf.Abs(rb.velocity.x) > 0.01f && !isStunned && !isBound;
+            bool movingNow = Mathf.Abs(rb.velocity.x) > 0.01f && !isStunned && !isBound && !isAttacking;
 
             if (isMoving != movingNow)
             {
                 isMoving = movingNow;
+
+                // ⭐ 핵심 해결! 삭제되었던 애니메이터 스위치(SetBool)를 다시 켜줍니다. 
+                // 이게 없어서 억지로 걸으라고 해도 애니메이터가 계속 대기 상태로 되돌렸던 것입니다!
                 anim.SetBool("monstermove", isMoving);
-            }
 
-            // ⭐ 플레이어와 겹쳐서 물리 충돌이 없더라도, 거리가 가까우면(겹치면) 수동으로 터치 데미지를 입힙니다!
-            if (targetPlayer != null && !isStunned && !isBound)
-            {
-                float dist = Vector2.Distance(transform.position, targetPlayer.position);
-
-                // 거리가 1.2f (캐릭터가 겹칠 정도) 이하일 때 데미지 적용
-                if (dist < 1.2f && Time.time >= nextDamageTime)
+                if (!isDead && !isAttacking && photonView != null)
                 {
-                    PlayerController pc = targetPlayer.GetComponent<PlayerController>();
-                    if (pc != null && !pc.isDead)
-                    {
-                        pc.TakeDamage(touchDamage);
-                        nextDamageTime = Time.time + damageTickRate;
-                    }
+                    photonView.RPC("SyncMoveAnim", RpcTarget.All, isMoving, isMoving ? moveAnim : idleAnim);
                 }
             }
         }
@@ -120,13 +134,28 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
 
     void FixedUpdate()
     {
-        if (PhotonNetwork.IsMasterClient && !isStunned && !isBound)
+        if (PhotonNetwork.IsMasterClient && !isStunned && !isBound && !isDead)
         {
-            FindTarget(); // 레이어 기반 플레이어 탐색
+            if (isAttacking)
+            {
+                rb.velocity = new Vector2(0, rb.velocity.y);
+                return;
+            }
+
+            FindTarget();
 
             if (targetPlayer != null)
             {
-                ChasePlayer();
+                float dist = Vector2.Distance(transform.position, targetPlayer.position);
+
+                if (dist <= attackRange && Time.time >= nextAttackTime)
+                {
+                    StartCoroutine(AttackRoutine());
+                }
+                else
+                {
+                    ChasePlayer();
+                }
             }
             else
             {
@@ -135,25 +164,86 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         }
     }
 
-    // 레이어 기반 탐색
+    private IEnumerator AttackRoutine()
+    {
+        isAttacking = true;
+        nextAttackTime = Time.time + attackCooldown;
+
+        // 공격할 때는 완전히 멈춥니다.
+        rb.velocity = new Vector2(0, rb.velocity.y);
+
+        // 공격 애니메이션 강제 시작
+        if (photonView != null) photonView.RPC("SyncAnimForceStart", RpcTarget.All, attackAnim);
+
+        yield return new WaitForSeconds(hitDelay);
+
+        if (!isDead && targetPlayer != null)
+        {
+            float currentDist = Vector2.Distance(transform.position, targetPlayer.position);
+            if (currentDist <= attackRange + 0.5f)
+            {
+                PlayerController pc = targetPlayer.GetComponent<PlayerController>();
+                if (pc != null && !pc.isDead)
+                {
+                    try { pc.TakeDamage(attackDamage); } catch { }
+                }
+            }
+        }
+
+        float remainingAnimTime = Mathf.Max(0, attackAnimDuration - hitDelay);
+        yield return new WaitForSeconds(remainingAnimTime);
+
+        isAttacking = false;
+
+        // ⭐ 공격이 끝난 후, 지금 움직이고 있는지 아닌지를 다시 판단해서 스위치를 켜줍니다.
+        bool currentlyMoving = Mathf.Abs(rb.velocity.x) > 0.01f;
+        if (!isDead && photonView != null)
+        {
+            photonView.RPC("SyncMoveAnim", RpcTarget.All, currentlyMoving, currentlyMoving ? moveAnim : idleAnim);
+        }
+    }
+
+    [PunRPC]
+    private void SyncAnimForceStart(string animName)
+    {
+        if (anim != null && !isDead && !string.IsNullOrEmpty(animName))
+        {
+            // 공격할 때는 걷기 스위치를 확실하게 끕니다.
+            anim.SetBool("monstermove", false);
+            try { anim.Play(animName, -1, 0f); } catch { }
+        }
+    }
+
+    [PunRPC]
+    private void SyncMoveAnim(bool isMovingState, string animName)
+    {
+        if (anim != null && !isDead)
+        {
+            isMoving = isMovingState;
+            anim.SetBool("monstermove", isMoving);
+
+            if (!string.IsNullOrEmpty(animName))
+            {
+                try { anim.Play(animName); } catch { }
+            }
+        }
+    }
+
+    [PunRPC]
+    private void SyncAnim(string animName)
+    {
+        if (anim != null && !isDead && !string.IsNullOrEmpty(animName))
+        {
+            try { anim.Play(animName); } catch { }
+        }
+    }
+
     void FindTarget()
     {
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(transform.position, detectionRange, playerLayer);
 
         float minDistance = Mathf.Infinity;
         Transform closestPlayer = null;
-
-        if (hitPlayers.Length == 0)
-        {
-            if (!hasLoggedEmptyLayer && targetPlayer == null)
-            {
-                hasLoggedEmptyLayer = true;
-            }
-        }
-        else
-        {
-            hasLoggedEmptyLayer = false;
-        }
 
         foreach (Collider2D hit in hitPlayers)
         {
@@ -170,16 +260,6 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
                     closestPlayer = hit.transform;
                 }
             }
-            else if (pc == null)
-            {
-                Debug.LogError($"🚨 [{gameObject.name}] 문제 발견: '{hit.gameObject.name}' 오브젝트가 Player Layer를 가지고 있지만, PlayerController 스크립트가 없습니다!");
-            }
-        }
-
-        if (targetPlayer != closestPlayer)
-        {
-            if (closestPlayer != null)
-                Debug.Log($"👀 [{gameObject.name}] 레이어 탐색 성공! 쫓아갑니다: {closestPlayer.name}");
         }
 
         targetPlayer = closestPlayer;
@@ -223,6 +303,8 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
 
     public void TakeDamage(int damage)
     {
+        if (isDead) return;
+
         if (photonView != null)
             photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
         else
@@ -232,11 +314,12 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
     [PunRPC]
     public void SyncTakeDamage(int damage)
     {
+        if (isDead) return;
+
         currentHealth -= damage;
 
         if (spriteRenderer != null && gameObject.activeInHierarchy)
         {
-            // ⭐ 연속 피격 시 색상이 꼬이거나 멈추는 현상 방지! (기존 깜빡임을 끄고 새로 시작)
             if (hitFlashCoroutine != null) StopCoroutine(hitFlashCoroutine);
             hitFlashCoroutine = StartCoroutine(HitFlashRoutine());
         }
@@ -249,13 +332,10 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
         isStunned = true;
         if (rb != null) rb.velocity = new Vector2(0, rb.velocity.y);
 
-        // ⭐ 확실하게 티가 나도록 완전한 빨간색으로 변경
         spriteRenderer.color = Color.red;
 
-        // ⭐ 눈에 잘 띄게 빨간색 유지 시간을 0.2초로 약간 늘림
         yield return new WaitForSeconds(0.2f);
 
-        // 다시 원래 색상으로 복구 (만약 그림자에 묶인 상태라면 보라색으로 복구)
         if (spriteRenderer != null)
             spriteRenderer.color = isBound ? new Color(0.5f, 0f, 0.8f) : originalColor;
 
@@ -267,7 +347,7 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
 
     public void ApplyBind(float duration, Vector3 exactPos)
     {
-        if (!isBound)
+        if (!isBound && !isDead)
         {
             transform.position = exactPos;
             StartCoroutine(BindRoutine(duration));
@@ -302,39 +382,51 @@ public class SimpleMonster : MonoBehaviourPun, IPunObservable
 
     void Die()
     {
+        isDead = true;
+        StopAllCoroutines();
+
+        if (rb != null)
+        {
+            rb.velocity = Vector2.zero;
+            rb.simulated = false;
+        }
+
+        Collider2D col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+
         Debug.Log($"💀 [{gameObject.name}] 처치 완료!");
+
         if (photonView.IsMine) PhotonNetwork.Destroy(gameObject);
     }
 
-    // ⭐ 핵심 변경: 모든 플레이어를 찾아서 서로의 충돌(밀어내기)을 무시합니다.
     private IEnumerator IgnorePlayerCollisionRoutine()
     {
         Collider2D myCollider = GetComponent<Collider2D>();
         if (myCollider == null) yield break;
 
-        while (true)
+        while (!isDead)
         {
-            // 방 안에 있는 모든 플레이어를 검색
             PlayerController[] players = FindObjectsOfType<PlayerController>();
             foreach (PlayerController pc in players)
             {
                 Collider2D playerCollider = pc.GetComponent<Collider2D>();
                 if (playerCollider != null)
                 {
-                    // true: 서로 튕겨내거나 길을 막지 않고 통과하도록 지시합니다.
                     Physics2D.IgnoreCollision(myCollider, playerCollider, true);
                 }
             }
 
-            // 뒤늦게 들어온 멀티플레이어가 있을 수 있으므로 1초마다 갱신합니다.
             yield return new WaitForSeconds(1.0f);
         }
     }
 
-    private void OnDrawGizmosSelected()
+    private void OnDrawGizmos()
     {
-        Gizmos.color = new Color(1f, 0f, 0f, 0.5f);
+        Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, detectionRange);
+
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, attackRange);
     }
 
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)

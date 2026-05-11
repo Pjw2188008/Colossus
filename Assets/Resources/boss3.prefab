@@ -111,7 +111,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_Sprite: {fileID: 1030884895, guid: bebfd5f9e5ef9f548b9b20a403e981c1, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -218,6 +218,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 804c4465b6ca1184b9d9531b605854ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  isAsleep: 1
   maxHp: 100
   currentHp: 0
   moveSpeed: 1
@@ -272,6 +273,12 @@ MonoBehaviour:
   fallingSpherePrefabName: FallingSphere
   skyCircleHeight: 7
   sphereDropCooldown: 15
+  targetCheckpointName: Boss3RespawnPoint
+  deathSprites:
+  - {fileID: 1305358706, guid: c6b238aa8ed92744b991dddcb4e1cf7d, type: 3}
+  - {fileID: 1254913344, guid: 53588a3ab945fd5418f134bae74cac7e, type: 3}
+  - {fileID: -1519651474, guid: 9161bc548591a5c4ea07705cec6cc4ca, type: 3}
+  deathFrameDelay: 0.3
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0
