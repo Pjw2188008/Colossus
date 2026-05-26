@@ -519,7 +519,8 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
                     if (rb != null) rb.velocity = Vector2.zero;
 
                     Animator pAnim = p.GetComponent<Animator>();
-                    if (pAnim != null) pAnim.SetBool("isMoving", false);
+                    // ⭐ 수정된 부분: 플레이어의 애니메이터에는 isMoving이 없으므로 isRunning을 끕니다!
+                    if (pAnim != null) pAnim.SetBool("isRunning", false);
                 }
             }
         }

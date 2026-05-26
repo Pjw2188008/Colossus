@@ -1319,7 +1319,6 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ 중요 수정: 다른 함수에서 안전하게 부를 수 있도록 public 으로 변경!
     [PunRPC]
     public void RPC_SetSpectatorMode(bool isSpectator)
     {
@@ -1332,7 +1331,6 @@ public class PlayerController : MonoBehaviourPun
         if (auraLight != null) auraLight.enabled = !isSpectator;
         if (playerNameText != null) playerNameText.enabled = !isSpectator;
 
-        // 관전 모드(사망)일 때는 끄고, 부활할 때는 켭니다.
         if (hpSlider != null) hpSlider.gameObject.SetActive(!isSpectator);
 
         if (rb != null)
@@ -1361,43 +1359,54 @@ public class PlayerController : MonoBehaviourPun
         }
     }
 
-    // ⭐ 핵심 수정: 누군가 부활하면 맵 전체에 있는 '모든 플레이어'의 체력을 채워주는 갓-명령을 쏩니다!
     public void ReviveAndTeleport()
     {
-        // 1. 관전 카메라 모드 중지
         if (followCameraCoroutine != null) StopCoroutine(followCameraCoroutine);
 
-        // 2. 맵에 있는 "모든 플레이어"(죽은 사람 + 안 죽은 사람)를 찾아서 체력과 UI를 전부 복구하라는 명령 전송!
         photonView.RPC("RPC_GlobalRevive", RpcTarget.All);
 
-        // 3. 버튼을 누른 (죽었던) 플레이어 당사자만 안전한 장소로 텔레포트
         TeleportToSafePosition();
     }
 
-    // ⭐ 신규 추가: 네트워크 상의 모든 사람 화면에서 전원 체력 100% 회복 + UI 강제 활성화!
     [PunRPC]
     public void RPC_GlobalRevive()
     {
-        // 맵의 모든 플레이어 검색
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         foreach (PlayerController p in allPlayers)
         {
+            // ⭐ 보스가 스크립트를 꺼버렸을 수 있으니 강제로 켜줍니다!
+            p.enabled = true;
+
             p.isDead = false;
             p.currentHealth = p.maxHealth;
-
-            // 💡 여기서 UI와 컴포넌트들을 강제로 먼저 켭니다! (버그 원인 원천 차단)
             p.RPC_SetSpectatorMode(false);
-
-            // 💡 켜진 체력바 UI에 체력 100% 갱신
             p.UpdateHealthUI();
 
             if (p.followCameraCoroutine != null)
                 p.StopCoroutine(p.followCameraCoroutine);
 
-            // 카메라가 딴 데를 보고 있었다면 내 캐릭터로 다시 포커스
-            if (p.photonView.IsMine && p.vcam != null)
+            if (p.photonView.IsMine)
             {
-                p.vcam.Follow = p.transform;
+                if (p.vcam != null) p.vcam.Follow = p.transform;
+
+                if (p.rb != null)
+                {
+                    p.rb.bodyType = RigidbodyType2D.Dynamic;
+                    p.rb.simulated = true;
+                    p.rb.WakeUp();
+                }
+
+                p.isDashing = false;
+                p.isAttacking = false;
+                p.isLunging = false;
+                p.isIaijutsu = false;
+                p.isBursting = false;
+                p.isHovering = false;
+                p.isDoubleJumpingAction = false;
+                p.isAnchored = false;
+                p.isHitCooldown = false;
+                p.isESkillUsed = false;
+                p.isQSkillUsed = false;
             }
         }
     }
@@ -1686,7 +1695,11 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncTeleport(Vector3 targetPos)
     {
+        // ⭐ 보스가 스크립트를 꺼버렸을 수 있으니 무조건 자기 자신을 켭니다!
+        this.enabled = true;
         gameObject.SetActive(true);
+
+        Time.timeScale = 1f;
 
         if (!isDead)
         {
@@ -1697,7 +1710,7 @@ public class PlayerController : MonoBehaviourPun
             if (anim != null) anim.enabled = true;
         }
 
-        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, 0f);
+        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, transform.position.z);
         transform.position = fixedPos;
 
         if (photonView.IsMine && vcam != null && !isDead)
@@ -1709,7 +1722,14 @@ public class PlayerController : MonoBehaviourPun
         if (rb != null)
         {
             rb.velocity = Vector2.zero;
-            if (!photonView.IsMine || isDead)
+
+            if (photonView.IsMine && !isDead)
+            {
+                rb.bodyType = RigidbodyType2D.Dynamic;
+                rb.simulated = true;
+                rb.WakeUp();
+            }
+            else if (!photonView.IsMine || isDead)
             {
                 rb.bodyType = RigidbodyType2D.Kinematic;
                 rb.gravityScale = 0f;
@@ -1717,6 +1737,20 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (isAnchored) ReleaseAnchor();
-        isDashing = false;
+
+        if (photonView.IsMine)
+        {
+            isDashing = false;
+            isAttacking = false;
+            isLunging = false;
+            isIaijutsu = false;
+            isBursting = false;
+            isHovering = false;
+            isDoubleJumpingAction = false;
+            isAnchored = false;
+            isHitCooldown = false;
+            isESkillUsed = false;
+            isQSkillUsed = false;
+        }
     }
 }

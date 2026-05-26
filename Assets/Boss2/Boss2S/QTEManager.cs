@@ -1,9 +1,10 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using Photon.Pun;
+using Photon.Realtime; // 네트워크 플레이어 상태 확인
 using System.Collections.Generic;
 
-public class QTEManager : MonoBehaviour
+public class QTEManager : MonoBehaviourPunCallbacks
 {
     [Header("UI 연결 (Canvas 하위에 세팅하세요)")]
     [Tooltip("QTE 전체를 담고 있는 패널")]
@@ -36,7 +37,12 @@ public class QTEManager : MonoBehaviour
     [Tooltip("⭐ 라운드 성공 시 액션 컷신을 감상할 시간(초)")]
     public float actionAnimationDelay = 2.0f;
 
+    [Header("QTE 성공 보상")]
+    [Tooltip("QTE 최종 성공 시 플레이어들이 이동할 지정된 위치")]
+    public Transform successSpawnPoint;
+
     private bool isRoundActive = false;
+    private bool isGlobalSuccessTriggered = false; // 중복 실행 방지용
 
     void Awake()
     {
@@ -47,7 +53,16 @@ public class QTEManager : MonoBehaviour
     {
         currentBoss = boss;
         winCount = 0;
-        loseCount = 0; // ⭐ 실패 카운트 초기화
+        loseCount = 0;
+        isGlobalSuccessTriggered = false;
+
+        // QTE 시작 시, 내 캐릭터의 상태를 초기화해서 네트워크에 올림
+        ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable
+        {
+            { "QTE_Success", false },
+            { "QTE_Fail", false }
+        };
+        PhotonNetwork.LocalPlayer.SetCustomProperties(props);
 
         if (qtePanel != null) qtePanel.SetActive(true);
         StartNextRound();
@@ -55,25 +70,25 @@ public class QTEManager : MonoBehaviour
 
     void StartNextRound()
     {
-        // 컷신이 나오느라 꺼져있던 QTE UI를 다음 라운드 시작 시 다시 켜줍니다.
         if (qtePanel != null) qtePanel.SetActive(true);
+
+        // 이전 턴에 '동료 대기' 상태로 넘어가면서 껐던 키 박스들을 다시 켜줌
+        foreach (var box in keyBoxes) if (box != null) box.gameObject.SetActive(true);
+        foreach (var txt in keyTexts) if (txt != null) txt.gameObject.SetActive(true);
 
         currentSequence.Clear();
         currentKeyIndex = 0;
         isRoundActive = true;
         roundTimer = timePerRound;
 
-        // ⭐ 3번 성공 / 1번 실패(즉시 아웃) UI 표시
         if (resultText != null) resultText.text = $"성공: {winCount} / 3  |  실패: {loseCount} / 1";
 
-        // 1. 방향키 4개 무작위 생성 (W, A, S, D)
         KeyCode[] wasd = { KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D };
         for (int i = 0; i < 4; i++)
         {
             currentSequence.Add(wasd[Random.Range(0, 4)]);
         }
 
-        // 2. 마지막 5번째 키 고정 (플1은 E, 플2는 Q)
         bool isPlayer1 = PhotonNetwork.IsMasterClient;
         currentSequence.Add(isPlayer1 ? KeyCode.E : KeyCode.Q);
 
@@ -82,11 +97,7 @@ public class QTEManager : MonoBehaviour
 
     void UpdateUI()
     {
-        if (keyTexts.Length < 5 || keyBoxes.Length < 5)
-        {
-            Debug.LogError("🚨 [QTEManager 에러] 인스펙터 창에서 Key Texts와 Key Boxes의 Size를 5로 맞추고 모두 채워주세요!");
-            return;
-        }
+        if (keyTexts.Length < 5 || keyBoxes.Length < 5) return;
 
         for (int i = 0; i < 5; i++)
         {
@@ -145,7 +156,6 @@ public class QTEManager : MonoBehaviour
                     }
                     else
                     {
-                        // 틀린 키를 누르면 즉시 아웃
                         RoundLose();
                     }
                     break;
@@ -159,12 +169,9 @@ public class QTEManager : MonoBehaviour
         isRoundActive = false;
         winCount++;
 
-        // 컷신을 감상하기 위해 방해되는 QTE 패널 끄기
-        if (qtePanel != null) qtePanel.SetActive(false);
-
-        // ⭐ [수정됨] 3번째 성공 시에는 연출 애니메이션 명령을 보내지 않습니다! (1, 2번째에만 보냄)
         if (currentBoss != null && winCount < 3)
         {
+            if (qtePanel != null) qtePanel.SetActive(false);
             currentBoss.TriggerQTEActionAnimation(winCount);
         }
 
@@ -176,9 +183,7 @@ public class QTEManager : MonoBehaviour
         isRoundActive = false;
         loseCount++;
 
-        // 실패 시에도 깔끔한 처리를 위해 UI 숨기기
         if (qtePanel != null) qtePanel.SetActive(false);
-
         CheckGameOver();
     }
 
@@ -186,31 +191,108 @@ public class QTEManager : MonoBehaviour
     {
         if (resultText != null) resultText.text = $"성공: {winCount} / 3  |  실패: {loseCount} / 1";
 
-        // ⭐ [수정됨] 3번 모두 성공하면 연출 시간(actionAnimationDelay)을 기다리지 않고 즉각 통보!
         if (winCount >= 3)
         {
-            TriggerSuccess();
+            isRoundActive = false;
+
+            if (resultText != null) resultText.text = "동료를 기다리는 중...";
+            if (timerText != null) timerText.text = "대기 중...";
+
+            foreach (var box in keyBoxes) if (box != null) box.gameObject.SetActive(false);
+            foreach (var txt in keyTexts) if (txt != null) txt.gameObject.SetActive(false);
+
+            ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable { { "QTE_Success", true } };
+            PhotonNetwork.LocalPlayer.SetCustomProperties(props);
         }
-        // 단 1번이라도 실패하면 즉시 전체가 2페이즈로 리셋 (가차없음!)
         else if (loseCount >= 1)
         {
+            isRoundActive = false;
+            ExitGames.Client.Photon.Hashtable props = new ExitGames.Client.Photon.Hashtable { { "QTE_Fail", true } };
+            PhotonNetwork.LocalPlayer.SetCustomProperties(props);
+
             FinishQTE(false);
         }
-        // 아직 승부가 안 났으면(1승, 2승 등) 연출 감상 후 다음 라운드 진행
         else
         {
             Invoke("InvokeNextRound", actionAnimationDelay);
         }
     }
 
+    // ==========================================================
+    // ⭐ 네트워크 동기화 파트 (두 명 모두 성공했는지 감지하는 곳)
+    // ==========================================================
+    public override void OnPlayerPropertiesUpdate(Player targetPlayer, ExitGames.Client.Photon.Hashtable changedProps)
+    {
+        if (isGlobalSuccessTriggered) return;
+
+        if (changedProps.ContainsKey("QTE_Fail") && (bool)changedProps["QTE_Fail"] == true)
+        {
+            isGlobalSuccessTriggered = true;
+            FinishQTE(false);
+            return;
+        }
+
+        if (changedProps.ContainsKey("QTE_Success") && (bool)changedProps["QTE_Success"] == true)
+        {
+            CheckAllPlayersSuccess();
+        }
+    }
+
+    void CheckAllPlayersSuccess()
+    {
+        if (isGlobalSuccessTriggered) return;
+
+        int successCount = 0;
+        foreach (Player p in PhotonNetwork.PlayerList)
+        {
+            if (p.CustomProperties.TryGetValue("QTE_Success", out object isSuccess))
+            {
+                if ((bool)isSuccess) successCount++;
+            }
+        }
+
+        // 💖 드디어 두 명(현재 방 인원수) 모두 끝마쳤을 때!
+        if (successCount >= PhotonNetwork.CurrentRoom.PlayerCount)
+        {
+            isGlobalSuccessTriggered = true;
+
+            // 방장이 대표로 텔레포트 및 부활 명령 쏘기
+            if (PhotonNetwork.IsMasterClient)
+            {
+                TriggerSuccess();
+            }
+
+            // 모든 유저 공통: 컷신 매니저 완전 해제 및 QTE 종료
+            FinishQTE(true);
+        }
+    }
+
     void TriggerSuccess()
     {
-        FinishQTE(true);
+        Debug.Log("스폰 성공");
+
+        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
+
+        // ⭐ 1번 원인(물리엔진 정지) 완벽 해결: 무조건 부활 명령부터 먼저 발송!
+        foreach (GameObject player in players)
+        {
+            PlayerController pc = player.GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                // 부활 명령 발송 (이 명령이 도착해야 캐릭터가 살아있다고 판단함)
+                pc.photonView.RPC("RPC_GlobalRevive", RpcTarget.All);
+
+                // 동일한 통신 채널로 그 직후에 텔레포트를 보내어 완벽한 순서 보장!
+                if (successSpawnPoint != null)
+                {
+                    pc.photonView.RPC("SyncTeleport", RpcTarget.All, successSpawnPoint.position);
+                }
+            }
+        }
     }
 
     void InvokeNextRound()
     {
-        // 다음 라운드 시작 직전에 컷신 프리팹을 끄고 필드 에셋 복구
         if (currentBoss != null)
         {
             currentBoss.DeactivateCutsceneManager();
@@ -222,7 +304,13 @@ public class QTEManager : MonoBehaviour
     {
         if (qtePanel != null) qtePanel.SetActive(false);
 
+        // ⭐ 2번 원인(조작 굳음) 완벽 해결: 최종 성공/실패 시 무조건 컷신 강제 해제
         if (currentBoss != null)
+        {
+            currentBoss.DeactivateCutsceneManager();
+        }
+
+        if (PhotonNetwork.IsMasterClient && currentBoss != null)
         {
             currentBoss.photonView.RPC("RPC_SubmitQTEResult", RpcTarget.MasterClient, success);
         }
