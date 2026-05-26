@@ -6,6 +6,13 @@ using System.Collections.Generic;
 public class Boss2Controller : MonoBehaviourPun, IPunObservable
 {
     // ==========================================
+    // ⭐ 테스트/개발 설정
+    // ==========================================
+    [Header("⭐ 테스트/개발 설정")]
+    [Tooltip("체크하면 2번째 보스를 잡아도 최종 보스로 넘어가지 않고 전투가 끝납니다.")]
+    public bool disableFinalBossTransition = false;
+
+    // ==========================================
     // ⭐ 보스 등장 연출 (인트로 컷신) 설정
     // ==========================================
     [Header("⭐ 보스 등장 연출 (인트로) 설정")]
@@ -322,14 +329,7 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     void Update()
     {
-        // ⭐ 인트로가 실행 중이거나 전멸기로 인한 1페이즈 리셋 중일 때는 동작 일시 정지!
-        if (isIntroRunning || isResetting) return;
-
-        // ⭐ [핵심 추가] 방장이 실시간으로 누군가 죽었는지 감시
-        if (PhotonNetwork.IsMasterClient && !isDead)
-        {
-            if (CheckPlayerDeathAndReset()) return; // 누군가 죽어서 리셋시켰다면 Update 조기 종료
-        }
+        if (isIntroRunning) return;
 
         if (activePhase2Sword != null)
         {
@@ -473,35 +473,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
             hasEnteredAttackRange = false;
             if (anim != null) anim.SetBool("isMoving", false);
         }
-    }
-
-    // ==========================================
-    // ⭐ [신규 추가] 플레이어 사망 감지 로직
-    // ==========================================
-    bool CheckPlayerDeathAndReset()
-    {
-        GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-        foreach (GameObject p in players)
-        {
-            PlayerController pc = p.GetComponent<PlayerController>();
-            // 한 명이라도 죽어있거나 체력이 0 이하인 상태를 포착하면
-            if (pc != null && (pc.isDead || pc.currentHealth <= 0))
-            {
-                Debug.Log($"🚨 플레이어 전멸 감지! 연대 책임으로 보스전이 1페이즈로 강제 초기화됩니다.");
-
-                // 모든 방의 보스에게 "1페이즈로 돌아가라!" 명령 하달
-                Boss2Controller[] allBosses = FindObjectsOfType<Boss2Controller>();
-                foreach (Boss2Controller boss in allBosses)
-                {
-                    if (boss.gameObject.activeInHierarchy && !boss.isDead)
-                    {
-                        boss.photonView.RPC("RPC_ResetToPhase1", RpcTarget.All);
-                    }
-                }
-                return true; // 리셋을 진행했으므로 true 반환
-            }
-        }
-        return false;
     }
 
     public Vector3 GetRoomCenter()
@@ -1055,15 +1026,11 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         lastAttackTime = Time.time; lastWaveTime = Time.time; lastLaserBarrageTime = Time.time; lastPhase2SwordTime = Time.time; lastBladeTime = Time.time;
     }
 
-    // ==========================================
-    // ⭐ 1페이즈 리셋(초기화) 로직 
-    // ==========================================
     [PunRPC]
     void RPC_ResetToPhase1()
     {
         if (!gameObject.activeInHierarchy) return;
 
-        // ⭐ 리셋 플래그 켜기 (중복 호출 방지)
         isResetting = true;
 
         Vector3 explosionPos = GetRoomCenter() + gimmickAttackOffset;
@@ -1071,7 +1038,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         ClearAllPatterns();
 
-        // 1명이라도 죽으면 연대책임이므로 양쪽 방 플레이어 체력 풀피로 다 살리기
         if (gameObject.name.Contains("Room1")) RestoreAllPlayersHealth();
 
         currentHp = maxHp;
@@ -1083,7 +1049,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
         isGroggy = true;
         if (anim != null) { anim.SetBool("isMoving", false); anim.SetTrigger("doGimmickPrep"); }
 
-        // 잠시 대기했다가 패턴 재개
         yield return new WaitForSeconds(phase2ResetDelay);
 
         isGroggy = false;
@@ -1094,7 +1059,6 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
 
         lastAttackTime = Time.time; lastBladeTime = Time.time; lastWaveTime = Time.time; lastLaserBarrageTime = Time.time; lastPhase2SwordTime = Time.time;
 
-        // ⭐ 리셋 플래그 끄기 (다시 사망 감지 가능)
         isResetting = false;
     }
 
@@ -1369,14 +1333,22 @@ public class Boss2Controller : MonoBehaviourPun, IPunObservable
     {
         yield return new WaitForSeconds(deathAnimationDuration);
 
-        FinalBossEntranceManager finalManager = FindObjectOfType<FinalBossEntranceManager>();
-        if (finalManager != null)
+        // ⭐ 스위치가 꺼져있을(false) 때만 최종 보스 매니저를 부릅니다!
+        if (!disableFinalBossTransition)
         {
-            finalManager.RegisterBossDeath();
+            FinalBossEntranceManager finalManager = FindObjectOfType<FinalBossEntranceManager>();
+            if (finalManager != null)
+            {
+                finalManager.RegisterBossDeath();
+            }
+            Debug.Log($"💀 [{gameObject.name}] 보스2 소멸 및 최종 연출 대기");
+        }
+        else
+        {
+            Debug.Log($"🛑 [테스트 설정] 최종 보스로 넘어가지 않도록 차단되었습니다.");
         }
 
         gameObject.SetActive(false);
-        Debug.Log($"💀 [{gameObject.name}] 보스2 소멸 및 최종 연출 대기");
     }
 
     void ExecuteRandomAttack()
