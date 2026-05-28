@@ -280,6 +280,9 @@ MonoBehaviour:
   - {fileID: 1254913344, guid: 53588a3ab945fd5418f134bae74cac7e, type: 3}
   - {fileID: -1519651474, guid: 9161bc548591a5c4ea07705cec6cc4ca, type: 3}
   deathFrameDelay: 0.3
+  lastFrameHoldTime: 0.2
+  spawnOnDeathPrefabName: pho
+  spawnOnDeathOffset: {x: 0, y: 1, z: 0}
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0

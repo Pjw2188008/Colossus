@@ -94,6 +94,14 @@ public class BossBehavior : MonoBehaviourPun
     public Sprite[] deathSprites;
     [Tooltip("각 이미지가 화면에 유지되는 시간 (초)")]
     public float deathFrameDelay = 0.4f;
+    [Tooltip("마지막 이미지가 뜬 후 보스가 완전히 사라지기 전까지 대기할 시간 (초)")]
+    public float lastFrameHoldTime = 0.2f;
+
+    [Header("사망 후 소환 오브젝트 설정")]
+    [Tooltip("보스가 죽은 뒤 소환할 오브젝트 프리팹 이름 (Resources 폴더 안에 있어야 합니다!)")]
+    public string spawnOnDeathPrefabName = "";
+    [Tooltip("보스가 죽은 위치에서 얼마나 떨어져서 소환할지 오프셋 조정")]
+    public Vector3 spawnOnDeathOffset = new Vector3(0, 0, 0);
 
     private enum BossState { Idle, Patrol, Attack, Dead, Hidden, Asleep }
     private BossState currentState = BossState.Asleep;
@@ -429,17 +437,12 @@ public class BossBehavior : MonoBehaviourPun
             starterBox.photonView.RPC("SyncResetBox", RpcTarget.All);
         }
 
-        // ⭐ 핵심 수정: 중복되던 복잡한 부활 코드를 지우고, 플레이어의 '만능 부활 버튼'을 직접 눌러줍니다!
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         foreach (PlayerController pc in allPlayers)
         {
-            // 각 클라이언트가 '자기 자신의 캐릭터'만 책임지고 부활시키도록 합니다.
             if (pc != null && pc.photonView.IsMine)
             {
-                // 플레이어가 부활할 위치(체크포인트)를 전달해줍니다.
                 pc.SetCheckpoint(checkpointPos);
-
-                // 플레이어 스크립트에 만들어둔 완벽한 부활 함수 호출! (체력 100% + 체력바 UI 복구 + 텔레포트)
                 pc.ReviveAndTeleport();
             }
         }
@@ -820,6 +823,10 @@ public class BossBehavior : MonoBehaviourPun
     public void TakeDamage(int damage)
     {
         if (currentState == BossState.Dead || currentState == BossState.Hidden || currentState == BossState.Asleep) return;
+
+        // ⭐ 상단 타겟 UI 지정 오류 수정 (currentHp와 maxHp를 함께 전달하도록 수정됨)
+        if (TargetHealthUI.Instance != null) TargetHealthUI.Instance.SetTarget(gameObject, "보스 몬스터", currentHp, maxHp);
+
         if (PhotonNetwork.IsConnected) photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
         else SyncTakeDamage(damage);
     }
@@ -1079,7 +1086,15 @@ public class BossBehavior : MonoBehaviourPun
                 {
                     mainSr.sprite = deathSprites[i];
                 }
-                yield return new WaitForSeconds(deathFrameDelay);
+
+                if (i < deathSprites.Length - 1)
+                {
+                    yield return new WaitForSeconds(deathFrameDelay);
+                }
+                else
+                {
+                    yield return new WaitForSeconds(lastFrameHoldTime);
+                }
             }
         }
         else
@@ -1089,15 +1104,25 @@ public class BossBehavior : MonoBehaviourPun
 
         if (PhotonNetwork.IsConnected && PhotonNetwork.IsMasterClient)
         {
+            if (!string.IsNullOrEmpty(spawnOnDeathPrefabName))
+            {
+                PhotonNetwork.Instantiate(spawnOnDeathPrefabName, transform.position + spawnOnDeathOffset, Quaternion.identity);
+            }
             PhotonNetwork.Destroy(gameObject);
         }
         else if (!PhotonNetwork.IsConnected)
         {
+            if (!string.IsNullOrEmpty(spawnOnDeathPrefabName))
+            {
+                GameObject spawnPrefab = Resources.Load<GameObject>(spawnOnDeathPrefabName);
+                if (spawnPrefab != null) Instantiate(spawnPrefab, transform.position + spawnOnDeathOffset, Quaternion.identity);
+            }
             Destroy(gameObject);
         }
     }
 
     public void ApplyBind(float duration, Vector3 exactPos) { StartCoroutine(BindRoutine(duration)); }
+
     private IEnumerator BindRoutine(float duration)
     {
         isBound = true;
