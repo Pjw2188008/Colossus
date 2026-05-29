@@ -78,7 +78,7 @@ public class BossPatternManager : MonoBehaviourPun
     public Sprite faceInstantKill;
     public Sprite facePhase2;
     [Tooltip("보스 처치 시 고정될 얼굴 (BossDie4)")]
-    public Sprite faceDefeated; // ⭐ 신규 추가
+    public Sprite faceDefeated;
 
     public float p2SlamWarningDelay = 1.5f;
     public float p2SlamSpeed = 60f;
@@ -121,9 +121,17 @@ public class BossPatternManager : MonoBehaviourPun
     public int tentacleMaxHP = 1000;
     public int tentacleDamage = 30;
 
-    [Header("🏆 클리어 조건")]
+    [Header("🏆 클리어 조건 및 보상 소환 ⭐")]
     public int requiredTentacleKills = 2;
     private int tentaclesKilled = 0;
+
+    // ⭐ 새로 추가된 소환 설정 변수들
+    [Tooltip("보스 처치 시 소환될 프리팹 이름 (반드시 Resources 폴더 안에 있어야 합니다!)")]
+    public string rewardPrefabName = "ClearPortal";
+    [Tooltip("보상/포탈을 소환할 맵의 특정 위치")]
+    public Transform rewardSpawnPoint;
+    [Tooltip("사망 애니메이션(BossDie4) 재생 후 몇 초 뒤에 소환할지 대기 시간")]
+    public float rewardSpawnDelay = 2.0f;
 
     private bool isTentaclePhase = false;
     private Coroutine tentaclePatternCoroutine;
@@ -722,7 +730,9 @@ public class BossPatternManager : MonoBehaviourPun
         }
     }
 
-    // ⭐ [핵심 추가] 게임 클리어 시 사망 애니메이션 실행
+    // ==========================================
+    // ⭐ [핵심 추가] 게임 클리어 시 보상 소환
+    // ==========================================
     [PunRPC]
     public void RPC_BossDefeated()
     {
@@ -733,20 +743,41 @@ public class BossPatternManager : MonoBehaviourPun
 
         if (bossBodyAnimator != null)
         {
-            // 혹시 남아있을지 모르는 다른 명령들 깔끔하게 청소!
             bossBodyAnimator.ResetTrigger("doFinalPhase");
             bossBodyAnimator.ResetTrigger("doFinalIdle");
             bossBodyAnimator.ResetTrigger("doWipeoutPrep");
             bossBodyAnimator.ResetTrigger("doIdle");
 
-            // 사망 애니메이션 트리거!
+            // 'BossDie4' 애니메이션을 실행할 트리거 발동
             bossBodyAnimator.SetTrigger("doDie");
         }
 
-        // 애니메이션이 끝난 후에도 얼굴을 계속 유지시키기 위해 스크립트로도 쐐기 박기
         if (bossFaceRenderer != null && faceDefeated != null)
         {
             bossFaceRenderer.sprite = faceDefeated;
+        }
+
+        // ⭐ 오직 마스터 클라이언트만 딜레이 후 지정 위치에 프리팹을 소환합니다!
+        if (PhotonNetwork.IsMasterClient)
+        {
+            StartCoroutine(SpawnRewardRoutine());
+        }
+    }
+
+    private IEnumerator SpawnRewardRoutine()
+    {
+        // 'BossDie4' 애니메이션이 연출될 시간만큼 기다려줍니다.
+        yield return new WaitForSeconds(rewardSpawnDelay);
+
+        // 지정된 위치와 이름이 있는지 안전하게 체크 후 소환!
+        if (!string.IsNullOrEmpty(rewardPrefabName) && rewardSpawnPoint != null)
+        {
+            PhotonNetwork.Instantiate(rewardPrefabName, rewardSpawnPoint.position, Quaternion.identity);
+            Debug.Log($"🎁 {rewardPrefabName} 오브젝트가 지정된 위치에 소환되었습니다!");
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ 소환할 프리팹 이름(Reward Prefab Name)이나 지정 위치(Reward Spawn Point)가 비어있습니다. 인스펙터를 확인해주세요.");
         }
     }
 

@@ -99,7 +99,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c571160133b3cb4488e3222f297162f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  targetSpawnPoint: {fileID: 5675061945127002304, guid: 9da1f9ffcf2f82148b91c5c576f3320b, type: 3}
+  targetSpawnPointName: spawn
   interactKey: 102
   autoTeleportOnTouch: 0
 --- !u!114 &-2508790944119973530
