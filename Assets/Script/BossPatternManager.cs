@@ -14,6 +14,11 @@ public class BossPatternManager : MonoBehaviourPun
     public float spawnHeightY = 15f;
     public float spawnMinY = 0f;
 
+    // ⭐ 신규 추가: 보스 죽었을 때 없앨 포탈을 지정하는 칸
+    [Header("입장 포탈 설정")]
+    [Tooltip("보스가 죽었을 때 비활성화 할 포탈 오브젝트를 여기에 넣으세요.")]
+    public GameObject entrancePortal;
+
     private bool isWipeoutPreparing = false;
 
     // ==========================================
@@ -731,7 +736,7 @@ public class BossPatternManager : MonoBehaviourPun
     }
 
     // ==========================================
-    // ⭐ [핵심 추가] 게임 클리어 시 보상 소환
+    // ⭐ [핵심 추가] 게임 클리어 시 보상 소환 및 포탈 비활성화
     // ==========================================
     [PunRPC]
     public void RPC_BossDefeated()
@@ -755,6 +760,21 @@ public class BossPatternManager : MonoBehaviourPun
         if (bossFaceRenderer != null && faceDefeated != null)
         {
             bossFaceRenderer.sprite = faceDefeated;
+        }
+
+        // ⭐ 포탈 비활성화 로직
+        if (entrancePortal != null)
+        {
+            entrancePortal.SetActive(false);
+        }
+        else
+        {
+            // 인스펙터 연결을 깜빡했어도 알아서 찾아 꺼줍니다!
+            BossPortal[] portals = FindObjectsOfType<BossPortal>();
+            foreach (BossPortal portal in portals)
+            {
+                if (portal != null) portal.gameObject.SetActive(false);
+            }
         }
 
         // ⭐ 오직 마스터 클라이언트만 딜레이 후 지정 위치에 프리팹을 소환합니다!

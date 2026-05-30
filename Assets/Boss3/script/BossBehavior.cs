@@ -103,6 +103,11 @@ public class BossBehavior : MonoBehaviourPun
     [Tooltip("보스가 죽은 위치에서 얼마나 떨어져서 소환할지 오프셋 조정")]
     public Vector3 spawnOnDeathOffset = new Vector3(0, 0, 0);
 
+    // ⭐ 신규 추가: 보스 죽었을 때 없앨 포탈을 지정하는 칸
+    [Header("입장 포탈 설정")]
+    [Tooltip("보스가 죽었을 때 비활성화 할 포탈 오브젝트를 여기에 넣으세요.")]
+    public GameObject entrancePortal;
+
     private enum BossState { Idle, Patrol, Attack, Dead, Hidden, Asleep }
     private BossState currentState = BossState.Asleep;
 
@@ -824,7 +829,6 @@ public class BossBehavior : MonoBehaviourPun
     {
         if (currentState == BossState.Dead || currentState == BossState.Hidden || currentState == BossState.Asleep) return;
 
-        // ⭐ 상단 타겟 UI 지정 오류 수정 (currentHp와 maxHp를 함께 전달하도록 수정됨)
         if (TargetHealthUI.Instance != null) TargetHealthUI.Instance.SetTarget(gameObject, "보스 몬스터", currentHp, maxHp);
 
         if (PhotonNetwork.IsConnected) photonView.RPC("SyncTakeDamage", RpcTarget.All, damage);
@@ -1064,6 +1068,21 @@ public class BossBehavior : MonoBehaviourPun
         }
 
         StopAllCoroutines();
+
+        // ⭐ 포탈 비활성화 로직 추가
+        if (entrancePortal != null)
+        {
+            entrancePortal.SetActive(false);
+        }
+        else
+        {
+            // 인스펙터 연결을 깜빡했어도 알아서 찾아 꺼줍니다!
+            BossPortal[] portals = FindObjectsOfType<BossPortal>();
+            foreach (BossPortal portal in portals)
+            {
+                if (portal != null) portal.gameObject.SetActive(false);
+            }
+        }
 
         StartCoroutine(DeathAnimationRoutine());
     }

@@ -24276,6 +24276,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 9048828615587046519, guid: 17dd3658f8eb4464aa4a6a7ec817273f, type: 3}
   m_PrefabInstance: {fileID: 1365893463}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1365893465 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5465240624382660125, guid: 17dd3658f8eb4464aa4a6a7ec817273f, type: 3}
+  m_PrefabInstance: {fileID: 1365893463}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1373294514
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -34215,6 +34220,7 @@ MonoBehaviour:
   spawnMaxX: {fileID: 1610772956}
   spawnHeightY: 22.4
   spawnMinY: 5.84
+  entrancePortal: {fileID: 1365893465}
   rockPrefab: {fileID: 282917320279637221, guid: e5be890b3414177499608496afb9bf36, type: 3}
   warningPrefab: {fileID: 5979199902985602627, guid: 91de947fff44abd4e9b5f8d9bd69dcc7, type: 3}
   warningDelay: 1
@@ -37617,6 +37623,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2024697735}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: entrancePortal
+      value: 
+      objectReference: {fileID: 9086571779686778207}
+    - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: roomLeftBoundary
       value: 
       objectReference: {fileID: 0}
@@ -40801,6 +40811,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 17dd3658f8eb4464aa4a6a7ec817273f, type: 3}
+--- !u!1 &9086571779686778207 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5465240624382660125, guid: 17dd3658f8eb4464aa4a6a7ec817273f, type: 3}
+  m_PrefabInstance: {fileID: 9086571779686778206}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
