@@ -124,6 +124,9 @@ public class BossBehavior : MonoBehaviourPun
 
     private bool isWaitingForRevive = false;
 
+    // ⭐ 로컬 이펙트(마법진 등)를 추적하기 위한 리스트
+    private List<GameObject> activeLocalEffects = new List<GameObject>();
+
     void Start()
     {
         isAsleep = true;
@@ -354,11 +357,30 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
+    // ⭐ 안전한 오브젝트 삭제를 위한 헬퍼 함수 (에러 완벽 방지)
+    private void SafeDestroy(GameObject obj)
+    {
+        if (obj == null) return;
+
+        PhotonView pv = obj.GetComponent<PhotonView>();
+        // 포톤을 통해 생성된 '네트워크 오브젝트'면서 '내 소유'일 때만 포톤 전용 삭제 사용
+        if (pv != null && pv.InstantiationId > 0 && pv.IsMine)
+        {
+            PhotonNetwork.Destroy(obj);
+        }
+        else
+        {
+            // 로컬로 임시 생성된 스킬 이펙트나 마법진은 일반 삭제 사용
+            Destroy(obj);
+        }
+    }
+
     [PunRPC]
     private void SyncResetBossRoom(Vector3 checkpointPos)
     {
         Debug.Log("🔄 [보스방 리셋] 플레이어 사망! 즉시 보스방 초기화 및 전원 부활을 진행합니다.");
 
+        // 💡 실행 중인 코루틴 중지 (소환 연출 등)
         StopAllCoroutines();
         hitFlashCoroutine = null;
 
@@ -384,51 +406,85 @@ public class BossBehavior : MonoBehaviourPun
             actualChairRenderer.sprite = originalChairSprite;
         }
 
+        // ⭐ 포탈 다시 활성화 (리셋 시에는 포탈이 열려있어야 함)
+        if (entrancePortal != null)
+        {
+            entrancePortal.SetActive(true);
+        }
+        else
+        {
+            // 인스펙터 연결을 깜빡했어도 알아서 찾아 켜줍니다!
+            BossPortal[] portals = FindObjectsOfType<BossPortal>(true); // 비활성화된 것도 포함해서 검색
+            foreach (BossPortal portal in portals)
+            {
+                if (portal != null) portal.gameObject.SetActive(true);
+            }
+        }
+
+        // ⭐ [핵심 추가] 모든 클라이언트에서 각자 화면에 띄운 로컬 마법진/가시 이펙트를 싹 다 지웁니다!
+        foreach (GameObject fx in activeLocalEffects)
+        {
+            if (fx != null) Destroy(fx);
+        }
+        activeLocalEffects.Clear();
+
+        // 가시(SpikePillar)는 스크립트로도 한 번 더 확실하게 찾아 지웁니다.
+        SpikePillar[] localSpears = FindObjectsOfType<SpikePillar>();
+        foreach (var s in localSpears) { if (s != null) Destroy(s.gameObject); }
+
+        // ⭐ 마스터 클라이언트에서 네트워크 소환수 정리 강화 (에러 방지 처리 완비)
         if (PhotonNetwork.IsMasterClient)
         {
-            foreach (var mob in spawnedMonstersList)
+            try
             {
-                if (mob != null) PhotonNetwork.Destroy(mob);
-            }
-            spawnedMonstersList.Clear();
-
-            BossTower[] towers = FindObjectsOfType<BossTower>();
-            foreach (var t in towers)
-            {
-                if (t != null && t.photonView.IsMine) PhotonNetwork.Destroy(t.gameObject);
-            }
-
-            BarrelProjectile[] barrels = FindObjectsOfType<BarrelProjectile>();
-            foreach (var b in barrels)
-            {
-                if (b != null && b.photonView.IsMine) PhotonNetwork.Destroy(b.gameObject);
-            }
-
-            BossFireball[] fireballs = FindObjectsOfType<BossFireball>();
-            foreach (var f in fireballs) { if (f != null && f.photonView.IsMine) PhotonNetwork.Destroy(f.gameObject); }
-
-            BossSpear[] spears = FindObjectsOfType<BossSpear>();
-            foreach (var s in spears) { if (s != null && s.photonView.IsMine) PhotonNetwork.Destroy(s.gameObject); }
-
-            MagicArrow[] arrows = FindObjectsOfType<MagicArrow>();
-            foreach (var a in arrows) { if (a != null && a.photonView.IsMine) PhotonNetwork.Destroy(a.gameObject); }
-
-            FallingSphere[] spheres = FindObjectsOfType<FallingSphere>();
-            foreach (var s in spheres) { if (s != null && s.photonView.IsMine) PhotonNetwork.Destroy(s.gameObject); }
-
-            TowerBall[] towerBalls = FindObjectsOfType<TowerBall>();
-            foreach (var tb in towerBalls) { if (tb != null && tb.photonView.IsMine) PhotonNetwork.Destroy(tb.gameObject); }
-
-            MonoBehaviourPun[] allPuns = FindObjectsOfType<MonoBehaviourPun>();
-            foreach (var p in allPuns)
-            {
-                if (p != null && p.photonView.IsMine)
+                // 1. **spawnedMonstersList** 정리 (MonsterLoader가 추가한 몹들)
+                foreach (var mob in spawnedMonstersList)
                 {
-                    if (p.gameObject.name.Contains("FireZone") || p.gameObject.name.Contains("BombExplosion"))
+                    SafeDestroy(mob);
+                }
+                spawnedMonstersList.Clear();
+
+                // 2. **BossTower** 정리
+                BossTower[] towers = FindObjectsOfType<BossTower>();
+                foreach (var t in towers) { if (t != null) SafeDestroy(t.gameObject); }
+
+                // 3. **BarrelProjectile** 정리
+                BarrelProjectile[] barrels = FindObjectsOfType<BarrelProjectile>();
+                foreach (var b in barrels) { if (b != null) SafeDestroy(b.gameObject); }
+
+                // 4. **BossFireball** 정리
+                BossFireball[] fireballs = FindObjectsOfType<BossFireball>();
+                foreach (var f in fireballs) { if (f != null) SafeDestroy(f.gameObject); }
+
+                // 5. **MagicArrow** 정리
+                MagicArrow[] arrows = FindObjectsOfType<MagicArrow>();
+                foreach (var a in arrows) { if (a != null) SafeDestroy(a.gameObject); }
+
+                // 6. **FallingSphere** 정리
+                FallingSphere[] spheres = FindObjectsOfType<FallingSphere>();
+                foreach (var s in spheres) { if (s != null) SafeDestroy(s.gameObject); }
+
+                // 7. **TowerBall** 정리
+                TowerBall[] towerBalls = FindObjectsOfType<TowerBall>();
+                foreach (var tb in towerBalls) { if (tb != null) SafeDestroy(tb.gameObject); }
+
+                // 8. generic search for network objects that need cleanup
+                MonoBehaviourPun[] allPuns = FindObjectsOfType<MonoBehaviourPun>();
+                foreach (var p in allPuns)
+                {
+                    if (p != null && p.gameObject != null)
                     {
-                        PhotonNetwork.Destroy(p.gameObject);
+                        if (p.gameObject.name.Contains("FireZone") || p.gameObject.name.Contains("BombExplosion") ||
+                            p.gameObject.name.Contains(monsterPrefabName) || p.gameObject.name.Contains("MagicCircle"))
+                        {
+                            SafeDestroy(p.gameObject);
+                        }
                     }
                 }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"🚨 [보스방 리셋] 찌꺼기 삭제 중 에러 발생 (무시됨): {e.Message}");
             }
         }
 
@@ -508,7 +564,13 @@ public class BossBehavior : MonoBehaviourPun
         spawnPos.y += skyCircleHeight;
 
         GameObject skyCircle = null;
-        if (skyMagicCirclePrefab != null) skyCircle = Instantiate(skyMagicCirclePrefab, spawnPos, Quaternion.identity);
+        if (skyMagicCirclePrefab != null)
+        {
+            skyCircle = Instantiate(skyMagicCirclePrefab, spawnPos, Quaternion.identity);
+
+            activeLocalEffects.RemoveAll(fx => fx == null); // 빈 항목 정리
+            activeLocalEffects.Add(skyCircle); // 리스트에 추가
+        }
 
         yield return new WaitForSeconds(1.5f);
 
@@ -613,6 +675,9 @@ public class BossBehavior : MonoBehaviourPun
             Quaternion circleRotation = isMovingRight ? Quaternion.Euler(0, 180, 0) : Quaternion.Euler(0, 0, 0);
             magicCircle = Instantiate(magicCirclePrefab, spawnPos, circleRotation);
             magicCircle.transform.SetParent(transform);
+
+            activeLocalEffects.RemoveAll(fx => fx == null); // 빈 항목 정리
+            activeLocalEffects.Add(magicCircle); // 리스트에 추가
         }
 
         Vector3 lockedTargetPos = Vector3.zero;
@@ -765,6 +830,9 @@ public class BossBehavior : MonoBehaviourPun
             {
                 Vector3 spawnPos = startSpawnPos + new Vector3(direction * (spikeSpacing * i), 0f, 0f);
                 previousSpike = Instantiate(spikePrefab, spawnPos, Quaternion.identity);
+
+                activeLocalEffects.RemoveAll(fx => fx == null); // 빈 항목 정리
+                activeLocalEffects.Add(previousSpike); // 리스트에 추가
             }
 
             if (i < spikeCount) yield return new WaitForSeconds(waveDelay);

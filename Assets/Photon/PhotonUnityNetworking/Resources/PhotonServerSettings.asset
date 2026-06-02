@@ -199,6 +199,8 @@ MonoBehaviour:
   - RPC_FullHealAndRevive
   - RPC_GlobalRevive
   - RPC_UpdateUI
+  - SyncOpenEndingPortal
+  - SyncShowEndingUI
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
