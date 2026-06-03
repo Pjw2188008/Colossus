@@ -166,8 +166,8 @@ public class PlayerController : MonoBehaviourPun
     private bool canBurst = true;
 
     [Header("사운드 설정")]
-    public AudioClip hitSoundClip;
-    public AudioClip attackSoundClip; // ⭐ 기본 공격(휘두르기) 효과음 변수 추가
+    public AudioClip hitSoundClip;     // 타격음 (적을 맞췄을 때)
+    public AudioClip attackSoundClip;  // 공격음 (무기를 허공에 휘두를 때)
     private AudioSource audioSource;
 
     [Header("레이어 설정")]
@@ -206,7 +206,7 @@ public class PlayerController : MonoBehaviourPun
         impulseSource = GetComponent<CinemachineImpulseSource>();
         playerCollider = GetComponent<Collider2D>();
 
-        // ⭐ 오디오 소스 초기화 (없으면 자동으로 추가)
+        // 오디오 소스 가져오기 (없으면 자동 추가)
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
@@ -666,7 +666,10 @@ public class PlayerController : MonoBehaviourPun
         Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(boxCenter, boxSize, 0f, enemyLayer);
 
         if (hitEnemies.Length > 0 && impulseSource != null)
+        {
             impulseSource.GenerateImpulse(new Vector3(direction * finishHitShakeForce, 0f, 0f));
+            photonView.RPC("SyncPlayHitSound", RpcTarget.All); // 타격음 재생
+        }
 
         foreach (Collider2D enemy in hitEnemies)
         {
@@ -1377,24 +1380,50 @@ public class PlayerController : MonoBehaviourPun
         TeleportToSafePosition();
     }
 
+    // ⭐ 이 함수를 통째로 추가해 주세요! (QTE 성공 시 굳음 완벽 해제용)
+    public void ResetActionStates()
+    {
+        isDashing = false;
+        isAttacking = false;
+        isLunging = false;
+        isIaijutsu = false;
+        isBursting = false;
+        isHovering = false;
+        isDoubleJumpingAction = false;
+        isAnchored = false;
+        isHitCooldown = false;
+        isESkillUsed = false;
+        isQSkillUsed = false;
+    }
+
     [PunRPC]
     public void RPC_GlobalRevive()
     {
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         foreach (PlayerController p in allPlayers)
         {
+            p.enabled = true;
             p.isDead = false;
             p.currentHealth = p.maxHealth;
-
             p.RPC_SetSpectatorMode(false);
             p.UpdateHealthUI();
 
             if (p.followCameraCoroutine != null)
                 p.StopCoroutine(p.followCameraCoroutine);
 
-            if (p.photonView.IsMine && p.vcam != null)
+            if (p.photonView.IsMine)
             {
-                p.vcam.Follow = p.transform;
+                if (p.vcam != null) p.vcam.Follow = p.transform;
+
+                if (p.rb != null)
+                {
+                    p.rb.bodyType = RigidbodyType2D.Dynamic;
+                    p.rb.simulated = true;
+                    p.rb.WakeUp();
+                }
+
+                // 모든 굳음 플래그를 깔끔하게 리셋
+                p.ResetActionStates();
             }
         }
     }
@@ -1454,7 +1483,7 @@ public class PlayerController : MonoBehaviourPun
 
         if (hitEnemies.Length > 0)
         {
-            // ⭐ 오직 평타가 적중했을 때만 찰진 타격음 동기화 및 재생!
+            // ⭐ 타격 시 사운드 네트워크 재생 (나와 상대방 화면 모두에 들림)
             photonView.RPC("SyncPlayHitSound", RpcTarget.All);
 
             if (impulseSource != null)
@@ -1499,13 +1528,13 @@ public class PlayerController : MonoBehaviourPun
 
     IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
-    // ⭐ 빠져있던 타격음 재생 RPC 함수 추가!
+    // ⭐ 타격음 재생 RPC 함수
     [PunRPC]
     void SyncPlayHitSound()
     {
         if (audioSource != null && hitSoundClip != null)
         {
-            audioSource.pitch = Random.Range(0.9f, 1.1f); // 타격음도 찰지게 피치 조절
+            audioSource.pitch = Random.Range(0.9f, 1.1f); // 약간씩 소리 높낮이를 다르게 해서 찰지게 만듦
             audioSource.PlayOneShot(hitSoundClip);
         }
     }
@@ -1520,10 +1549,10 @@ public class PlayerController : MonoBehaviourPun
         if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doAttack2");
 
-        // ⭐ 내 화면에서 허공에 휘두르는 소리 재생
+        // ⭐ 허공에 휘두르는 소리 재생
         if (audioSource != null && attackSoundClip != null)
         {
-            audioSource.pitch = Random.Range(0.9f, 1.1f); // 약간씩 소리 높낮이를 다르게 해서 찰지게 만듦
+            audioSource.pitch = Random.Range(0.9f, 1.1f);
             audioSource.PlayOneShot(attackSoundClip);
         }
 
@@ -1538,7 +1567,7 @@ public class PlayerController : MonoBehaviourPun
         if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doAttack2");
 
-        // ⭐ 상대방 화면에서도 똑같이 휘두르는 소리 재생
+        // ⭐ 허공에 휘두르는 소리 동기화 재생
         if (audioSource != null && attackSoundClip != null)
         {
             audioSource.pitch = Random.Range(0.9f, 1.1f);
@@ -1711,7 +1740,11 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncTeleport(Vector3 targetPos)
     {
+        // ⭐ 보스가 스크립트를 꺼버렸을 수 있으니 무조건 자기 자신을 켭니다!
+        this.enabled = true;
         gameObject.SetActive(true);
+
+        Time.timeScale = 1f;
 
         if (!isDead)
         {
@@ -1722,7 +1755,7 @@ public class PlayerController : MonoBehaviourPun
             if (anim != null) anim.enabled = true;
         }
 
-        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, 0f);
+        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, transform.position.z);
         transform.position = fixedPos;
 
         if (photonView.IsMine && vcam != null && !isDead)
@@ -1734,7 +1767,14 @@ public class PlayerController : MonoBehaviourPun
         if (rb != null)
         {
             rb.velocity = Vector2.zero;
-            if (!photonView.IsMine || isDead)
+
+            if (photonView.IsMine && !isDead)
+            {
+                rb.bodyType = RigidbodyType2D.Dynamic;
+                rb.simulated = true;
+                rb.WakeUp();
+            }
+            else if (!photonView.IsMine || isDead)
             {
                 rb.bodyType = RigidbodyType2D.Kinematic;
                 rb.gravityScale = 0f;
@@ -1742,6 +1782,10 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (isAnchored) ReleaseAnchor();
-        isDashing = false;
+
+        if (photonView.IsMine)
+        {
+            ResetActionStates();
+        }
     }
 }
