@@ -165,6 +165,11 @@ public class PlayerController : MonoBehaviourPun
 
     private bool canBurst = true;
 
+    [Header("사운드 설정")]
+    public AudioClip hitSoundClip;
+    public AudioClip attackSoundClip; // ⭐ 기본 공격(휘두르기) 효과음 변수 추가
+    private AudioSource audioSource;
+
     [Header("레이어 설정")]
     public string playerLayerName = "Player";
     public string wallLayerName = "Wall";
@@ -200,6 +205,10 @@ public class PlayerController : MonoBehaviourPun
         anim = GetComponent<Animator>();
         impulseSource = GetComponent<CinemachineImpulseSource>();
         playerCollider = GetComponent<Collider2D>();
+
+        // ⭐ 오디오 소스 초기화 (없으면 자동으로 추가)
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
 
         currentHealth = maxHealth;
         currentHoverTime = hoverMaxTime;
@@ -1374,39 +1383,18 @@ public class PlayerController : MonoBehaviourPun
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         foreach (PlayerController p in allPlayers)
         {
-            // ⭐ 보스가 스크립트를 꺼버렸을 수 있으니 강제로 켜줍니다!
-            p.enabled = true;
-
             p.isDead = false;
             p.currentHealth = p.maxHealth;
+
             p.RPC_SetSpectatorMode(false);
             p.UpdateHealthUI();
 
             if (p.followCameraCoroutine != null)
                 p.StopCoroutine(p.followCameraCoroutine);
 
-            if (p.photonView.IsMine)
+            if (p.photonView.IsMine && p.vcam != null)
             {
-                if (p.vcam != null) p.vcam.Follow = p.transform;
-
-                if (p.rb != null)
-                {
-                    p.rb.bodyType = RigidbodyType2D.Dynamic;
-                    p.rb.simulated = true;
-                    p.rb.WakeUp();
-                }
-
-                p.isDashing = false;
-                p.isAttacking = false;
-                p.isLunging = false;
-                p.isIaijutsu = false;
-                p.isBursting = false;
-                p.isHovering = false;
-                p.isDoubleJumpingAction = false;
-                p.isAnchored = false;
-                p.isHitCooldown = false;
-                p.isESkillUsed = false;
-                p.isQSkillUsed = false;
+                p.vcam.Follow = p.transform;
             }
         }
     }
@@ -1466,6 +1454,9 @@ public class PlayerController : MonoBehaviourPun
 
         if (hitEnemies.Length > 0)
         {
+            // ⭐ 오직 평타가 적중했을 때만 찰진 타격음 동기화 및 재생!
+            photonView.RPC("SyncPlayHitSound", RpcTarget.All);
+
             if (impulseSource != null)
             {
                 float direction = isFacingRight ? 1f : -1f;
@@ -1508,6 +1499,17 @@ public class PlayerController : MonoBehaviourPun
 
     IEnumerator HitStopRoutine(float duration) { Time.timeScale = 0f; yield return new WaitForSecondsRealtime(duration); Time.timeScale = 1f; }
 
+    // ⭐ 빠져있던 타격음 재생 RPC 함수 추가!
+    [PunRPC]
+    void SyncPlayHitSound()
+    {
+        if (audioSource != null && hitSoundClip != null)
+        {
+            audioSource.pitch = Random.Range(0.9f, 1.1f); // 타격음도 찰지게 피치 조절
+            audioSource.PlayOneShot(hitSoundClip);
+        }
+    }
+
     void HandleAttackInput()
     {
         isAttacking = true;
@@ -1517,6 +1519,13 @@ public class PlayerController : MonoBehaviourPun
 
         if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doAttack2");
+
+        // ⭐ 내 화면에서 허공에 휘두르는 소리 재생
+        if (audioSource != null && attackSoundClip != null)
+        {
+            audioSource.pitch = Random.Range(0.9f, 1.1f); // 약간씩 소리 높낮이를 다르게 해서 찰지게 만듦
+            audioSource.PlayOneShot(attackSoundClip);
+        }
 
         photonView.RPC("SyncAttackAnimation", RpcTarget.Others);
 
@@ -1528,6 +1537,13 @@ public class PlayerController : MonoBehaviourPun
     {
         if (anim == null) anim = GetComponent<Animator>();
         if (anim != null) anim.SetTrigger("doAttack2");
+
+        // ⭐ 상대방 화면에서도 똑같이 휘두르는 소리 재생
+        if (audioSource != null && attackSoundClip != null)
+        {
+            audioSource.pitch = Random.Range(0.9f, 1.1f);
+            audioSource.PlayOneShot(attackSoundClip);
+        }
     }
 
     void FixedUpdate()
@@ -1695,11 +1711,7 @@ public class PlayerController : MonoBehaviourPun
     [PunRPC]
     void SyncTeleport(Vector3 targetPos)
     {
-        // ⭐ 보스가 스크립트를 꺼버렸을 수 있으니 무조건 자기 자신을 켭니다!
-        this.enabled = true;
         gameObject.SetActive(true);
-
-        Time.timeScale = 1f;
 
         if (!isDead)
         {
@@ -1710,7 +1722,7 @@ public class PlayerController : MonoBehaviourPun
             if (anim != null) anim.enabled = true;
         }
 
-        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, transform.position.z);
+        Vector3 fixedPos = new Vector3(targetPos.x, targetPos.y, 0f);
         transform.position = fixedPos;
 
         if (photonView.IsMine && vcam != null && !isDead)
@@ -1722,14 +1734,7 @@ public class PlayerController : MonoBehaviourPun
         if (rb != null)
         {
             rb.velocity = Vector2.zero;
-
-            if (photonView.IsMine && !isDead)
-            {
-                rb.bodyType = RigidbodyType2D.Dynamic;
-                rb.simulated = true;
-                rb.WakeUp();
-            }
-            else if (!photonView.IsMine || isDead)
+            if (!photonView.IsMine || isDead)
             {
                 rb.bodyType = RigidbodyType2D.Kinematic;
                 rb.gravityScale = 0f;
@@ -1737,20 +1742,6 @@ public class PlayerController : MonoBehaviourPun
         }
 
         if (isAnchored) ReleaseAnchor();
-
-        if (photonView.IsMine)
-        {
-            isDashing = false;
-            isAttacking = false;
-            isLunging = false;
-            isIaijutsu = false;
-            isBursting = false;
-            isHovering = false;
-            isDoubleJumpingAction = false;
-            isAnchored = false;
-            isHitCooldown = false;
-            isESkillUsed = false;
-            isQSkillUsed = false;
-        }
+        isDashing = false;
     }
 }

@@ -201,6 +201,7 @@ MonoBehaviour:
   - RPC_UpdateUI
   - SyncOpenEndingPortal
   - SyncShowEndingUI
+  - SyncPlayHitSound
   DisableAutoOpenWizard: 1
   ShowSettings: 0
   DevRegionSetOnce: 1
