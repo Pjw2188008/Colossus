@@ -663,8 +663,8 @@ MonoBehaviour:
   missShakeForce: 0.05
   hitShakeForce: 0.3
   finishHitShakeForce: 0.6
-  hitSoundClip: {fileID: 8300000, guid: 30bc54a6127b8c943be38a9ad3d32f00, type: 3}
-  attackSoundClip: {fileID: 0}
+  hitSoundClip: {fileID: 8300000, guid: 7f498fd3a71349748a22fc483068baca, type: 3}
+  attackSoundClip: {fileID: 8300000, guid: 539f7d83054f1ce48ac5b4d4d9c93a3a, type: 3}
   playerLayerName: Player
   wallLayerName: Wall
   vcam: {fileID: 0}
