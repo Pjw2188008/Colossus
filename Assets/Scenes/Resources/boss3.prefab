@@ -282,7 +282,8 @@ MonoBehaviour:
   deathFrameDelay: 0.3
   lastFrameHoldTime: 0.2
   spawnOnDeathPrefabName: pho
-  spawnOnDeathOffset: {x: 0, y: 1, z: 0}
+  spawnOnDeathOffset: {x: 0, y: 1.2, z: 0}
+  entrancePortal: {fileID: 0}
 --- !u!114 &-956867022552647651
 MonoBehaviour:
   m_ObjectHideFlags: 0
