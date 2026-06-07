@@ -7675,6 +7675,14 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: slamDamage
+      value: 40
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: waveDamage
+      value: 30
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: attackRange
       value: 2
       objectReference: {fileID: 0}
@@ -7684,19 +7692,27 @@ PrefabInstance:
       objectReference: {fileID: 2261982557254115347, guid: c462f1aac1c46e648b8a037459087377, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserDamage
-      value: 5
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: slashDamage
+      value: 40
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveCooldown
-      value: 5
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: bladeCooldown
-      value: 10
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: phase2HpRatio
       value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: attackCooldown
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: cutsceneCamera
@@ -7739,8 +7755,16 @@ PrefabInstance:
       value: 8.3
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: postGimmickDelay
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: slashHitOffset.x
       value: 0.77
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: teleportCooldown
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveSpawnYOffset
@@ -41421,7 +41445,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: fakeChance
-      value: 50
+      value: 60
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: flipBladeY
@@ -41436,6 +41460,14 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: slamDamage
+      value: 40
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: waveDamage
+      value: 30
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: attackRange
       value: 2
       objectReference: {fileID: 0}
@@ -41445,19 +41477,27 @@ PrefabInstance:
       objectReference: {fileID: 2261982557254115347, guid: c462f1aac1c46e648b8a037459087377, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: laserDamage
-      value: 5
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: slashDamage
+      value: 40
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveCooldown
-      value: 5
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: bladeCooldown
-      value: 10
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: phase2HpRatio
       value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: attackCooldown
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: cutsceneCamera
@@ -41504,8 +41544,16 @@ PrefabInstance:
       value: 9.3
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: postGimmickDelay
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: slashHitOffset.x
       value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
+      propertyPath: teleportCooldown
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: waveSpawnYOffset
@@ -41537,7 +41585,7 @@ PrefabInstance:
       objectReference: {fileID: 3205117324711668478, guid: 42824148be6f9f5459c61acc518de0b6, type: 3}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: phase2SwordCooldown
-      value: 8
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 5502578423301280945, guid: f2bd914a49bd9ef4286323759a7e308c, type: 3}
       propertyPath: introCutsceneManager
