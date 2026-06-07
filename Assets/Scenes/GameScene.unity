@@ -38384,7 +38384,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1037832734912697046, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 14.91
+      value: 20.99
       objectReference: {fileID: 0}
     - target: {fileID: 1037832734912697046, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: m_LocalPosition.y
@@ -38447,6 +38447,10 @@ PrefabInstance:
       value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: spikeDamage
+      value: 30
+      objectReference: {fileID: 0}
+    - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: chairRenderer
       value: 
       objectReference: {fileID: 2024697735}
@@ -38454,6 +38458,10 @@ PrefabInstance:
       propertyPath: entrancePortal
       value: 
       objectReference: {fileID: 9086571779686778207}
+    - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: fireballDamage
+      value: 20
+      objectReference: {fileID: 0}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: roomLeftBoundary
       value: 
@@ -38465,6 +38473,10 @@ PrefabInstance:
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: roomRightBoundary
       value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
+      propertyPath: fallingSphereDamage
+      value: 40
       objectReference: {fileID: 0}
     - target: {fileID: 3435221142400454871, guid: 55421a036a9839e449772d1498ed5e48, type: 3}
       propertyPath: magicCircleOffset.y

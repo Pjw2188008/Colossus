@@ -58,6 +58,7 @@ public class BossBehavior : MonoBehaviourPun
     public float spikeSpacing = 1.5f;
     public float waveDelay = 0.15f;
     public float spikeEndDelay = 1.0f;
+    public int spikeDamage = 20; // ⭐ 가시 공격 데미지 조절용
     private float attackTimer = 0f;
 
     [Header("투사체(파이어볼) 기본 공격 설정")]
@@ -67,6 +68,7 @@ public class BossBehavior : MonoBehaviourPun
     public Transform fireballSpawnPoint;
     public float fireballSpawnDelay = 0.5f;
     public float attackEndDelay = 1.0f;
+    public int fireballDamage = 15; // ⭐ 파이어볼 공격 데미지 조절용
     private float basicAttackTimer = 0f;
 
     [Header("2페이즈 전용: 마법진 화살 공격")]
@@ -76,6 +78,7 @@ public class BossBehavior : MonoBehaviourPun
     public int magicArrowCount = 8;
     public float magicArrowDelay = 0.2f;
     public float magicCircleCooldown = 8f;
+    public int magicArrowDamage = 10; // ⭐ 마법 화살 공격 데미지 조절용
     private float magicCircleTimer = 0f;
 
     [Header("2페이즈 전용: 플레이어 추적 낙하 공격")]
@@ -83,6 +86,7 @@ public class BossBehavior : MonoBehaviourPun
     public string fallingSpherePrefabName = "FallingSphere";
     public float skyCircleHeight = 6.0f;
     public float sphereDropCooldown = 10.0f;
+    public int fallingSphereDamage = 25; // ⭐ 낙하 구체 공격 데미지 조절용
     private float sphereDropTimer = 0f;
 
     [Header("체크포인트 시스템")]
@@ -103,7 +107,6 @@ public class BossBehavior : MonoBehaviourPun
     [Tooltip("보스가 죽은 위치에서 얼마나 떨어져서 소환할지 오프셋 조정")]
     public Vector3 spawnOnDeathOffset = new Vector3(0, 0, 0);
 
-    // ⭐ 신규 추가: 보스 죽었을 때 없앨 포탈을 지정하는 칸
     [Header("입장 포탈 설정")]
     [Tooltip("보스가 죽었을 때 비활성화 할 포탈 오브젝트를 여기에 넣으세요.")]
     public GameObject entrancePortal;
@@ -124,7 +127,6 @@ public class BossBehavior : MonoBehaviourPun
 
     private bool isWaitingForRevive = false;
 
-    // ⭐ 로컬 이펙트(마법진 등)를 추적하기 위한 리스트
     private List<GameObject> activeLocalEffects = new List<GameObject>();
 
     void Start()
@@ -357,20 +359,17 @@ public class BossBehavior : MonoBehaviourPun
         }
     }
 
-    // ⭐ 안전한 오브젝트 삭제를 위한 헬퍼 함수 (에러 완벽 방지)
     private void SafeDestroy(GameObject obj)
     {
         if (obj == null) return;
 
         PhotonView pv = obj.GetComponent<PhotonView>();
-        // 포톤을 통해 생성된 '네트워크 오브젝트'면서 '내 소유'일 때만 포톤 전용 삭제 사용
         if (pv != null && pv.InstantiationId > 0 && pv.IsMine)
         {
             PhotonNetwork.Destroy(obj);
         }
         else
         {
-            // 로컬로 임시 생성된 스킬 이펙트나 마법진은 일반 삭제 사용
             Destroy(obj);
         }
     }
@@ -380,7 +379,6 @@ public class BossBehavior : MonoBehaviourPun
     {
         Debug.Log("🔄 [보스방 리셋] 플레이어 사망! 즉시 보스방 초기화 및 전원 부활을 진행합니다.");
 
-        // 💡 실행 중인 코루틴 중지 (소환 연출 등)
         StopAllCoroutines();
         hitFlashCoroutine = null;
 
@@ -406,69 +404,56 @@ public class BossBehavior : MonoBehaviourPun
             actualChairRenderer.sprite = originalChairSprite;
         }
 
-        // ⭐ 포탈 다시 활성화 (리셋 시에는 포탈이 열려있어야 함)
         if (entrancePortal != null)
         {
             entrancePortal.SetActive(true);
         }
         else
         {
-            // 인스펙터 연결을 깜빡했어도 알아서 찾아 켜줍니다!
-            BossPortal[] portals = FindObjectsOfType<BossPortal>(true); // 비활성화된 것도 포함해서 검색
+            BossPortal[] portals = FindObjectsOfType<BossPortal>(true);
             foreach (BossPortal portal in portals)
             {
                 if (portal != null) portal.gameObject.SetActive(true);
             }
         }
 
-        // ⭐ [핵심 추가] 모든 클라이언트에서 각자 화면에 띄운 로컬 마법진/가시 이펙트를 싹 다 지웁니다!
         foreach (GameObject fx in activeLocalEffects)
         {
             if (fx != null) Destroy(fx);
         }
         activeLocalEffects.Clear();
 
-        // 가시(SpikePillar)는 스크립트로도 한 번 더 확실하게 찾아 지웁니다.
         SpikePillar[] localSpears = FindObjectsOfType<SpikePillar>();
         foreach (var s in localSpears) { if (s != null) Destroy(s.gameObject); }
 
-        // ⭐ 마스터 클라이언트에서 네트워크 소환수 정리 강화 (에러 방지 처리 완비)
         if (PhotonNetwork.IsMasterClient)
         {
             try
             {
-                // 1. **spawnedMonstersList** 정리 (MonsterLoader가 추가한 몹들)
                 foreach (var mob in spawnedMonstersList)
                 {
                     SafeDestroy(mob);
                 }
                 spawnedMonstersList.Clear();
 
-                // 2. **BossTower** 정리
                 BossTower[] towers = FindObjectsOfType<BossTower>();
                 foreach (var t in towers) { if (t != null) SafeDestroy(t.gameObject); }
 
-                // 3. **BarrelProjectile** 정리
                 BarrelProjectile[] barrels = FindObjectsOfType<BarrelProjectile>();
                 foreach (var b in barrels) { if (b != null) SafeDestroy(b.gameObject); }
 
-                // 4. **BossFireball** 정리
                 BossFireball[] fireballs = FindObjectsOfType<BossFireball>();
                 foreach (var f in fireballs) { if (f != null) SafeDestroy(f.gameObject); }
 
-                // 5. **MagicArrow** 정리
                 MagicArrow[] arrows = FindObjectsOfType<MagicArrow>();
                 foreach (var a in arrows) { if (a != null) SafeDestroy(a.gameObject); }
 
-                // 6. **FallingSphere** 정리
                 FallingSphere[] spheres = FindObjectsOfType<FallingSphere>();
                 foreach (var s in spheres) { if (s != null) SafeDestroy(s.gameObject); }
 
-                // 7. **TowerBall** 정리
                 TowerBall[] towerBalls = FindObjectsOfType<TowerBall>();
                 foreach (var tb in towerBalls) { if (tb != null) SafeDestroy(tb.gameObject); }
 
-                // 8. generic search for network objects that need cleanup
                 MonoBehaviourPun[] allPuns = FindObjectsOfType<MonoBehaviourPun>();
                 foreach (var p in allPuns)
                 {
@@ -568,8 +553,8 @@ public class BossBehavior : MonoBehaviourPun
         {
             skyCircle = Instantiate(skyMagicCirclePrefab, spawnPos, Quaternion.identity);
 
-            activeLocalEffects.RemoveAll(fx => fx == null); // 빈 항목 정리
-            activeLocalEffects.Add(skyCircle); // 리스트에 추가
+            activeLocalEffects.RemoveAll(fx => fx == null);
+            activeLocalEffects.Add(skyCircle);
         }
 
         yield return new WaitForSeconds(1.5f);
@@ -582,7 +567,11 @@ public class BossBehavior : MonoBehaviourPun
 
         if (!PhotonNetwork.IsConnected || PhotonNetwork.IsMasterClient)
         {
-            PhotonNetwork.Instantiate(fallingSpherePrefabName, spawnPos, Quaternion.identity);
+            GameObject sphere = PhotonNetwork.Instantiate(fallingSpherePrefabName, spawnPos, Quaternion.identity);
+
+            // ⭐ [데미지 전달] FallingSphere 스크립트에 public int damage; 변수가 있다면 아래 주석(//)을 푸세요!
+            // FallingSphere fsScript = sphere.GetComponent<FallingSphere>();
+            // if (fsScript != null) fsScript.damage = fallingSphereDamage;
         }
 
         yield return new WaitForSeconds(0.5f);
@@ -676,8 +665,8 @@ public class BossBehavior : MonoBehaviourPun
             magicCircle = Instantiate(magicCirclePrefab, spawnPos, circleRotation);
             magicCircle.transform.SetParent(transform);
 
-            activeLocalEffects.RemoveAll(fx => fx == null); // 빈 항목 정리
-            activeLocalEffects.Add(magicCircle); // 리스트에 추가
+            activeLocalEffects.RemoveAll(fx => fx == null);
+            activeLocalEffects.Add(magicCircle);
         }
 
         Vector3 lockedTargetPos = Vector3.zero;
@@ -743,7 +732,12 @@ public class BossBehavior : MonoBehaviourPun
     {
         GameObject arrow = PhotonNetwork.Instantiate(magicArrowPrefabName, spawnPos, Quaternion.identity);
         MagicArrow arrowScript = arrow.GetComponent<MagicArrow>();
-        if (arrowScript != null) arrowScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+        if (arrowScript != null)
+        {
+            // ⭐ [데미지 전달] MagicArrow 스크립트에 public int damage; 변수가 있다면 아래 주석(//)을 푸세요!
+            // arrowScript.damage = magicArrowDamage;
+            arrowScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+        }
     }
 
     private void ExecuteBasicAttack(Transform target)
@@ -775,7 +769,12 @@ public class BossBehavior : MonoBehaviourPun
             Vector3 spawnPos = fireballSpawnPoint != null ? fireballSpawnPoint.position : transform.position;
             GameObject fireball = PhotonNetwork.Instantiate(fireballPrefabName, spawnPos, Quaternion.identity);
             BossFireball fbScript = fireball.GetComponent<BossFireball>();
-            if (fbScript != null) fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+            if (fbScript != null)
+            {
+                // ⭐ [데미지 전달] BossFireball 스크립트에 public int damage; 변수가 있다면 아래 주석(//)을 푸세요!
+                // fbScript.damage = fireballDamage;
+                fbScript.photonView.RPC("ShootTowards", RpcTarget.All, targetPos);
+            }
         }
 
         yield return new WaitForSeconds(attackEndDelay);
@@ -831,8 +830,12 @@ public class BossBehavior : MonoBehaviourPun
                 Vector3 spawnPos = startSpawnPos + new Vector3(direction * (spikeSpacing * i), 0f, 0f);
                 previousSpike = Instantiate(spikePrefab, spawnPos, Quaternion.identity);
 
-                activeLocalEffects.RemoveAll(fx => fx == null); // 빈 항목 정리
-                activeLocalEffects.Add(previousSpike); // 리스트에 추가
+                activeLocalEffects.RemoveAll(fx => fx == null);
+                activeLocalEffects.Add(previousSpike);
+
+                // ⭐ [데미지 전달] SpikePillar 스크립트에 public int damage; 변수가 있다면 아래 주석(//)을 푸세요!
+                // SpikePillar pillarScript = previousSpike.GetComponent<SpikePillar>();
+                // if (pillarScript != null) pillarScript.damage = spikeDamage;
             }
 
             if (i < spikeCount) yield return new WaitForSeconds(waveDelay);
@@ -1137,14 +1140,12 @@ public class BossBehavior : MonoBehaviourPun
 
         StopAllCoroutines();
 
-        // ⭐ 포탈 비활성화 로직 추가
         if (entrancePortal != null)
         {
             entrancePortal.SetActive(false);
         }
         else
         {
-            // 인스펙터 연결을 깜빡했어도 알아서 찾아 꺼줍니다!
             BossPortal[] portals = FindObjectsOfType<BossPortal>();
             foreach (BossPortal portal in portals)
             {
