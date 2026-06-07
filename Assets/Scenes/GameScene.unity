@@ -40822,16 +40822,40 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 472809307}
     - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_Size.x
+      value: 1.2896385
+      objectReference: {fileID: 0}
+    - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_Size.y
+      value: 1.4940877
+      objectReference: {fileID: 0}
+    - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_Offset.x
+      value: -0.008520126
+      objectReference: {fileID: 0}
+    - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_Offset.y
+      value: -0.059631586
+      objectReference: {fileID: 0}
+    - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
       propertyPath: m_IsTrigger
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_SpriteTilingProperty.oldSize.x
+      value: 4.693715
+      objectReference: {fileID: 0}
+    - target: {fileID: 6864924758064451469, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_SpriteTilingProperty.oldSize.y
+      value: 2.56
+      objectReference: {fileID: 0}
     - target: {fileID: 7771818671441058732, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -48.7
+      value: -48.53
       objectReference: {fileID: 0}
     - target: {fileID: 7771818671441058732, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 6.69
+      value: 6.93
       objectReference: {fileID: 0}
     - target: {fileID: 7771818671441058732, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
       propertyPath: m_LocalPosition.z
@@ -40865,6 +40889,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8615291898198931176, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: dcc050bd43528d748aad1c7fc630ed6a, type: 3}
     - target: {fileID: 8878180653485761704, guid: 64865f74132c841439e97617bca6b4f0, type: 3}
       propertyPath: m_Name
       value: Square (5)
