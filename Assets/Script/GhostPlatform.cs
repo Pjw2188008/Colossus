@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections;
 using Photon.Pun;
 
@@ -6,21 +6,18 @@ public class GhostPlatform : MonoBehaviourPun
 {
     private SpriteRenderer spriteRenderer;
     private Collider2D myCollider;
-
     [Header("발판 설정")]
     public bool isPermanent = false;
     public float activeDuration = 3.0f;
     public float hiddenAlpha = 0.2f;
-
     private bool isActivated = false;
-
-    void Awake()
+    private void Awake()
     {
         spriteRenderer = GetComponent<SpriteRenderer>();
         myCollider = GetComponent<Collider2D>();
     }
 
-    void Start()
+    private void Start()
     {
         EnterShadowMode();
     }
@@ -28,17 +25,16 @@ public class GhostPlatform : MonoBehaviourPun
     [PunRPC]
     public void ActivatePlatform()
     {
-        if (isActivated && isPermanent) return;
-
+        if (isActivated && isPermanent)
+            return;
         TurnOn();
-
-        if (isPermanent) return;
-
+        if (isPermanent)
+            return;
         StopAllCoroutines();
         StartCoroutine(DisableRoutine());
     }
 
-    void TurnOn()
+    private void TurnOn()
     {
         isActivated = true;
         // ⭐ [수정됨] 밟을 수 있게 Trigger를 끕니다 (단단해짐)
@@ -46,10 +42,9 @@ public class GhostPlatform : MonoBehaviourPun
         spriteRenderer.color = Color.white;
     }
 
-    IEnumerator DisableRoutine()
+    private IEnumerator DisableRoutine()
     {
         yield return new WaitForSeconds(activeDuration);
-
         for (int i = 0; i < 3; i++)
         {
             spriteRenderer.color = new Color(1, 1, 1, 0.5f);
@@ -61,7 +56,7 @@ public class GhostPlatform : MonoBehaviourPun
         EnterShadowMode();
     }
 
-    void EnterShadowMode()
+    private void EnterShadowMode()
     {
         isActivated = false;
         // ⭐ [수정됨] 통과되도록 Trigger를 켭니다 (유령 상태)

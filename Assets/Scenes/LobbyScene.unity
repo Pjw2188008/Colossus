@@ -559,18 +559,6 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 624293446}
-        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-        m_MethodName: SetActive
-        m_Mode: 6
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 1
-        m_CallState: 2
 --- !u!114 &199501076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1418,6 +1406,7 @@ GameObject:
   m_Component:
   - component: {fileID: 526279074}
   - component: {fileID: 526279073}
+  - component: {fileID: 910000001}
   m_Layer: 0
   m_Name: LobbyManager
   m_TagString: Untagged
@@ -1443,6 +1432,7 @@ MonoBehaviour:
   joinCodeInput: {fileID: 1692621226}
   statusText: {fileID: 100747261}
   maxPlayers: 2
+  settingsUI: {fileID: 910000001}
 --- !u!4 &526279074
 Transform:
   m_ObjectHideFlags: 0
@@ -5320,3 +5310,19 @@ SceneRoots:
   - {fileID: 1592978958}
   - {fileID: 1050313437}
   - {fileID: 1981348853}
+--- !u!114 &910000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 526279072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48fdcb030e16a924b8cdc3df55f50e89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  lobby: {fileID: 526279073}
+  settingsButton: {fileID: 199501075}
+  exitButton: {fileID: 713487788}
+  controlsPanel: {fileID: 624293446}

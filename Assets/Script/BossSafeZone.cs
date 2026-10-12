@@ -1,11 +1,10 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections.Generic;
 
 public class BossSafeZone : MonoBehaviour
 {
     // 현재 안전구역 안에 들어와 있는 플레이어들의 목록
     public List<PlayerController> safePlayers = new List<PlayerController>();
-
     // 1. 밖에서 안으로 걸어 들어올 때
     private void OnTriggerEnter2D(Collider2D collision)
     {
@@ -39,7 +38,6 @@ public class BossSafeZone : MonoBehaviour
         if (collision.CompareTag("Player"))
         {
             PlayerController pc = collision.GetComponent<PlayerController>();
-
             // 리스트에 없으면 추가 (안전해짐!)
             if (pc != null && !safePlayers.Contains(pc))
             {

@@ -1,31 +1,27 @@
 using UnityEngine;
 using Photon.Pun;
 
-// ½ºÅ©¸³Æ®¸¦ ºÙÀÌ¸é ½ºÇÇÄ¿(AudioSource)¿Í ³×¸ğ ¹Ú½º(BoxCollider2D)°¡ ÀÚµ¿À¸·Î »ı±é´Ï´Ù!
+// ìŠ¤í¬ë¦½íŠ¸ë¥¼ ë¶™ì´ë©´ ìŠ¤í”¼ì»¤(AudioSource)ì™€ ë„¤ëª¨ ë°•ìŠ¤(BoxCollider2D)ê°€ ìë™ìœ¼ë¡œ ìƒê¹ë‹ˆë‹¤!
 [RequireComponent(typeof(AudioSource))]
 [RequireComponent(typeof(BoxCollider2D))]
 public class RoomBGMPlayer : MonoBehaviour
 {
-    [Header("¹æ À½¾Ç ¼³Á¤")]
-    [Tooltip("ÀÌ °ø°£¿¡ µé¾î¿ÔÀ» ¶§ Àç»ıÇÒ À½¾Ç(À½¿ø ÆÄÀÏ)À» ³ÖÀ¸¼¼¿ä.")]
+    [Header("ë°© ìŒì•… ì„¤ì •")]
+    [Tooltip("ì´ ê³µê°„ì— ë“¤ì–´ì™”ì„ ë•Œ ì¬ìƒí•  ìŒì•…(ìŒì› íŒŒì¼)ì„ ë„£ìœ¼ì„¸ìš”.")]
     public AudioClip roomBGM;
-
-    [Tooltip("À½¾Ç ¼Ò¸® Å©±â (0.0 ~ 1.0)")]
+    [Tooltip("ìŒì•… ì†Œë¦¬ í¬ê¸° (0.0 ~ 1.0)")]
     [Range(0f, 1f)]
     public float volume = 0.5f;
-
     private AudioSource audioSource;
-
-    void Start()
+    private void Start()
     {
-        // ½ºÇÇÄ¿ ¼¼ÆÃ
+        // ìŠ¤í”¼ì»¤ ì„¸íŒ…
         audioSource = GetComponent<AudioSource>();
         audioSource.clip = roomBGM;
         audioSource.volume = volume;
         audioSource.loop = true;
         audioSource.playOnAwake = false;
-
-        // È¤½Ã¶óµµ À¯Àú´ÔÀÌ ÀÎ½ºÆåÅÍ¿¡¼­ Is Trigger ÄÑ´Â °É ±ôºıÇÏ¼ÌÀ»±îºÁ, °ÔÀÓ ½ÃÀÛ ½Ã °­Á¦·Î ÄÑÁİ´Ï´Ù!
+        // í˜¹ì‹œë¼ë„ ìœ ì €ë‹˜ì´ ì¸ìŠ¤í™í„°ì—ì„œ Is Trigger ì¼œëŠ” ê±¸ ê¹œë¹¡í•˜ì…¨ì„ê¹Œë´, ê²Œì„ ì‹œì‘ ì‹œ ê°•ì œë¡œ ì¼œì¤ë‹ˆë‹¤!
         BoxCollider2D boxCol = GetComponent<BoxCollider2D>();
         if (boxCol != null)
         {
@@ -33,14 +29,13 @@ public class RoomBGMPlayer : MonoBehaviour
         }
     }
 
-    // Ä³¸¯ÅÍ°¡ ³×¸ğ ¹Ú½º ¾ÈÀ¸·Î µé¾î¿ÔÀ» ¶§
-    void OnTriggerEnter2D(Collider2D collision)
+    // ìºë¦­í„°ê°€ ë„¤ëª¨ ë°•ìŠ¤ ì•ˆìœ¼ë¡œ ë“¤ì–´ì™”ì„ ë•Œ
+    private void OnTriggerEnter2D(Collider2D collision)
     {
         if (collision.CompareTag("Player"))
         {
             PhotonView pv = collision.GetComponent<PhotonView>();
-
-            // '³» Ä³¸¯ÅÍ'ÀÏ ¶§¸¸ ½ºÇÇÄ¿¸¦ ÄÕ´Ï´Ù
+            // 'ë‚´ ìºë¦­í„°'ì¼ ë•Œë§Œ ìŠ¤í”¼ì»¤ë¥¼ ì¼­ë‹ˆë‹¤
             if (pv != null && pv.IsMine)
             {
                 if (roomBGM != null && !audioSource.isPlaying)
@@ -51,14 +46,13 @@ public class RoomBGMPlayer : MonoBehaviour
         }
     }
 
-    // Ä³¸¯ÅÍ°¡ ³×¸ğ ¹Ú½º ¹ÛÀ¸·Î ³ª°¬À» ¶§
-    void OnTriggerExit2D(Collider2D collision)
+    // ìºë¦­í„°ê°€ ë„¤ëª¨ ë°•ìŠ¤ ë°–ìœ¼ë¡œ ë‚˜ê°”ì„ ë•Œ
+    private void OnTriggerExit2D(Collider2D collision)
     {
         if (collision.CompareTag("Player"))
         {
             PhotonView pv = collision.GetComponent<PhotonView>();
-
-            // '³» Ä³¸¯ÅÍ'ÀÏ ¶§¸¸ ½ºÇÇÄ¿¸¦ ²ü´Ï´Ù
+            // 'ë‚´ ìºë¦­í„°'ì¼ ë•Œë§Œ ìŠ¤í”¼ì»¤ë¥¼ ë•ë‹ˆë‹¤
             if (pv != null && pv.IsMine)
             {
                 if (audioSource.isPlaying)

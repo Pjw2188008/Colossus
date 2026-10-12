@@ -2,59 +2,56 @@ using UnityEngine;
 
 public class BossHeadController : MonoBehaviour
 {
-    // [´Ü°è 1]¿¡¼­ ¿¡µğÅÍ¿¡¼­ ÇÒ´çÇÒ ½ºÇÁ¶óÀÌÆ®µé
-    [Header("º¸½º ¾ó±¼ ½ºÇÁ¶óÀÌÆ® ¼³Á¤")]
-    [Tooltip("1ÆäÀÌÁî Æò»ó½Ã (´« ¶ä)")]
-    public Sprite normalSprite;            // image_10.png
-    [Tooltip("1ÆäÀÌÁî Áï»ç±â ÆĞÅÏ (´« ¹ß±¤)")]
-    public Sprite instantKillGlowSprite;   // image_11.png
-    [Tooltip("2ÆäÀÌÁî ½ÃÀÛ / °úºÎÇÏ (´« °¨À½)")]
-    public Sprite phase2DormantSprite;     // image_12.png
-
+    // [ë‹¨ê³„ 1]ì—ì„œ ì—ë””í„°ì—ì„œ í• ë‹¹í•  ìŠ¤í”„ë¼ì´íŠ¸ë“¤
+    [Header("ë³´ìŠ¤ ì–¼êµ´ ìŠ¤í”„ë¼ì´íŠ¸ ì„¤ì •")]
+    [Tooltip("1í˜ì´ì¦ˆ í‰ìƒì‹œ (ëˆˆ ëœ¸)")]
+    public Sprite normalSprite; // image_10.png
+    [Tooltip("1í˜ì´ì¦ˆ ì¦‰ì‚¬ê¸° íŒ¨í„´ (ëˆˆ ë°œê´‘)")]
+    public Sprite instantKillGlowSprite; // image_11.png
+    [Tooltip("2í˜ì´ì¦ˆ ì‹œì‘ / ê³¼ë¶€í•˜ (ëˆˆ ê°ìŒ)")]
+    public Sprite phase2DormantSprite; // image_12.png
     private SpriteRenderer spriteRenderer;
-
-    void Awake()
+    private void Awake()
     {
-        // SpriteRenderer ÄÄÆ÷³ÍÆ® ÂüÁ¶ °¡Á®¿À±â
+        // SpriteRenderer ì»´í¬ë„ŒíŠ¸ ì°¸ì¡° ê°€ì ¸ì˜¤ê¸°
         spriteRenderer = GetComponent<SpriteRenderer>();
     }
 
-    void Start()
+    private void Start()
     {
-        // 1. ÀüÅõ ½ÃÀÛ ½Ã Æò»ó½Ã »óÅÂ·Î ÃÊ±âÈ­
+        // 1. ì „íˆ¬ ì‹œì‘ ì‹œ í‰ìƒì‹œ ìƒíƒœë¡œ ì´ˆê¸°í™”
         SetStatePhase1Normal();
     }
 
-    // --- ÀüÅõ »óÅÂ º¯°æ ÇÔ¼öµé ---
-
-    // [¿äÃ» 1] 1ÆäÀÌÁî Æò»ó½Ã »óÅÂ·Î º¯°æ (º¸½º Á¶¿ì ½Ã)
+    // --- ì „íˆ¬ ìƒíƒœ ë³€ê²½ í•¨ìˆ˜ë“¤ ---
+    // [ìš”ì²­ 1] 1í˜ì´ì¦ˆ í‰ìƒì‹œ ìƒíƒœë¡œ ë³€ê²½ (ë³´ìŠ¤ ì¡°ìš° ì‹œ)
     public void SetStatePhase1Normal()
     {
         if (normalSprite != null)
         {
             spriteRenderer.sprite = normalSprite;
-            Debug.Log("º¸½º ¾ó±¼ »óÅÂ: 1ÆäÀÌÁî Æò»ó½Ã");
+            Debug.Log("ë³´ìŠ¤ ì–¼êµ´ ìƒíƒœ: 1í˜ì´ì¦ˆ í‰ìƒì‹œ");
         }
     }
 
-    // [¿äÃ» 2] 1ÆäÀÌÁî Áï»ç±â ÆĞÅÏ »óÅÂ·Î º¯°æ (Áï»ç±â ½ÃÀü ½Ã È£Ãâ)
+    // [ìš”ì²­ 2] 1í˜ì´ì¦ˆ ì¦‰ì‚¬ê¸° íŒ¨í„´ ìƒíƒœë¡œ ë³€ê²½ (ì¦‰ì‚¬ê¸° ì‹œì „ ì‹œ í˜¸ì¶œ)
     public void SetStatePhase1InstantKill()
     {
         if (instantKillGlowSprite != null)
         {
             spriteRenderer.sprite = instantKillGlowSprite;
-            Debug.Log("º¸½º ¾ó±¼ »óÅÂ: 1ÆäÀÌÁî Áï»ç±â ¹ßµ¿! (´« ¹ß±¤)");
+            Debug.Log("ë³´ìŠ¤ ì–¼êµ´ ìƒíƒœ: 1í˜ì´ì¦ˆ ì¦‰ì‚¬ê¸° ë°œë™! (ëˆˆ ë°œê´‘)");
         }
-        // *ÆÁ: Áï»ç±â ½ÃÀü ¾Ö´Ï¸ŞÀÌ¼ÇÀÌ ³¡³­ ÈÄ ´Ù½Ã Æò»ó½Ã(SetStatePhase1Normal)·Î µ¹¾Æ°¡´Â ·ÎÁ÷ÀÌ ÇÊ¿äÇÒ ¼ö ÀÖ½À´Ï´Ù.
+    // *íŒ: ì¦‰ì‚¬ê¸° ì‹œì „ ì• ë‹ˆë©”ì´ì…˜ì´ ëë‚œ í›„ ë‹¤ì‹œ í‰ìƒì‹œ(SetStatePhase1Normal)ë¡œ ëŒì•„ê°€ëŠ” ë¡œì§ì´ í•„ìš”í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.
     }
 
-    // [¿äÃ» 3] 2ÆäÀÌÁî ½ÃÀÛ »óÅÂ·Î º¯°æ (ÆäÀÌÁî ÀüÈ¯ ½Ã È£Ãâ)
+    // [ìš”ì²­ 3] 2í˜ì´ì¦ˆ ì‹œì‘ ìƒíƒœë¡œ ë³€ê²½ (í˜ì´ì¦ˆ ì „í™˜ ì‹œ í˜¸ì¶œ)
     public void SetStatePhase2Start()
     {
         if (phase2DormantSprite != null)
         {
             spriteRenderer.sprite = phase2DormantSprite;
-            Debug.Log("º¸½º ¾ó±¼ »óÅÂ: 2ÆäÀÌÁî ½ÃÀÛ (°úºÎÇÏ·Î ´« °¨À½)");
+            Debug.Log("ë³´ìŠ¤ ì–¼êµ´ ìƒíƒœ: 2í˜ì´ì¦ˆ ì‹œì‘ (ê³¼ë¶€í•˜ë¡œ ëˆˆ ê°ìŒ)");
         }
     }
 }

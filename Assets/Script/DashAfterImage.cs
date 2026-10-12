@@ -4,39 +4,35 @@ public class DashAfterImage : MonoBehaviour
 {
     private SpriteRenderer sr;
     private Color color;
-
-    [Header("¼³Á¤")]
-    public float activeTime = 0.5f; // ÀÜ»óÀÌ À¯ÁöµÇ´Â ½Ã°£
-    public float fadeSpeed = 0.8f;  // »ç¶óÁö´Â ¼Óµµ (³·À»¼ö·Ï ÃµÃµÈ÷ »ç¶óÁü)
+    [Header("ì„¤ì •")]
+    public float activeTime = 0.5f; // ì”ìƒì´ ìœ ì§€ë˜ëŠ” ì‹œê°„
+    public float fadeSpeed = 0.8f; // ì‚¬ë¼ì§€ëŠ” ì†ë„ (ë‚®ì„ìˆ˜ë¡ ì²œì²œíˆ ì‚¬ë¼ì§)
     private float alpha;
-
     private void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
     }
 
-    // ÀÜ»óÀÌ È°¼ºÈ­µÉ ¶§¸¶´Ù È£Ãâ
+    // ì”ìƒì´ í™œì„±í™”ë  ë•Œë§ˆë‹¤ í˜¸ì¶œ
     public void SetAfterImage(Sprite sprite, Vector3 pos, Vector3 scale)
     {
         transform.position = pos;
         transform.localScale = scale;
-        sr.sprite = sprite; // ÇÃ·¹ÀÌ¾îÀÇ ÇöÀç ½ºÇÁ¶óÀÌÆ®¸¦ º¹»ç
-
-        alpha = 1f; // ºÒÅõ¸íÇÏ°Ô ½ÃÀÛ
-        color = new Color(0.5f, 0.8f, 1f, alpha); // ÆÄ¶õ»ö ÅæÀÇ ÀÜ»ó (¿øÇÏ´Â »öÀ¸·Î º¯°æ °¡´É)
+        sr.sprite = sprite; // í”Œë ˆì´ì–´ì˜ í˜„ì¬ ìŠ¤í”„ë¼ì´íŠ¸ë¥¼ ë³µì‚¬
+        alpha = 1f; // ë¶ˆíˆ¬ëª…í•˜ê²Œ ì‹œì‘
+        color = new Color(0.5f, 0.8f, 1f, alpha); // íŒŒë€ìƒ‰ í†¤ì˜ ì”ìƒ (ì›í•˜ëŠ” ìƒ‰ìœ¼ë¡œ ë³€ê²½ ê°€ëŠ¥)
         sr.color = color;
     }
 
     private void Update()
     {
-        // ¼­¼­È÷ Åõ¸íÇØÁü
+        // ì„œì„œíˆ íˆ¬ëª…í•´ì§
         alpha -= fadeSpeed * Time.deltaTime;
         color.a = alpha;
         sr.color = color;
-
         if (alpha <= 0)
         {
-            Destroy(gameObject); // Åõ¸íÇØÁö¸é »èÁ¦ (³ªÁß¿¡ ¿ÀºêÁ§Æ® Ç®¸µÀ¸·Î ÃÖÀûÈ­ °¡´É)
+            Destroy(gameObject); // íˆ¬ëª…í•´ì§€ë©´ ì‚­ì œ (ë‚˜ì¤‘ì— ì˜¤ë¸Œì íŠ¸ í’€ë§ìœ¼ë¡œ ìµœì í™” ê°€ëŠ¥)
         }
     }
 }

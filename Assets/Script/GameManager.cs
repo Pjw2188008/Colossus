@@ -3,20 +3,17 @@ using Photon.Pun;
 
 public class GameManager : MonoBehaviour
 {
-    [Header("¼ÒÈ¯ÇÒ ÇÃ·¹ÀÌ¾î ¼³Á¤")]
-    public string playerPrefabName = "Player"; // Resources Æú´õ ¾È¿¡ ÀÖ´Â ÇÁ¸®ÆÕ ÀÌ¸§ (È®ÀåÀÚ »©°í Á¤È®È÷ ÀÔ·Â)
-
-    [Header("¼ÒÈ¯ À§Ä¡")]
-    public Transform spawnPointPlayer1; // ¹æÀåÀÌ ÅÂ¾î³¯ °÷ (¿ŞÂÊ)
-    public Transform spawnPointPlayer2; // Âü°¡ÀÚ°¡ ÅÂ¾î³¯ °÷ (¿À¸¥ÂÊ)
-
-    void Start()
+    [Header("ì†Œí™˜í•  í”Œë ˆì´ì–´ ì„¤ì •")]
+    public string playerPrefabName = "Player"; // Resources í´ë” ì•ˆì— ìˆëŠ” í”„ë¦¬íŒ¹ ì´ë¦„ (í™•ì¥ì ë¹¼ê³  ì •í™•íˆ ì…ë ¥)
+    [Header("ì†Œí™˜ ìœ„ì¹˜")]
+    public Transform spawnPointPlayer1; // ë°©ì¥ì´ íƒœì–´ë‚  ê³³ (ì™¼ìª½)
+    public Transform spawnPointPlayer2; // ì°¸ê°€ìê°€ íƒœì–´ë‚  ê³³ (ì˜¤ë¥¸ìª½)
+    private void Start()
     {
-        // ³»°¡ ¹æÀå(¸ÕÀú ¹æÀ» ¸¸µç »ç¶÷)ÀÌ¶ó¸é ¿ŞÂÊ ½ºÆù Æ÷ÀÎÆ®, Âü°¡ÀÚ¶ó¸é ¿À¸¥ÂÊ ½ºÆù Æ÷ÀÎÆ®¸¦ ¾¹´Ï´Ù.
-        // ÀÌ·¸°Ô ÇØ¾ß µÎ Ä³¸¯ÅÍ°¡ ¶È°°Àº ÀÚ¸®¿¡ °ãÃÄ¼­ ¼ÒÈ¯µÇ´Â °ÍÀ» ¸·À» ¼ö ÀÖ½À´Ï´Ù.
+        // ë‚´ê°€ ë°©ì¥(ë¨¼ì € ë°©ì„ ë§Œë“  ì‚¬ëŒ)ì´ë¼ë©´ ì™¼ìª½ ìŠ¤í° í¬ì¸íŠ¸, ì°¸ê°€ìë¼ë©´ ì˜¤ë¥¸ìª½ ìŠ¤í° í¬ì¸íŠ¸ë¥¼ ì”ë‹ˆë‹¤.
+        // ì´ë ‡ê²Œ í•´ì•¼ ë‘ ìºë¦­í„°ê°€ ë˜‘ê°™ì€ ìë¦¬ì— ê²¹ì³ì„œ ì†Œí™˜ë˜ëŠ” ê²ƒì„ ë§‰ì„ ìˆ˜ ìˆìŠµë‹ˆë‹¤.
         Vector3 spawnPos = PhotonNetwork.IsMasterClient ? spawnPointPlayer1.position : spawnPointPlayer2.position;
-
-        // Æ÷Åæ ³×Æ®¿öÅ©¸¦ ÅëÇØ Ä³¸¯ÅÍ¸¦ ¼ÒÈ¯ÇÕ´Ï´Ù!
+        // í¬í†¤ ë„¤íŠ¸ì›Œí¬ë¥¼ í†µí•´ ìºë¦­í„°ë¥¼ ì†Œí™˜í•©ë‹ˆë‹¤!
         PhotonNetwork.Instantiate(playerPrefabName, spawnPos, Quaternion.identity);
     }
 }

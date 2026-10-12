@@ -3,13 +3,12 @@ using UnityEngine;
 public class BossSweep : MonoBehaviour
 {
     public int damage = 30;
-
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (collision.CompareTag("Player"))
         {
             PlayerController pc = collision.GetComponent<PlayerController>();
-            // ³» Ä³¸¯ÅÍÀÏ ¶§¸¸ ÇÇ°İ ÆÇÁ¤ (¸ÖÆ¼ÇÃ·¹ÀÌ µ¿±âÈ­)
+            // ë‚´ ìºë¦­í„°ì¼ ë•Œë§Œ í”¼ê²© íŒì • (ë©€í‹°í”Œë ˆì´ ë™ê¸°í™”)
             if (pc != null && pc.photonView.IsMine)
             {
                 pc.TakeDamage(damage);

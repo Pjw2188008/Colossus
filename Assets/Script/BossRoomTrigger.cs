@@ -1,18 +1,16 @@
 using UnityEngine;
-using Photon.Pun;
 
 public class BossRoomTrigger : MonoBehaviour
 {
-    [Tooltip("º¸½º ÆĞÅÏÀ» °ü¸®ÇÏ´Â ¸Å´ÏÀú ½ºÅ©¸³Æ®¸¦ ¿¬°áÇØÁÖ¼¼¿ä")]
+    [Tooltip("ë³´ìŠ¤ íŒ¨í„´ì„ ê´€ë¦¬í•˜ëŠ” ë§¤ë‹ˆì € ìŠ¤í¬ë¦½íŠ¸ë¥¼ ì—°ê²°í•´ì£¼ì„¸ìš”")]
     public BossPatternManager bossManager;
-
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        // 1. Æ®¸®°Å¿¡ ´êÀº °ÍÀÌ 'ÇÃ·¹ÀÌ¾î'ÀÎÁö È®ÀÎÇÕ´Ï´Ù.
+        // 1. íŠ¸ë¦¬ê±°ì— ë‹¿ì€ ê²ƒì´ 'í”Œë ˆì´ì–´'ì¸ì§€ í™•ì¸í•©ë‹ˆë‹¤.
         if (collision.CompareTag("Player"))
         {
-            // 2. Æ÷Åæ ¸ÖÆ¼ÇÃ·¹ÀÌ È¯°æ: '³» Ä³¸¯ÅÍ'°¡ ´ê¾ÒÀ» ¶§¸¸ ½ÅÈ£¸¦ º¸³À´Ï´Ù.
-            // (µÎ ¸íÀÌ µ¿½Ã¿¡ ´ê¾Æµµ ÇÑ ¸íÀÇ ½ÅÈ£¸¸ Ã³¸®µÇµµ·Ï ¸Å´ÏÀú¿¡¼­ ¸·¾ÆµÎ¾ú½À´Ï´Ù)
+            // 2. í¬í†¤ ë©€í‹°í”Œë ˆì´ í™˜ê²½: 'ë‚´ ìºë¦­í„°'ê°€ ë‹¿ì•˜ì„ ë•Œë§Œ ì‹ í˜¸ë¥¼ ë³´ëƒ…ë‹ˆë‹¤.
+            // (ë‘ ëª…ì´ ë™ì‹œì— ë‹¿ì•„ë„ í•œ ëª…ì˜ ì‹ í˜¸ë§Œ ì²˜ë¦¬ë˜ë„ë¡ ë§¤ë‹ˆì €ì—ì„œ ë§‰ì•„ë‘ì—ˆìŠµë‹ˆë‹¤)
             PlayerController pc = collision.GetComponent<PlayerController>();
             if (pc != null && pc.photonView.IsMine)
             {
@@ -21,7 +19,7 @@ public class BossRoomTrigger : MonoBehaviour
                     bossManager.TriggerBossFight();
                 }
 
-                // 3. ÆĞÅÏÀÌ ÄÑÁ³À¸´Ï ÀÌ Åõ¸í ½ºÀ§Ä¡(¹®)´Â »ç¶óÁö°Ô ¸¸µì´Ï´Ù.
+                // 3. íŒ¨í„´ì´ ì¼œì¡Œìœ¼ë‹ˆ ì´ íˆ¬ëª… ìŠ¤ìœ„ì¹˜(ë¬¸)ëŠ” ì‚¬ë¼ì§€ê²Œ ë§Œë“­ë‹ˆë‹¤.
                 gameObject.SetActive(false);
             }
         }

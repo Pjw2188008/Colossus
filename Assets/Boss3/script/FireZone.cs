@@ -3,35 +3,31 @@ using Photon.Pun;
 
 public class FireZone : MonoBehaviourPun
 {
-    [Header("ºÒÀåÆÇ µ¥¹ÌÁö ¼³Á¤")]
-    public int damagePerTick = 2;       // 1Æ½´ç µé¾î°¡´Â µ¥¹ÌÁö
-    public float tickRate = 0.5f;       // µ¥¹ÌÁö °£°İ (0.5ÃÊ)
-    public float duration = 3.0f;       // ºÒÀåÆÇ À¯Áö ½Ã°£ (3ÃÊ)
-
-    [Tooltip("ÀåÆÇÀÇ µ¥¹ÌÁö ÆÇÁ¤ ¹İ°æÀ» ¼³Á¤ÇÏ¼¼¿ä. (±âÁî¸ğ »¡°£»ö ¿ø)")]
+    [Header("ë¶ˆì¥íŒ ë°ë¯¸ì§€ ì„¤ì •")]
+    public int damagePerTick = 2; // 1í‹±ë‹¹ ë“¤ì–´ê°€ëŠ” ë°ë¯¸ì§€
+    public float tickRate = 0.5f; // ë°ë¯¸ì§€ ê°„ê²© (0.5ì´ˆ)
+    public float duration = 3.0f; // ë¶ˆì¥íŒ ìœ ì§€ ì‹œê°„ (3ì´ˆ)
+    [Tooltip("ì¥íŒì˜ ë°ë¯¸ì§€ íŒì • ë°˜ê²½ì„ ì„¤ì •í•˜ì„¸ìš”. (ê¸°ì¦ˆëª¨ ë¹¨ê°„ìƒ‰ ì›)")]
     public float damageRadius = 2.0f;
-    [Tooltip("µ¥¹ÌÁö¸¦ ÀÔÀ» ÇÃ·¹ÀÌ¾îÀÇ ·¹ÀÌ¾î¸¦ ²À Ã¼Å©ÇÏ¼¼¿ä!")]
+    [Tooltip("ë°ë¯¸ì§€ë¥¼ ì…ì„ í”Œë ˆì´ì–´ì˜ ë ˆì´ì–´ë¥¼ ê¼­ ì²´í¬í•˜ì„¸ìš”!")]
     public LayerMask playerLayer;
-
     private float timer = 0f;
-
-    void Start()
+    private void Start()
     {
-        // »ı¼ºµÈ Áö 3ÃÊ(duration)°¡ Áö³ª¸é ÀåÆÇÀÌ ÀÚµ¿À¸·Î »ç¶óÁı´Ï´Ù.
+        // ìƒì„±ëœ ì§€ 3ì´ˆ(duration)ê°€ ì§€ë‚˜ë©´ ì¥íŒì´ ìë™ìœ¼ë¡œ ì‚¬ë¼ì§‘ë‹ˆë‹¤.
         if (photonView.IsMine)
         {
-            Invoke("RequestDestroy", duration);
+            Invoke(nameof(RequestDestroy), duration);
         }
     }
 
-    void Update()
+    private void Update()
     {
-        // Æ½ µ¥¹ÌÁö´Â ¹æÀå(MasterClient)¸¸ °è»êÇØ¼­ µ¿±âÈ­ ²¿ÀÓÀ» ¸·½À´Ï´Ù.
-        if (!PhotonNetwork.IsMasterClient) return;
-
+        // í‹± ë°ë¯¸ì§€ëŠ” ë°©ì¥(MasterClient)ë§Œ ê³„ì‚°í•´ì„œ ë™ê¸°í™” ê¼¬ì„ì„ ë§‰ìŠµë‹ˆë‹¤.
+        if (!PhotonNetwork.IsMasterClient)
+            return;
         timer += Time.deltaTime;
-
-        // 0.5ÃÊ(tickRate)°¡ Áö³¯ ¶§¸¶´Ù ¹üÀ§ ³» ÇÃ·¹ÀÌ¾î¿¡°Ô µ¥¹ÌÁö¸¦ Áİ´Ï´Ù!
+        // 0.5ì´ˆ(tickRate)ê°€ ì§€ë‚  ë•Œë§ˆë‹¤ ë²”ìœ„ ë‚´ í”Œë ˆì´ì–´ì—ê²Œ ë°ë¯¸ì§€ë¥¼ ì¤ë‹ˆë‹¤!
         if (timer >= tickRate)
         {
             timer = 0f;
@@ -41,17 +37,16 @@ public class FireZone : MonoBehaviourPun
 
     private void ApplyDamageTick()
     {
-        // ºÒÀåÆÇ ¹İ°æ(¿ø) ¾È¿¡ µé¾î¿Í ÀÖ´Â ¸ğµç ÇÃ·¹ÀÌ¾î¸¦ Ã£½À´Ï´Ù.
+        // ë¶ˆì¥íŒ ë°˜ê²½(ì›) ì•ˆì— ë“¤ì–´ì™€ ìˆëŠ” ëª¨ë“  í”Œë ˆì´ì–´ë¥¼ ì°¾ìŠµë‹ˆë‹¤.
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(transform.position, damageRadius, playerLayer);
-
         foreach (Collider2D hit in hitPlayers)
         {
             PlayerController pc = hit.GetComponent<PlayerController>();
-            if (pc == null) pc = hit.GetComponentInParent<PlayerController>();
-
+            if (pc == null)
+                pc = hit.GetComponentInParent<PlayerController>();
             if (pc != null && !pc.isDead)
             {
-                // 0.5ÃÊ¸¶´Ù 2(damagePerTick)ÀÇ µ¥¹ÌÁö¸¦ Áİ´Ï´Ù.
+                // 0.5ì´ˆë§ˆë‹¤ 2(damagePerTick)ì˜ ë°ë¯¸ì§€ë¥¼ ì¤ë‹ˆë‹¤.
                 pc.TakeDamage(damagePerTick);
             }
         }
@@ -65,7 +60,7 @@ public class FireZone : MonoBehaviourPun
         }
     }
 
-    // À¯´ÏÆ¼ ¾À(Scene) È­¸é¿¡¼­ µ¥¹ÌÁö ¹üÀ§¸¦ ½±°Ô ´«À¸·Î º¼ ¼ö ÀÖ°Ô ÇØÁİ´Ï´Ù.
+    // ìœ ë‹ˆí‹° ì”¬(Scene) í™”ë©´ì—ì„œ ë°ë¯¸ì§€ ë²”ìœ„ë¥¼ ì‰½ê²Œ ëˆˆìœ¼ë¡œ ë³¼ ìˆ˜ ìˆê²Œ í•´ì¤ë‹ˆë‹¤.
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = new Color(1f, 0.2f, 0f, 0.5f);

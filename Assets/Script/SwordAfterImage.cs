@@ -5,34 +5,32 @@ public class SwordAfterImage : MonoBehaviour
     private SpriteRenderer sr;
     private float fadeSpeed;
     private Color color;
-
-    void Awake()
+    private void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
     }
 
-    // ÀÜ»óÀÌ »ı¼ºµÉ ¶§ È£ÃâµÇ´Â ÃÊ±âÈ­ ÇÔ¼ö
+    // ì”ìƒì´ ìƒì„±ë  ë•Œ í˜¸ì¶œë˜ëŠ” ì´ˆê¸°í™” í•¨ìˆ˜
     public void SetAfterImage(Sprite sprite, float speed)
     {
         if (sr != null)
         {
             sr.sprite = sprite;
-            // ÀÜ»óÀÌ ÁøÂ¥ "µî µÚ"¿¡ ÀÖµµ·Ï ½Ã°¢Àû ¼ø¼­(Sorting Order)¸¦ °Ë(3)º¸´Ù ³·Àº(2) °­Á¦ °íÁ¤ÇÕ´Ï´Ù.
+            // ì”ìƒì´ ì§„ì§œ "ë“± ë’¤"ì— ìˆë„ë¡ ì‹œê°ì  ìˆœì„œ(Sorting Order)ë¥¼ ê²€(3)ë³´ë‹¤ ë‚®ì€(2) ê°•ì œ ê³ ì •í•©ë‹ˆë‹¤.
             sr.sortingOrder = 2;
         }
-        fadeSpeed = speed;
 
-        // ÃÊ±â »ö»óÀº ÇÏ¾á»ö(ºÒÅõ¸í)À¸·Î ¼³Á¤ÇÕ´Ï´Ù.
+        fadeSpeed = speed;
+        // ì´ˆê¸° ìƒ‰ìƒì€ í•˜ì–€ìƒ‰(ë¶ˆíˆ¬ëª…)ìœ¼ë¡œ ì„¤ì •í•©ë‹ˆë‹¤.
         color = Color.white;
     }
 
-    void Update()
+    private void Update()
     {
-        // Update ÇÔ¼ö¿¡¼­ ½Ç½Ã°£À¸·Î Alpha °ªÀ» ÁÙ¿© ¼­¼­È÷ Åõ¸íÇÏ°Ô ¸¸µì´Ï´Ù.
+        // Update í•¨ìˆ˜ì—ì„œ ì‹¤ì‹œê°„ìœ¼ë¡œ Alpha ê°’ì„ ì¤„ì—¬ ì„œì„œíˆ íˆ¬ëª…í•˜ê²Œ ë§Œë“­ë‹ˆë‹¤.
         color.a -= fadeSpeed * Time.deltaTime;
         sr.color = color;
-
-        // ¿ÏÀüÈ÷ Åõ¸íÇØÁö¸é ½º½º·Î¸¦ ÆÄ±«ÇÕ´Ï´Ù.
+        // ì™„ì „íˆ íˆ¬ëª…í•´ì§€ë©´ ìŠ¤ìŠ¤ë¡œë¥¼ íŒŒê´´í•©ë‹ˆë‹¤.
         if (color.a <= 0f)
         {
             Destroy(gameObject);

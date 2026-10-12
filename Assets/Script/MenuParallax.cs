@@ -2,32 +2,24 @@ using UnityEngine;
 
 public class MenuParallax : MonoBehaviour
 {
-    [Header("¿òÁ÷ÀÓ °­µµ (¾ç¼ö: ¸¶¿ì½º ¹æÇâ, À½¼ö: ¸¶¿ì½º ¹İ´ë ¹æÇâ)")]
+    [Header("ì›€ì§ì„ ê°•ë„ (ì–‘ìˆ˜: ë§ˆìš°ìŠ¤ ë°©í–¥, ìŒìˆ˜: ë§ˆìš°ìŠ¤ ë°˜ëŒ€ ë°©í–¥)")]
     public float moveAmount = 0.5f;
-    public float smoothSpeed = 5f; // ºÎµå·¯¿ò Á¤µµ
-
+    public float smoothSpeed = 5f; // ë¶€ë“œëŸ¬ì›€ ì •ë„
     private Vector3 startPos;
-
-    void Start()
+    private void Start()
     {
-        // ½ÃÀÛÇÒ ¶§ÀÇ ¿ø·¡ À§Ä¡ ±â¾ï
+        // ì‹œì‘í•  ë•Œì˜ ì›ë˜ ìœ„ì¹˜ ê¸°ì–µ
         startPos = transform.position;
     }
 
-    void Update()
+    private void Update()
     {
-        // ¸¶¿ì½º À§Ä¡¸¦ È­¸é Áß¾Ó ±âÁØÀ¸·Î -0.5 ~ 0.5 ºñÀ²·Î °è»ê
+        // ë§ˆìš°ìŠ¤ ìœ„ì¹˜ë¥¼ í™”ë©´ ì¤‘ì•™ ê¸°ì¤€ìœ¼ë¡œ -0.5 ~ 0.5 ë¹„ìœ¨ë¡œ ê³„ì‚°
         float mouseX = (Input.mousePosition.x / Screen.width) - 0.5f;
         float mouseY = (Input.mousePosition.y / Screen.height) - 0.5f;
-
-        // ¸ñÇ¥ À§Ä¡ °è»ê
-        Vector3 targetPos = new Vector3(
-            startPos.x + (mouseX * moveAmount),
-            startPos.y + (mouseY * moveAmount),
-            startPos.z
-        );
-
-        // ºÎµå·´°Ô ¹Ì²ô·¯Áöµí ÀÌµ¿
+        // ëª©í‘œ ìœ„ì¹˜ ê³„ì‚°
+        Vector3 targetPos = new Vector3(startPos.x + (mouseX * moveAmount), startPos.y + (mouseY * moveAmount), startPos.z);
+        // ë¶€ë“œëŸ½ê²Œ ë¯¸ë„ëŸ¬ì§€ë“¯ ì´ë™
         transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * smoothSpeed);
     }
 }

@@ -7,29 +7,27 @@ public class BindableObject : MonoBehaviourPun
     private Rigidbody2D rb;
     private Animator anim;
     private SpriteRenderer sr;
-
     private Vector2 originalVelocity;
     private float originalAnimSpeed;
     private RigidbodyType2D originalBodyType;
     private Color originalColor;
-
     public bool isBound = false;
-
-    void Start()
+    private void Start()
     {
         rb = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();
-
-        if (sr != null) originalColor = sr.color;
-        if (rb != null) originalBodyType = rb.bodyType;
+        if (sr != null)
+            originalColor = sr.color;
+        if (rb != null)
+            originalBodyType = rb.bodyType;
     }
 
     public void ApplyBind(float duration, Vector3 exactPos)
     {
         if (!isBound)
         {
-            // ¹°Ã¼¸¦ Áß¾ÓÀ¸·Î »ìÂ¦ ²ø¾î´ç±é´Ï´Ù.
+            // ë¬¼ì²´ë¥¼ ì¤‘ì•™ìœ¼ë¡œ ì‚´ì§ ëŒì–´ë‹¹ê¹ë‹ˆë‹¤.
             transform.position = exactPos;
             StartCoroutine(BindRoutine(duration));
         }
@@ -38,8 +36,7 @@ public class BindableObject : MonoBehaviourPun
     private IEnumerator BindRoutine(float duration)
     {
         isBound = true;
-
-        // 1. ¹°¸® ÀÌµ¿ ¿ÏÀü Á¤Áö (Áß·Â ¹«½Ã)
+        // 1. ë¬¼ë¦¬ ì´ë™ ì™„ì „ ì •ì§€ (ì¤‘ë ¥ ë¬´ì‹œ)
         if (rb != null)
         {
             originalVelocity = rb.velocity;
@@ -47,28 +44,28 @@ public class BindableObject : MonoBehaviourPun
             rb.bodyType = RigidbodyType2D.Static;
         }
 
-        // 2. Åé´Ï¹ÙÄû µî ¾Ö´Ï¸ŞÀÌ¼Ç Á¤Áö
+        // 2. í†±ë‹ˆë°”í€´ ë“± ì• ë‹ˆë©”ì´ì…˜ ì •ì§€
         if (anim != null)
         {
             originalAnimSpeed = anim.speed;
             anim.speed = 0f;
         }
 
-        // 3. ±¸¼ÓµÇ¾ú´Ù´Â ¶æÀ¸·Î º¸¶ó»öÀ¸·Î ¹°µê
-        if (sr != null) sr.color = new Color(0.5f, 0f, 0.8f);
-
+        // 3. êµ¬ì†ë˜ì—ˆë‹¤ëŠ” ëœ»ìœ¼ë¡œ ë³´ë¼ìƒ‰ìœ¼ë¡œ ë¬¼ë“¦
+        if (sr != null)
+            sr.color = new Color(0.5f, 0f, 0.8f);
         yield return new WaitForSeconds(duration);
-
-        // 4. ±¸¼Ó ÇØÁ¦ ÈÄ »óÅÂ ¿ø»ó º¹±¸
+        // 4. êµ¬ì† í•´ì œ í›„ ìƒíƒœ ì›ìƒ ë³µêµ¬
         if (rb != null)
         {
             rb.bodyType = originalBodyType;
             rb.velocity = originalVelocity;
         }
 
-        if (anim != null) anim.speed = originalAnimSpeed;
-        if (sr != null) sr.color = originalColor;
-
+        if (anim != null)
+            anim.speed = originalAnimSpeed;
+        if (sr != null)
+            sr.color = originalColor;
         isBound = false;
     }
 }

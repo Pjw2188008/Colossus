@@ -2,40 +2,39 @@ using UnityEngine;
 
 public class SimpleParallax : MonoBehaviour
 {
-    [Tooltip("¸ŞÀÎ Ä«¸Ş¶ó¸¦ ³Ö¾îÁÖ¼¼¿ä. (ºñ¿öµÎ¸é ÀÚµ¿À¸·Î Main Camera¸¦ Ã£½À´Ï´Ù)")]
+    [Tooltip("ë©”ì¸ ì¹´ë©”ë¼ë¥¼ ë„£ì–´ì£¼ì„¸ìš”. (ë¹„ì›Œë‘ë©´ ìë™ìœ¼ë¡œ Main Cameraë¥¼ ì°¾ìŠµë‹ˆë‹¤)")]
     public Transform mainCamera;
-
-    [Tooltip("¿òÁ÷ÀÓ ºñÀ²! (0 = Àü°æÃ³·³ ¾È ¿òÁ÷ÀÓ, 1 = ÇÏ´ÃÃ³·³ Ä«¸Ş¶ó¸¦ ¿Ïº®È÷ µû¶ó´Ù´Ô)")]
+    [Tooltip("ì›€ì§ì„ ë¹„ìœ¨! (0 = ì „ê²½ì²˜ëŸ¼ ì•ˆ ì›€ì§ì„, 1 = í•˜ëŠ˜ì²˜ëŸ¼ ì¹´ë©”ë¼ë¥¼ ì™„ë²½íˆ ë”°ë¼ë‹¤ë‹˜)")]
     public float parallaxMultiplier = 0.5f;
-
-    [Tooltip("YÃà(À§¾Æ·¡)µµ ÀÔÃ¼°¨À» ÁÙ±î¿ä?")]
+    [Tooltip("Yì¶•(ìœ„ì•„ë˜)ë„ ì…ì²´ê°ì„ ì¤„ê¹Œìš”?")]
     public bool enableVerticalParallax = false;
-
     private Vector3 startPosition;
     private Vector3 cameraStartPos;
-
-    void Start()
+    private void Start()
     {
-        // Ä«¸Ş¶ó¸¦ ¾È ³Ö¾ú´Ù¸é ÅÂ±×·Î ÀÚµ¿ Ã£±â
+        // ì¹´ë©”ë¼ë¥¼ ì•ˆ ë„£ì—ˆë‹¤ë©´ íƒœê·¸ë¡œ ìë™ ì°¾ê¸°
         if (mainCamera == null)
         {
-            mainCamera = Camera.main.transform;
+            Camera camera = Camera.main;
+            if (camera != null)
+                mainCamera = camera.transform;
         }
 
-        // ½ÃÀÛÇÒ ¶§ÀÇ ¹è°æ À§Ä¡¿Í Ä«¸Ş¶ó À§Ä¡ ÀúÀå
+        // ì‹œì‘í•  ë•Œì˜ ë°°ê²½ ìœ„ì¹˜ì™€ ì¹´ë©”ë¼ ìœ„ì¹˜ ì €ì¥
         startPosition = transform.position;
-        cameraStartPos = mainCamera.position;
+        if (mainCamera != null)
+            cameraStartPos = mainCamera.position;
     }
 
-    void LateUpdate()
+    private void LateUpdate()
     {
-        // Ä«¸Ş¶ó°¡ ¿ø·¡ À§Ä¡¿¡¼­ ¾ó¸¶³ª ÀÌµ¿Çß´ÂÁö °è»ê
+        if (mainCamera == null)
+            return;
+        // ì¹´ë©”ë¼ê°€ ì›ë˜ ìœ„ì¹˜ì—ì„œ ì–¼ë§ˆë‚˜ ì´ë™í–ˆëŠ”ì§€ ê³„ì‚°
         Vector3 cameraTravel = mainCamera.position - cameraStartPos;
-
         float targetX = startPosition.x + (cameraTravel.x * parallaxMultiplier);
         float targetY = enableVerticalParallax ? startPosition.y + (cameraTravel.y * parallaxMultiplier) : transform.position.y;
-
-        // ¹è°æ ÀÌµ¿ Àû¿ë!
+        // ë°°ê²½ ì´ë™ ì ìš©!
         transform.position = new Vector3(targetX, targetY, transform.position.z);
     }
 }

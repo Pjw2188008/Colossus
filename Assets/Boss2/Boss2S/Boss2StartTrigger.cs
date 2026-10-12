@@ -3,41 +3,38 @@ using Photon.Pun;
 
 public class Boss2StartTrigger : MonoBehaviourPun
 {
-    [Header("¹æ ºĞ¸® ¸Å´ÏÀú ¿¬°á")]
-    [Tooltip("¾À¿¡ ¹èÄ¡ÇØµĞ Boss2Manager ¿ÀºêÁ§Æ®¸¦ ¿¬°áÇØÁÖ¼¼¿ä.")]
+    [Header("ë°© ë¶„ë¦¬ ë§¤ë‹ˆì € ì—°ê²°")]
+    [Tooltip("ì”¬ì— ë°°ì¹˜í•´ë‘” Boss2Manager ì˜¤ë¸Œì íŠ¸ë¥¼ ì—°ê²°í•´ì£¼ì„¸ìš”.")]
     public Boss2RoomManager roomManager;
-
     private bool isLocalPlayerInRange = false;
     private bool hasStarted = false;
-
-    void Update()
+    private void Update()
     {
-        // ³» Ä³¸¯ÅÍ°¡ ¹üÀ§ ¾È¿¡ ÀÖ°í, ¾ÆÁ÷ ½ÃÀÛÇÏÁö ¾Ê¾ÒÀ¸¸ç, FÅ°¸¦ ´­·¶À» ¶§!
+        // ë‚´ ìºë¦­í„°ê°€ ë²”ìœ„ ì•ˆì— ìˆê³ , ì•„ì§ ì‹œì‘í•˜ì§€ ì•Šì•˜ìœ¼ë©°, Fí‚¤ë¥¼ ëˆŒë €ì„ ë•Œ!
         if (!hasStarted && isLocalPlayerInRange && Input.GetKeyDown(KeyCode.F))
         {
             hasStarted = true;
-
-            // 1. Æ®¸®°Å¸¦ ´©¸¥ »ç¶÷ÀÌ ·ë ¸Å´ÏÀú¿¡°Ô "¾Öµé ÅÚ·¹Æ÷Æ® ½ÃÄÑ¶ó!" ¸í·É
+            // 1. íŠ¸ë¦¬ê±°ë¥¼ ëˆ„ë¥¸ ì‚¬ëŒì´ ë£¸ ë§¤ë‹ˆì €ì—ê²Œ "ì• ë“¤ í…”ë ˆí¬íŠ¸ ì‹œì¼œë¼!" ëª…ë ¹
             if (roomManager != null)
             {
                 roomManager.SeparatePlayers();
             }
 
-            // 2. ´Ù¸¥ ÇÃ·¹ÀÌ¾îµéÀÇ È­¸é¿¡¼­µµ ÀÌ »óÈ£ÀÛ¿ë(Æ÷Å») ¿ÀºêÁ§Æ®°¡ »ç¶óÁöµµ·Ï ½ÅÈ£ Àü¼Û
-            photonView.RPC("RPC_DisableTrigger", RpcTarget.All);
+            // 2. ë‹¤ë¥¸ í”Œë ˆì´ì–´ë“¤ì˜ í™”ë©´ì—ì„œë„ ì´ ìƒí˜¸ì‘ìš©(í¬íƒˆ) ì˜¤ë¸Œì íŠ¸ê°€ ì‚¬ë¼ì§€ë„ë¡ ì‹ í˜¸ ì „ì†¡
+            photonView.RPC(nameof(RPC_DisableTrigger), RpcTarget.All);
         }
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        // µé¾î¿Â °Ô ÇÃ·¹ÀÌ¾î ÅÂ±×ÀÌ°í, ±× Ä³¸¯ÅÍ°¡ ³» È­¸éÀÇ Ä³¸¯ÅÍ(·ÎÄÃ)ÀÏ ¶§¸¸ ÀÛµ¿
+        // ë“¤ì–´ì˜¨ ê²Œ í”Œë ˆì´ì–´ íƒœê·¸ì´ê³ , ê·¸ ìºë¦­í„°ê°€ ë‚´ í™”ë©´ì˜ ìºë¦­í„°(ë¡œì»¬)ì¼ ë•Œë§Œ ì‘ë™
         if (collision.CompareTag("Player"))
         {
             PhotonView pv = collision.GetComponent<PhotonView>();
             if (pv != null && pv.IsMine)
             {
                 isLocalPlayerInRange = true;
-                Debug.Log("?? FÅ°¸¦ ´­·¯ 2ÆäÀÌÁî º¸½ºÀüÀ» ½ÃÀÛÇÏ¼¼¿ä!");
+                Debug.Log("?? Fí‚¤ë¥¼ ëˆŒëŸ¬ 2í˜ì´ì¦ˆ ë³´ìŠ¤ì „ì„ ì‹œì‘í•˜ì„¸ìš”!");
             }
         }
     }
@@ -55,9 +52,9 @@ public class Boss2StartTrigger : MonoBehaviourPun
     }
 
     [PunRPC]
-    void RPC_DisableTrigger()
+    private void RPC_DisableTrigger()
     {
-        // ÅÚ·¹Æ÷Æ®°¡ ½ÃÀÛµÇ¾úÀ¸´Ï ¸Ê¿¡¼­ »óÈ£ÀÛ¿ë ¿ÀºêÁ§Æ®¸¦ ºñÈ°¼ºÈ­ÇÕ´Ï´Ù.
+        // í…”ë ˆí¬íŠ¸ê°€ ì‹œì‘ë˜ì—ˆìœ¼ë‹ˆ ë§µì—ì„œ ìƒí˜¸ì‘ìš© ì˜¤ë¸Œì íŠ¸ë¥¼ ë¹„í™œì„±í™”í•©ë‹ˆë‹¤.
         gameObject.SetActive(false);
     }
 }

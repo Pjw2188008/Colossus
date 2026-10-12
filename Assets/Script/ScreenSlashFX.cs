@@ -2,38 +2,31 @@ using UnityEngine;
 
 public class ScreenSlashFX : MonoBehaviour
 {
-    [Header("È­¸é °¡¸£±â ¿¬Ãâ ¼³Á¤")]
-    public float duration = 0.3f;      // ¼±ÀÌ À¯ÁöµÇ´Â ½Ã°£
-    public float maxWidth = 60f;       // ¼±ÀÇ ÃÖ´ë ±æÀÌ (È­¸é ¹ÛÀ¸·Î ¶Õ°í ³ª°¡°Ô ¾öÃ» ±æ°Ô!)
-    public float initialThickness = 0.5f; // Ã³À½ ¼±ÀÇ µÎ²²
-
+    [Header("í™”ë©´ ê°€ë¥´ê¸° ì—°ì¶œ ì„¤ì •")]
+    public float duration = 0.3f; // ì„ ì´ ìœ ì§€ë˜ëŠ” ì‹œê°„
+    public float maxWidth = 60f; // ì„ ì˜ ìµœëŒ€ ê¸¸ì´ (í™”ë©´ ë°–ìœ¼ë¡œ ëš«ê³  ë‚˜ê°€ê²Œ ì—„ì²­ ê¸¸ê²Œ!)
+    public float initialThickness = 0.5f; // ì²˜ìŒ ì„ ì˜ ë‘ê»˜
     private SpriteRenderer sr;
     private float timer = 0f;
-
-    void Awake()
+    private void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
-        // Ã³À½ »ı¼ºµÉ ¶§´Â ¾È º¸ÀÌ°Ô Å©±â¸¦ 0À¸·Î ½ÃÀÛ
+        // ì²˜ìŒ ìƒì„±ë  ë•ŒëŠ” ì•ˆ ë³´ì´ê²Œ í¬ê¸°ë¥¼ 0ìœ¼ë¡œ ì‹œì‘
         transform.localScale = new Vector3(0f, initialThickness, 1f);
-
-        // ¹«Á¶°Ç È­¸é ¸Ç ¾Õ¿¡ ±×·ÁÁöµµ·Ï ·¹ÀÌ¾î ¼ø¼­¸¦ ¾ÆÁÖ ³ô°Ô Áİ´Ï´Ù.
+        // ë¬´ì¡°ê±´ í™”ë©´ ë§¨ ì•ì— ê·¸ë ¤ì§€ë„ë¡ ë ˆì´ì–´ ìˆœì„œë¥¼ ì•„ì£¼ ë†’ê²Œ ì¤ë‹ˆë‹¤.
         sr.sortingOrder = 50;
     }
 
-    void Update()
+    private void Update()
     {
         timer += Time.deltaTime;
         float progress = timer / duration;
-
-        // 1. ±æÀÌ´Â ¼ø½Ä°£¿¡ È®! ´Ã¾î³³´Ï´Ù (Lerp¿Í Pow¸¦ ¼¯¾î ¼Óµµ°¨ ±Ø´ëÈ­)
+        // 1. ê¸¸ì´ëŠ” ìˆœì‹ê°„ì— í™•! ëŠ˜ì–´ë‚©ë‹ˆë‹¤ (Lerpì™€ Powë¥¼ ì„ì–´ ì†ë„ê° ê·¹ëŒ€í™”)
         float currentWidth = Mathf.Lerp(0f, maxWidth, Mathf.Pow(progress, 0.2f));
-
-        // 2. µÎ²²´Â ¼­¼­È÷ ¾ã¾ÆÁı´Ï´Ù (º£ÀÎ ÀÚ±¹ÀÌ ´İÈ÷´Â ´À³¦)
+        // 2. ë‘ê»˜ëŠ” ì„œì„œíˆ ì–‡ì•„ì§‘ë‹ˆë‹¤ (ë² ì¸ ìêµ­ì´ ë‹«íˆëŠ” ëŠë‚Œ)
         float currentThickness = Mathf.Lerp(initialThickness, 0f, progress);
-
         transform.localScale = new Vector3(currentWidth, currentThickness, 1f);
-
-        // 3. ¼­¼­È÷ Åõ¸íÇÏ°Ô »ç¶óÁı´Ï´Ù
+        // 3. ì„œì„œíˆ íˆ¬ëª…í•˜ê²Œ ì‚¬ë¼ì§‘ë‹ˆë‹¤
         if (sr != null)
         {
             Color c = sr.color;
@@ -41,7 +34,7 @@ public class ScreenSlashFX : MonoBehaviour
             sr.color = c;
         }
 
-        // ¼ö¸íÀÌ ´ÙÇÏ¸é ½º½º·Î »èÁ¦
+        // ìˆ˜ëª…ì´ ë‹¤í•˜ë©´ ìŠ¤ìŠ¤ë¡œ ì‚­ì œ
         if (timer >= duration)
         {
             Destroy(gameObject);

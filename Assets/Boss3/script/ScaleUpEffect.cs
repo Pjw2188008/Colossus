@@ -3,47 +3,39 @@ using System.Collections;
 
 public class ScaleUpEffect : MonoBehaviour
 {
-    [Header("È¿°ú ¼³Á¤")]
-    [Tooltip("Ä¿Áö´Â µ¥ °É¸®´Â ½Ã°£ (ÃÊ)")]
+    [Header("íš¨ê³¼ ì„¤ì •")]
+    [Tooltip("ì»¤ì§€ëŠ” ë° ê±¸ë¦¬ëŠ” ì‹œê°„ (ì´ˆ)")]
     public float duration = 0.5f;
-
-    // ¿ø·¡ ¹°Ã¼°¡ °¡Áö°í ÀÖ´ø Å©±â¸¦ ÀúÀåÇÒ º¯¼ö
+    // ì›ë˜ ë¬¼ì²´ê°€ ê°€ì§€ê³  ìˆë˜ í¬ê¸°ë¥¼ ì €ì¥í•  ë³€ìˆ˜
     private Vector3 originalScale;
-
-    void Start()
+    private void Start()
     {
-        // 1. »ı¼ºµÈ ¼ø°£ÀÇ Å©±â¸¦ ¿ø·¡ Å©±â·Î ÀúÀåÇØµÓ´Ï´Ù.
+        // 1. ìƒì„±ëœ ìˆœê°„ì˜ í¬ê¸°ë¥¼ ì›ë˜ í¬ê¸°ë¡œ ì €ì¥í•´ë‘¡ë‹ˆë‹¤.
         originalScale = transform.localScale;
-
-        // 2. ¹°Ã¼ÀÇ Å©±â¸¦ ¾ÆÁÖ ÀÛ°Ô(0¿¡ °¡±õ°Ô) ¸¸µì´Ï´Ù.
+        // 2. ë¬¼ì²´ì˜ í¬ê¸°ë¥¼ ì•„ì£¼ ì‘ê²Œ(0ì— ê°€ê¹ê²Œ) ë§Œë“­ë‹ˆë‹¤.
         transform.localScale = Vector3.zero;
-
-        // 3. ºÎµå·´°Ô Å©±â¸¦ Å°¿ì´Â ÄÚ·çÆ¾ ½ÇÇà
+        // 3. ë¶€ë“œëŸ½ê²Œ í¬ê¸°ë¥¼ í‚¤ìš°ëŠ” ì½”ë£¨í‹´ ì‹¤í–‰
         StartCoroutine(ScaleUpRoutine());
     }
 
-    IEnumerator ScaleUpRoutine()
+    private IEnumerator ScaleUpRoutine()
     {
         float currentTime = 0f;
-
-        // ÁöÁ¤µÈ ½Ã°£(duration) µ¿¾È ¹İº¹
+        // ì§€ì •ëœ ì‹œê°„(duration) ë™ì•ˆ ë°˜ë³µ
         while (currentTime < duration)
         {
             currentTime += Time.deltaTime;
-
-            // ½Ã°£ °æ°ú ºñÀ² (0 ~ 1)
+            // ì‹œê°„ ê²½ê³¼ ë¹„ìœ¨ (0 ~ 1)
             float t = currentTime / duration;
-
-            // t°ª¿¡ µû¶ó 0(zero)¿¡¼­ ¿ø·¡ Å©±â(originalScale)·Î ºÎµå·´°Ô º¯È­½ÃÅµ´Ï´Ù.
-            // Lerp ÇÔ¼ö´Â '¼±Çü'À¸·Î Ä¿ÁöÁö¸¸, ¿øÇÏ½Å´Ù¸é ¾Ö´Ï¸ŞÀÌ¼Ç Ä¿ºê¸¦ »ç¿ëÇØ
-            // '½ºÀ¹' ÇÏ´Â ´À³¦À» ´õ ÂÌ±êÇÏ°Ô ¸¸µé ¼öµµ ÀÖ½À´Ï´Ù.
+            // tê°’ì— ë”°ë¼ 0(zero)ì—ì„œ ì›ë˜ í¬ê¸°(originalScale)ë¡œ ë¶€ë“œëŸ½ê²Œ ë³€í™”ì‹œí‚µë‹ˆë‹¤.
+            // Lerp í•¨ìˆ˜ëŠ” 'ì„ í˜•'ìœ¼ë¡œ ì»¤ì§€ì§€ë§Œ, ì›í•˜ì‹ ë‹¤ë©´ ì• ë‹ˆë©”ì´ì…˜ ì»¤ë¸Œë¥¼ ì‚¬ìš©í•´
+            // 'ìŠ¤ìœ½' í•˜ëŠ” ëŠë‚Œì„ ë” ì«„ê¹ƒí•˜ê²Œ ë§Œë“¤ ìˆ˜ë„ ìˆìŠµë‹ˆë‹¤.
             transform.localScale = Vector3.Lerp(Vector3.zero, originalScale, t);
-
-            // ´ÙÀ½ ÇÁ·¹ÀÓ±îÁö ´ë±â
+            // ë‹¤ìŒ í”„ë ˆì„ê¹Œì§€ ëŒ€ê¸°
             yield return null;
         }
 
-        // È¤½Ã¶óµµ ¿ÀÂ÷°¡ »ı±âÁö ¾Êµµ·Ï, ¸¶Áö¸·¿¡ ¿ø·¡ Å©±â·Î È®½ÇÇÏ°Ô °íÁ¤ÇÕ´Ï´Ù.
+        // í˜¹ì‹œë¼ë„ ì˜¤ì°¨ê°€ ìƒê¸°ì§€ ì•Šë„ë¡, ë§ˆì§€ë§‰ì— ì›ë˜ í¬ê¸°ë¡œ í™•ì‹¤í•˜ê²Œ ê³ ì •í•©ë‹ˆë‹¤.
         transform.localScale = originalScale;
     }
 }

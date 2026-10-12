@@ -1,105 +1,201 @@
 using UnityEngine;
 using Photon.Pun;
 using Photon.Realtime;
-using TMPro; // UI ÅØ½ºÆ®¿ë
-using UnityEngine.UI; // UI ¹öÆ° Á¦¾î¿ë
+using TMPro; // UI í…ìŠ¤íŠ¸ìš©
+using UnityEngine.UI; // UI ë²„íŠ¼ ì œì–´ìš©
 
 public class LobbyManager : MonoBehaviourPunCallbacks
 {
-    [Header("ºûÀÇ ÀÎµµÀÚ (¹æ ¸¸µé±â)")]
-    public Button createRoomBtn;         // ¿ŞÂÊ: ¹æ »ı¼º ¹öÆ°
-    public TextMeshProUGUI roomCodeText; // ¿ŞÂÊ: »ı¼ºµÈ ¹æ ÄÚµå¸¦ º¸¿©ÁÙ ÅØ½ºÆ®
+    [Header("ë¹›ì˜ ì¸ë„ì (ë°© ë§Œë“¤ê¸°)")]
+    public Button createRoomBtn; // ì™¼ìª½: ë°© ìƒì„± ë²„íŠ¼
+    public TextMeshProUGUI roomCodeText; // ì™¼ìª½: ìƒì„±ëœ ë°© ì½”ë“œë¥¼ ë³´ì—¬ì¤„ í…ìŠ¤íŠ¸
+    [Header("ì–´ë‘ ì˜ ì¶”ì ì (ë°© ì ‘ì†í•˜ê¸°)")]
+    public Button joinRoomBtn; // ì˜¤ë¥¸ìª½: ì ‘ì† ë²„íŠ¼
+    public TMP_InputField joinCodeInput; // ì˜¤ë¥¸ìª½: ì½”ë“œ ì…ë ¥ì¹¸
+    [Header("ê³µìš© UI")]
+    public TextMeshProUGUI statusText; // ì¤‘ì•™/í•˜ë‹¨: í˜„ì¬ ìƒíƒœ ì•ˆë‚´ í…ìŠ¤íŠ¸
+    [Header("í˜‘ë™ ëª¨ë“œ ì„¤ì •")]
+    public byte maxPlayers = 2; // ìµœëŒ€ ì¸ì›ìˆ˜
+    public LobbySettingsUI settingsUI;
+    [Header("ì„œë²„ ì—°ê²°")]
+    [Min(5f)] public float connectionTimeout = 30f;
 
-    [Header("¾îµÒÀÇ ÃßÀûÀÚ (¹æ Á¢¼ÓÇÏ±â)")]
-    public Button joinRoomBtn;           // ¿À¸¥ÂÊ: Á¢¼Ó ¹öÆ°
-    public TMP_InputField joinCodeInput; // ¿À¸¥ÂÊ: ÄÚµå ÀÔ·ÂÄ­
+    private bool isConnecting;
+    private bool connectionTimedOut;
+    private bool isStartingGame;
+    private float connectionStartedAt;
+    private int lastDisplayedSecond;
 
-    [Header("°ø¿ë UI")]
-    public TextMeshProUGUI statusText;   // Áß¾Ó/ÇÏ´Ü: ÇöÀç »óÅÂ ¾È³» ÅØ½ºÆ®
-
-    [Header("Çùµ¿ ¸ğµå ¼³Á¤")]
-    public byte maxPlayers = 2; // ÃÖ´ë ÀÎ¿ø¼ö
-
-    void Start()
+    private void Start()
     {
         PhotonNetwork.AutomaticallySyncScene = true;
-        PhotonNetwork.ConnectUsingSettings();
-        statusText.text = "¼­¹ö¿¡ Á¢¼Ó Áß...";
+        roomCodeText.text = "ë°© ì½”ë“œ: ëŒ€ê¸°ì¤‘";
+        ConnectToServer();
+    }
 
-        // ¼­¹ö¿¡ Á¢¼ÓµÇ±â Àü±îÁö´Â ¾Æ¹« ¹öÆ°µµ ¸ø ´©¸£°Ô ¸·¾ÆµÓ´Ï´Ù. (¿À·ù ¹æÁö)
-        createRoomBtn.interactable = false;
-        joinRoomBtn.interactable = false;
+    // ê¸°ì¡´ ë°© ë§Œë“¤ê¸°/ì…ì¥ ë²„íŠ¼ìœ¼ë¡œë„ ì—°ê²° ì‹¤íŒ¨ í›„ ì¬ì‹œë„í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.
+    public void ConnectToServer()
+    {
+        if (isConnecting)
+            return;
 
-        roomCodeText.text = "¹æ ÄÚµå: ´ë±âÁß";
+        SetButtonsInteractable(false);
+        if (PhotonNetwork.InRoom)
+        {
+            OnJoinedRoom();
+            return;
+        }
+
+        if (CanUseMatchmaking())
+        {
+            OnConnectedToMaster();
+            return;
+        }
+
+        isConnecting = true;
+        connectionTimedOut = false;
+        connectionStartedAt = Time.realtimeSinceStartup;
+        lastDisplayedSecond = 0;
+        statusText.text = "ì„œë²„ì— ì ‘ì† ì¤‘...";
+
+        // ì§„í–‰ ì¤‘ì¸ ì—°ê²°ì€ ì½œë°±ì„ ê¸°ë‹¤ë¦¬ê³ , ìƒˆ ì—°ê²°ë§Œ ìš”ì²­í•©ë‹ˆë‹¤.
+        if (!PhotonNetwork.IsConnected && !PhotonNetwork.ConnectUsingSettings())
+            ShowConnectionFailure("ì„œë²„ ì—°ê²°ì„ ì‹œì‘í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤.");
+    }
+
+    private void Update()
+    {
+        if (!isConnecting)
+            return;
+
+        float elapsed = Time.realtimeSinceStartup - connectionStartedAt;
+        if (elapsed >= Mathf.Max(5f, connectionTimeout))
+        {
+            isConnecting = false;
+            connectionTimedOut = true;
+            statusText.text = "ì„œë²„ ì‘ë‹µì´ ëŠ¦ì–´ ì—°ê²°ì„ ì •ë¦¬í•˜ê³  ìˆìŠµë‹ˆë‹¤...";
+            // ì—°ê²° ì¢…ë£Œ ì½œë°± ì „ì—ëŠ” ì¬ì ‘ì†ì„ í—ˆìš©í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤.
+            PhotonNetwork.Disconnect();
+            return;
+        }
+
+        int seconds = Mathf.FloorToInt(elapsed);
+        if (seconds >= 5 && seconds != lastDisplayedSecond)
+        {
+            lastDisplayedSecond = seconds;
+            statusText.text = $"ì„œë²„ì— ì ‘ì† ì¤‘... ({seconds}ì´ˆ)";
+        }
+    }
+
+    private static bool CanUseMatchmaking()
+    {
+        return PhotonNetwork.IsConnectedAndReady && !PhotonNetwork.InRoom &&
+            (PhotonNetwork.NetworkClientState == ClientState.ConnectedToMasterServer ||
+             PhotonNetwork.NetworkClientState == ClientState.JoinedLobby);
     }
 
     public override void OnConnectedToMaster()
     {
-        // ¼­¹ö Á¢¼ÓÀÌ ¿Ï·áµÇ¸é ¹öÆ°À» È°¼ºÈ­ÇÕ´Ï´Ù.
-        statusText.text = "¼­¹ö Á¢¼Ó ¿Ï·á! ¹æÀ» ¸¸µé°Å³ª Á¢¼ÓÇÏ¼¼¿ä.";
-        createRoomBtn.interactable = true;
-        joinRoomBtn.interactable = true;
+        isConnecting = false;
+        connectionTimedOut = false;
+        // ì„œë²„ ì ‘ì†ì´ ì™„ë£Œë˜ë©´ ë²„íŠ¼ì„ í™œì„±í™”í•©ë‹ˆë‹¤.
+        statusText.text = "ì„œë²„ ì ‘ì† ì™„ë£Œ! ë°©ì„ ë§Œë“¤ê±°ë‚˜ ì ‘ì†í•˜ì„¸ìš”.";
+        SetButtonsInteractable(true);
+        Debug.Log($"[Lobby] ì„œë²„ ì—°ê²° ì™„ë£Œ: region={PhotonNetwork.CloudRegion}, " +
+            $"elapsed={Time.realtimeSinceStartup - connectionStartedAt:F1}s, ping={PhotonNetwork.GetPing()}ms");
+    }
+
+    public override void OnDisconnected(DisconnectCause cause)
+    {
+        isStartingGame = false;
+        roomCodeText.text = "ë°© ì½”ë“œ: ëŒ€ê¸°ì¤‘";
+        string message = connectionTimedOut
+            ? "ì„œë²„ ì—°ê²° ì‹œê°„ì´ ì´ˆê³¼ë˜ì—ˆìŠµë‹ˆë‹¤."
+            : "ì„œë²„ ì—°ê²°ì´ ëŠê²¼ìŠµë‹ˆë‹¤.";
+        ShowConnectionFailure(message);
+        Debug.LogWarning($"[Lobby] ì—°ê²° ì¢…ë£Œ: cause={cause}, state={PhotonNetwork.NetworkClientState}");
+    }
+
+    private void ShowConnectionFailure(string message)
+    {
+        isConnecting = false;
+        statusText.text = message + " ì¸í„°ë„· ì—°ê²°ì„ í™•ì¸í•˜ê³  ë°© ë§Œë“¤ê¸°/ì ‘ì† ë²„íŠ¼ì„ ëˆŒëŸ¬ ì¬ì ‘ì†í•˜ì„¸ìš”.";
+        SetButtonsInteractable(true);
+    }
+
+    private bool EnsureMatchmakingReady()
+    {
+        if (CanUseMatchmaking())
+            return true;
+        if (!PhotonNetwork.IsConnected)
+            ConnectToServer();
+        return false;
     }
 
     // =====================================
-    // ¿ŞÂÊ ÆĞ³Î: ¹æ ¸¸µé±â (ºûÀÇ ÀÎµµÀÚ)
+    // ì™¼ìª½ íŒ¨ë„: ë°© ë§Œë“¤ê¸° (ë¹›ì˜ ì¸ë„ì)
     // =====================================
     public void OnClickCreateRoom()
     {
-        if (!PhotonNetwork.IsConnectedAndReady) return;
-
-        // Áßº¹ Å¬¸¯À» ¸·±â À§ÇØ ¹öÆ°µéÀ» Àá±Ş´Ï´Ù.
+        if (!EnsureMatchmakingReady())
+            return;
+        // ì¤‘ë³µ í´ë¦­ì„ ë§‰ê¸° ìœ„í•´ ë²„íŠ¼ë“¤ì„ ì ê¸‰ë‹ˆë‹¤.
         createRoomBtn.interactable = false;
         joinRoomBtn.interactable = false;
-
-        string randomCode = GenerateRoomCode(); // 5ÀÚ¸® ·£´ı ÄÚµå »ı¼º
-
+        string randomCode = GenerateRoomCode(); // 5ìë¦¬ ëœë¤ ì½”ë“œ ìƒì„±
         RoomOptions roomOptions = new RoomOptions();
         roomOptions.MaxPlayers = maxPlayers;
-        roomOptions.IsVisible = false;       // ·£´ı ¸ÅÄª ¹æÁö (ÄÚµå·Î¸¸ Á¢¼Ó °¡´É)
-
-        PhotonNetwork.CreateRoom(randomCode, roomOptions);
-        statusText.text = "¹æÀ» »ı¼ºÇÏ´Â Áß...";
+        roomOptions.IsVisible = false; // ëœë¤ ë§¤ì¹­ ë°©ì§€ (ì½”ë“œë¡œë§Œ ì ‘ì† ê°€ëŠ¥)
+        statusText.text = "ë°©ì„ ìƒì„±í•˜ëŠ” ì¤‘...";
+        if (!PhotonNetwork.CreateRoom(randomCode, roomOptions))
+        {
+            statusText.text = "ë°© ìƒì„± ìš”ì²­ì„ ë³´ë‚´ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë‹¤ì‹œ ì‹œë„í•´ì£¼ì„¸ìš”.";
+            ResetButtons();
+        }
     }
 
     // =====================================
-    // ¿À¸¥ÂÊ ÆĞ³Î: ¹æ Á¢¼Ó (¾îµÒÀÇ ÃßÀûÀÚ)
+    // ì˜¤ë¥¸ìª½ íŒ¨ë„: ë°© ì ‘ì† (ì–´ë‘ ì˜ ì¶”ì ì)
     // =====================================
     public void OnClickJoinRoom()
     {
-        if (!PhotonNetwork.IsConnectedAndReady) return;
-
-        // Trim()À» ½á¼­ À¯Àú°¡ ½Ç¼ö·Î ½ºÆäÀÌ½º¹Ù(°ø¹é)¸¦ ³Ö¾îµµ ¹«½ÃÇÏ°í ´ë¹®ÀÚ·Î º¯È¯ÇÕ´Ï´Ù.
+        if (!EnsureMatchmakingReady())
+            return;
+        // Trim()ì„ ì¨ì„œ ìœ ì €ê°€ ì‹¤ìˆ˜ë¡œ ìŠ¤í˜ì´ìŠ¤ë°”(ê³µë°±)ë¥¼ ë„£ì–´ë„ ë¬´ì‹œí•˜ê³  ëŒ€ë¬¸ìë¡œ ë³€í™˜í•©ë‹ˆë‹¤.
         string code = joinCodeInput.text.ToUpper().Trim();
-
         if (string.IsNullOrEmpty(code))
         {
-            statusText.text = "¹æ ÄÚµå¸¦ ¸ÕÀú ÀÔ·ÂÇØÁÖ¼¼¿ä!";
+            statusText.text = "ë°© ì½”ë“œë¥¼ ë¨¼ì € ì…ë ¥í•´ì£¼ì„¸ìš”!";
             return;
         }
 
         createRoomBtn.interactable = false;
         joinRoomBtn.interactable = false;
-
-        PhotonNetwork.JoinRoom(code);
-        statusText.text = "¹æ¿¡ Á¢¼ÓÇÏ´Â Áß...";
+        statusText.text = "ë°©ì— ì ‘ì†í•˜ëŠ” ì¤‘...";
+        if (!PhotonNetwork.JoinRoom(code))
+        {
+            statusText.text = "ë°© ì…ì¥ ìš”ì²­ì„ ë³´ë‚´ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë‹¤ì‹œ ì‹œë„í•´ì£¼ì„¸ìš”.";
+            ResetButtons();
+        }
     }
 
     // =====================================
-    // Æ÷Åæ ³×Æ®¿öÅ© Äİ¹é (¹æ ÀÔÀå/»ı¼º °á°ú)
+    // í¬í†¤ ë„¤íŠ¸ì›Œí¬ ì½œë°± (ë°© ì…ì¥/ìƒì„± ê²°ê³¼)
     // =====================================
     public override void OnJoinedRoom()
     {
+        isConnecting = false;
+        SetButtonsInteractable(false);
         if (PhotonNetwork.IsMasterClient)
         {
-            // ¹æÀ» ÆÇ »ç¶÷(ºû)ÀÇ È­¸é: ÄÚµå¸¦ È­¸é¿¡ ¶ç¿öÁİ´Ï´Ù.
-            roomCodeText.text = "¹æ ÄÚµå: " + PhotonNetwork.CurrentRoom.Name;
-            statusText.text = "¹æ »ı¼º ¿Ï·á! ÇÃ·¹ÀÌ¾î2ÀÇ Á¢¼ÓÀ» ±â´Ù¸³´Ï´Ù...";
+            // ë°©ì„ íŒ ì‚¬ëŒ(ë¹›)ì˜ í™”ë©´: ì½”ë“œë¥¼ í™”ë©´ì— ë„ì›Œì¤ë‹ˆë‹¤.
+            roomCodeText.text = "ë°© ì½”ë“œ: " + PhotonNetwork.CurrentRoom.Name;
+            statusText.text = "ë°© ìƒì„± ì™„ë£Œ! í”Œë ˆì´ì–´2ì˜ ì ‘ì†ì„ ê¸°ë‹¤ë¦½ë‹ˆë‹¤...";
         }
         else
         {
-            // ¹æ¿¡ Á¢¼ÓÇÑ »ç¶÷(¾îµÒ)ÀÇ È­¸é
-            statusText.text = "¹æ Á¢¼Ó ¿Ï·á! °ÔÀÓÀ» ÁØºñÇÕ´Ï´Ù...";
+            // ë°©ì— ì ‘ì†í•œ ì‚¬ëŒ(ì–´ë‘ )ì˜ í™”ë©´
+            statusText.text = "ë°© ì ‘ì† ì™„ë£Œ! ê²Œì„ì„ ì¤€ë¹„í•©ë‹ˆë‹¤...";
         }
 
         CheckAndStartGame();
@@ -107,62 +203,70 @@ public class LobbyManager : MonoBehaviourPunCallbacks
 
     public override void OnPlayerEnteredRoom(Player newPlayer)
     {
-        // ´©±º°¡ ¹æ¿¡ µé¾î¿À¸é ÀÎ¿øÀÌ ´Ù Ã¡´ÂÁö Ã¼Å©ÇÕ´Ï´Ù.
+        // ëˆ„êµ°ê°€ ë°©ì— ë“¤ì–´ì˜¤ë©´ ì¸ì›ì´ ë‹¤ ì°¼ëŠ”ì§€ ì²´í¬í•©ë‹ˆë‹¤.
         CheckAndStartGame();
     }
 
     private void CheckAndStartGame()
     {
-        // 2¸íÀÌ ²Ë Ã¡´Ù¸é °ÔÀÓ ¾ÀÀ¸·Î ÀÌµ¿!
-        if (PhotonNetwork.CurrentRoom.PlayerCount == maxPlayers && PhotonNetwork.IsMasterClient)
+        // 2ëª…ì´ ê½‰ ì°¼ë‹¤ë©´ ê²Œì„ ì”¬ìœ¼ë¡œ ì´ë™!
+        if (!isStartingGame && PhotonNetwork.InRoom &&
+            PhotonNetwork.CurrentRoom.PlayerCount == maxPlayers && PhotonNetwork.IsMasterClient)
         {
-            statusText.text = "µ¿·á Á¢¼Ó ¿Ï·á! °ÔÀÓÀ» ½ÃÀÛÇÕ´Ï´Ù...";
-            PhotonNetwork.LoadLevel("GameScene"); // ¾À ÀÌ¸§ÀÌ ¸Â´ÂÁö È®ÀÎÇÏ¼¼¿ä!
+            isStartingGame = true;
+            statusText.text = "ë™ë£Œ ì ‘ì† ì™„ë£Œ! ê²Œì„ì„ ì‹œì‘í•©ë‹ˆë‹¤...";
+            PhotonNetwork.LoadLevel("GameScene"); // ì”¬ ì´ë¦„ì´ ë§ëŠ”ì§€ í™•ì¸í•˜ì„¸ìš”!
         }
     }
 
-    // ¿¡·¯ Ã³¸®
+    // ì—ëŸ¬ ì²˜ë¦¬
     public override void OnCreateRoomFailed(short returnCode, string message)
     {
-        statusText.text = "¹æ ¸¸µé±â ½ÇÆĞ: " + message;
+        statusText.text = "ë°© ë§Œë“¤ê¸° ì‹¤íŒ¨: " + message;
         ResetButtons();
     }
 
     public override void OnJoinRoomFailed(short returnCode, string message)
     {
-        statusText.text = "¹æ ÀÔÀå ½ÇÆĞ! ÄÚµå°¡ Æ²·È°Å³ª ¾ø´Â ¹æÀÔ´Ï´Ù.";
+        statusText.text = "ë°© ì…ì¥ ì‹¤íŒ¨! ì½”ë“œê°€ í‹€ë ¸ê±°ë‚˜ ì—†ëŠ” ë°©ì…ë‹ˆë‹¤.";
         ResetButtons();
     }
 
     private void ResetButtons()
     {
-        // ½ÇÆĞÇßÀ» °æ¿ì ´Ù½Ã ´©¸¦ ¼ö ÀÖ°Ô ¹öÆ° Àá±İ ÇØÁ¦
-        createRoomBtn.interactable = true;
-        joinRoomBtn.interactable = true;
+        // ì‹¤íŒ¨í–ˆì„ ê²½ìš° ë‹¤ì‹œ ëˆ„ë¥¼ ìˆ˜ ìˆê²Œ ë²„íŠ¼ ì ê¸ˆ í•´ì œ
+        SetButtonsInteractable(CanUseMatchmaking());
     }
 
-    // ·£´ı ¹æ ÄÚµå »ı¼º (5ÀÚ¸®)
+    private void SetButtonsInteractable(bool interactable)
+    {
+        createRoomBtn.interactable = interactable;
+        joinRoomBtn.interactable = interactable;
+    }
+
+    // ëœë¤ ë°© ì½”ë“œ ìƒì„± (5ìë¦¬)
     private string GenerateRoomCode()
     {
         const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         string code = "";
-        for (int i = 0; i < 5; i++) code += chars[Random.Range(0, chars.Length)];
+        for (int i = 0; i < 5; i++)
+            code += chars[Random.Range(0, chars.Length)];
         return code;
     }
 
     // =====================================
-    // Áß¾Ó ÆĞ³Î: °ø¿ë ¹öÆ° (¼³Á¤ / ³ª°¡±â)
+    // ì¤‘ì•™ íŒ¨ë„: ê³µìš© ë²„íŠ¼ (ì„¤ì • / ë‚˜ê°€ê¸°)
     // =====================================
     public void OnClickSettings()
     {
-        // ³ªÁß¿¡ ¼³Á¤Ã¢ ÆË¾÷À» ¶ç¿ì´Â ·ÎÁ÷À» ¿©±â¿¡ Ãß°¡ÇÏ¼¼¿ä.
-        Debug.Log("¼³Á¤Ã¢ ¿­±â ¹öÆ° Å¬¸¯µÊ!");
+        if (settingsUI != null)
+            settingsUI.Open();
     }
 
     public void OnClickExitGame()
     {
-        // °ÔÀÓ ¿ÏÀü Á¾·á
-        Debug.Log("°ÔÀÓ Á¾·á!");
+        // ê²Œì„ ì™„ì „ ì¢…ë£Œ
+        Debug.Log("ê²Œì„ ì¢…ë£Œ!");
         Application.Quit();
     }
 }

@@ -1,5 +1,4 @@
-﻿using UnityEngine;
-using Photon.Pun;
+using UnityEngine;
 using System.Collections;
 
 public class LightSword : MonoBehaviour
@@ -9,16 +8,13 @@ public class LightSword : MonoBehaviour
     public float smoothTime = 0.08f;
     public float flySpeed = 50f;
     public int damage = 15;
-
     [Header("이펙트 설정")]
     public GameObject swordAfterImagePrefab;
     public float afterImageInterval = 0.03f;
     public float fadeSpeed = 2.5f;
-
     public TrailRenderer trail;
     public GameObject shootEffectPrefab;
     public GameObject impactEffectPrefab;
-
     private PlayerController ownerPC;
     private Transform targetPoint;
     private bool isFired = false;
@@ -28,24 +24,22 @@ public class LightSword : MonoBehaviour
     private Vector3 currentVelocity = Vector3.zero;
     private Vector3 exactTargetPos;
     private float afterImageTimer;
-
     public void Setup(PlayerController player, Transform target, bool ownerIsMine)
     {
         ownerPC = player;
         targetPoint = target;
         isMine = ownerIsMine;
         floatTimer = Random.Range(0f, 100f);
-
         originalScale = transform.localScale;
         originalScale.x = Mathf.Abs(originalScale.x);
-
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
-        if (sr != null) sr.sortingOrder = 3;
-
-        if (trail != null) trail.enabled = false;
+        if (sr != null)
+            sr.sortingOrder = 3;
+        if (trail != null)
+            trail.enabled = false;
     }
 
-    void LateUpdate()
+    private void LateUpdate()
     {
         if (!isFired)
         {
@@ -54,10 +48,8 @@ public class LightSword : MonoBehaviour
                 Vector3 hoverPos = targetPoint.position;
                 floatTimer += Time.deltaTime * 3f;
                 hoverPos.y += Mathf.Sin(floatTimer) * 0.15f;
-
                 transform.position = Vector3.SmoothDamp(transform.position, hoverPos, ref currentVelocity, smoothTime);
                 transform.rotation = Quaternion.Euler(0, 0, 0f);
-
                 float faceDir = ownerPC.isFacingRight ? 1f : -1f;
                 transform.localScale = new Vector3(originalScale.x * faceDir, originalScale.y, originalScale.z);
             }
@@ -65,7 +57,6 @@ public class LightSword : MonoBehaviour
         else
         {
             transform.position = Vector3.MoveTowards(transform.position, exactTargetPos, flySpeed * Time.deltaTime);
-
             if (swordAfterImagePrefab != null)
             {
                 afterImageTimer += Time.deltaTime;
@@ -84,7 +75,7 @@ public class LightSword : MonoBehaviour
         }
     }
 
-    void CreateAfterImage()
+    private void CreateAfterImage()
     {
         if (swordAfterImagePrefab != null)
         {
@@ -108,23 +99,24 @@ public class LightSword : MonoBehaviour
         float angle = Mathf.Atan2(targetDirection.y, targetDirection.x) * Mathf.Rad2Deg;
         transform.localScale = originalScale;
         transform.rotation = Quaternion.Euler(0, 0, angle - 90f);
-
         if (shootEffectPrefab != null)
         {
             GameObject fx = Instantiate(shootEffectPrefab, transform.position, Quaternion.identity);
             Destroy(fx, 2f);
         }
-        if (trail != null) trail.enabled = true;
+
+        if (trail != null)
+            trail.enabled = true;
         Destroy(gameObject, 3f);
     }
 
     // ==========================================
     // 💥 타격 판정 로직 (수정됨)
     // ==========================================
-    void OnTriggerEnter2D(Collider2D collision)
+    private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (!isFired) return;
-
+        if (!isFired)
+            return;
         if (isMine)
         {
             // 신규 보스(Boss2Controller) 타격 판정
@@ -190,10 +182,7 @@ public class LightSword : MonoBehaviour
         {
             // 남이 쏜 검이라도 적(신규 보스 포함)에게 닿으면 파괴 연출
             // ⭐ [MinionController 조건 추가됨]
-            if (collision.GetComponent<Boss2Controller>() || collision.GetComponent<BossBehavior>() ||
-                collision.GetComponent<PhaseCrystal>() || collision.GetComponent<BossArmController>() ||
-                collision.GetComponent<DummyEnemy>() || collision.GetComponent<SimpleMonster>() ||
-                collision.GetComponent<MinionController>())
+            if (collision.GetComponent<Boss2Controller>() || collision.GetComponent<BossBehavior>() || collision.GetComponent<PhaseCrystal>() || collision.GetComponent<BossArmController>() || collision.GetComponent<DummyEnemy>() || collision.GetComponent<SimpleMonster>() || collision.GetComponent<MinionController>())
             {
                 Destroy(gameObject);
             }
@@ -209,7 +198,7 @@ public class LightSword : MonoBehaviour
         Destroy(gameObject);
     }
 
-    void CreateImpactEffect(Vector3 pos)
+    private void CreateImpactEffect(Vector3 pos)
     {
         if (impactEffectPrefab != null)
         {

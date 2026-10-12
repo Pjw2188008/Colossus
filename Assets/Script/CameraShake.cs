@@ -3,38 +3,35 @@ using System.Collections;
 
 public class CameraShake : MonoBehaviour
 {
-    // ¾îµğ¼­µç ½±°Ô ºÒ·¯¿Ã ¼ö ÀÖµµ·Ï ½ºÅÂÆ½(Static)À¸·Î ¸¸µì´Ï´Ù.
+    // ì–´ë””ì„œë“  ì‰½ê²Œ ë¶ˆëŸ¬ì˜¬ ìˆ˜ ìˆë„ë¡ ìŠ¤íƒœí‹±(Static)ìœ¼ë¡œ ë§Œë“­ë‹ˆë‹¤.
     public static CameraShake Instance;
-
     private void Awake()
     {
-        if (Instance == null) Instance = this;
+        if (Instance == null)
+            Instance = this;
     }
 
-    // ¿ÜºÎ¿¡¼­ Èçµé¸² ½Ã°£°ú °­µµ¸¦ Á¶ÀıÇÒ ¼ö ÀÖ´Â ÇÔ¼ö
+    // ì™¸ë¶€ì—ì„œ í”ë“¤ë¦¼ ì‹œê°„ê³¼ ê°•ë„ë¥¼ ì¡°ì ˆí•  ìˆ˜ ìˆëŠ” í•¨ìˆ˜
     public void ShakeCamera(float duration, float magnitude)
     {
         StartCoroutine(ShakeRoutine(duration, magnitude));
     }
 
-    IEnumerator ShakeRoutine(float duration, float magnitude)
+    private IEnumerator ShakeRoutine(float duration, float magnitude)
     {
         Vector3 originalPos = transform.localPosition;
         float elapsed = 0.0f;
-
         while (elapsed < duration)
         {
-            // ·£´ıÇÑ X, Y À§Ä¡¸¦ °è»êÇØ¼­ Ä«¸Ş¶ó¸¦ ¹Ì¼¼ÇÏ°Ô ÀÌµ¿½ÃÅµ´Ï´Ù.
+            // ëœë¤í•œ X, Y ìœ„ì¹˜ë¥¼ ê³„ì‚°í•´ì„œ ì¹´ë©”ë¼ë¥¼ ë¯¸ì„¸í•˜ê²Œ ì´ë™ì‹œí‚µë‹ˆë‹¤.
             float x = Random.Range(-1f, 1f) * magnitude;
             float y = Random.Range(-1f, 1f) * magnitude;
-
             transform.localPosition = new Vector3(originalPos.x + x, originalPos.y + y, originalPos.z);
-
             elapsed += Time.deltaTime;
-            yield return null; // ´ÙÀ½ ÇÁ·¹ÀÓ±îÁö ´ë±â
+            yield return null; // ë‹¤ìŒ í”„ë ˆì„ê¹Œì§€ ëŒ€ê¸°
         }
 
-        // Èçµé¸²ÀÌ ³¡³ª¸é ¿ø·¡ À§Ä¡·Î ±ò²ûÇÏ°Ô º¹±¸!
+        // í”ë“¤ë¦¼ì´ ëë‚˜ë©´ ì›ë˜ ìœ„ì¹˜ë¡œ ê¹”ë”í•˜ê²Œ ë³µêµ¬!
         transform.localPosition = originalPos;
     }
 }

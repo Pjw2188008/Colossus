@@ -2,47 +2,46 @@ using UnityEngine;
 
 public class FallingRock : MonoBehaviour
 {
-    public int damage = 20; // ³«¼® µ¥¹ÌÁö
-    public GameObject breakEffect; // ºÎ¼­Áú ¶§ ³ª¿À´Â ÀÌÆåÆ® (ÆÄÆ¼Å¬ µî)
-
-    // µ¹ÀÌ »ì¾Æ¼­ ¹Ù´Ú±îÁö ¸ø °¡°í ¿µ¿øÈ÷ ¶³¾îÁö´Â °É ¸·±â À§ÇÑ ¼ö¸í
+    public int damage = 20; // ë‚™ì„ ë°ë¯¸ì§€
+    public GameObject breakEffect; // ë¶€ì„œì§ˆ ë•Œ ë‚˜ì˜¤ëŠ” ì´í™íŠ¸ (íŒŒí‹°í´ ë“±)
+    // ëŒì´ ì‚´ì•„ì„œ ë°”ë‹¥ê¹Œì§€ ëª» ê°€ê³  ì˜ì›íˆ ë–¨ì–´ì§€ëŠ” ê±¸ ë§‰ê¸° ìœ„í•œ ìˆ˜ëª…
     public float lifeTime = 5.0f;
-
-    void Start()
+    private void Start()
     {
-        // 5ÃÊ µÚ¿¡ ÀÚµ¿À¸·Î »èÁ¦ (¸Ş¸ğ¸® ³¶ºñ ¹æÁö)
+        // 5ì´ˆ ë’¤ì— ìë™ìœ¼ë¡œ ì‚­ì œ (ë©”ëª¨ë¦¬ ë‚­ë¹„ ë°©ì§€)
         Destroy(gameObject, lifeTime);
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        // 1. ÇÃ·¹ÀÌ¾î¿¡ ´ê¾ÒÀ» ¶§
+        // 1. í”Œë ˆì´ì–´ì— ë‹¿ì•˜ì„ ë•Œ
         if (collision.CompareTag("Player"))
         {
             PlayerController pc = collision.GetComponent<PlayerController>();
-
-            // ³» Ä³¸¯ÅÍ°¡ ¸Â¾ÒÀ» ¶§¸¸ µ¥¹ÌÁö Ã³¸® (Æ÷Åæ ¸ÖÆ¼ÇÃ·¹ÀÌ ÇÙ½É!)
+            // ë‚´ ìºë¦­í„°ê°€ ë§ì•˜ì„ ë•Œë§Œ ë°ë¯¸ì§€ ì²˜ë¦¬ (í¬í†¤ ë©€í‹°í”Œë ˆì´ í•µì‹¬!)
             if (pc != null && pc.photonView.IsMine)
             {
                 pc.TakeDamage(damage);
             }
+
             BreakRock();
         }
-        // 2. ¹Ù´Ú(Ground Layer)¿¡ ´ê¾ÒÀ» ¶§
+        // 2. ë°”ë‹¥(Ground Layer)ì— ë‹¿ì•˜ì„ ë•Œ
         else if (collision.gameObject.layer == LayerMask.NameToLayer("Ground"))
         {
             BreakRock();
         }
     }
 
-    void BreakRock()
+    private void BreakRock()
     {
-        // ÆÄ±« ÀÌÆåÆ®°¡ ÀÖ´Ù¸é »ı¼º
+        // íŒŒê´´ ì´í™íŠ¸ê°€ ìˆë‹¤ë©´ ìƒì„±
         if (breakEffect != null)
         {
             Instantiate(breakEffect, transform.position, Quaternion.identity);
         }
-        // µ¹ »èÁ¦
+
+        // ëŒ ì‚­ì œ
         Destroy(gameObject);
     }
 }

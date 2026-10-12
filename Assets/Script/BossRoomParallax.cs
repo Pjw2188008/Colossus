@@ -2,39 +2,42 @@ using UnityEngine;
 
 public class BossRoomParallax : MonoBehaviour
 {
-    [Header("±âÁØ ¼³Á¤")]
+    [Header("ê¸°ì¤€ ì„¤ì •")]
     public Transform mainCamera;
-    public Vector2 roomCenter; // º¸½º ¹æÀÇ Á¤Áß¾Ó ÁÂÇ¥ (±âÁî¸ğ È®ÀÎ)
-
-    [Header("¿òÁ÷ÀÓ °­µµ (º¸Åë 0.05 ~ 0.2 »çÀÌ ±ÇÀå)")]
-    [Tooltip("°ªÀÌ Ä¿Áú¼ö·Ï ¹è°æÀÌ ¸¹ÀÌ ¿òÁ÷ÀÔ´Ï´Ù. ³Ê¹« Å©¸é ¸ÊÀ» ¹ş¾î³ª¿ä!")]
+    public Vector2 roomCenter; // ë³´ìŠ¤ ë°©ì˜ ì •ì¤‘ì•™ ì¢Œí‘œ (ê¸°ì¦ˆëª¨ í™•ì¸)
+    [Header("ì›€ì§ì„ ê°•ë„ (ë³´í†µ 0.05 ~ 0.2 ì‚¬ì´ ê¶Œì¥)")]
+    [Tooltip("ê°’ì´ ì»¤ì§ˆìˆ˜ë¡ ë°°ê²½ì´ ë§ì´ ì›€ì§ì…ë‹ˆë‹¤. ë„ˆë¬´ í¬ë©´ ë§µì„ ë²—ì–´ë‚˜ìš”!")]
     public float parallaxStrength = 0.1f;
-
     private Vector3 startPosition;
-
-    void Start()
+    private void Start()
     {
-        if (mainCamera == null) mainCamera = Camera.main.transform;
-        startPosition = transform.position; // ¹è°æÀÇ Ã³À½ ¹èÄ¡ À§Ä¡
+        if (mainCamera == null)
+        {
+            Camera camera = Camera.main;
+            if (camera != null)
+                mainCamera = camera.transform;
+        }
+
+        startPosition = transform.position; // ë°°ê²½ì˜ ì²˜ìŒ ë°°ì¹˜ ìœ„ì¹˜
     }
 
-    // Ä«¸Ş¶ó ÀÌµ¿ÀÌ ´Ù ³¡³­ ÈÄ ¹è°æÀ» ¹èÄ¡ÇØ¾ß ´ú´ú°Å¸®Áö ¾Ê½À´Ï´Ù.
-    void LateUpdate()
+    // ì¹´ë©”ë¼ ì´ë™ì´ ë‹¤ ëë‚œ í›„ ë°°ê²½ì„ ë°°ì¹˜í•´ì•¼ ëœëœê±°ë¦¬ì§€ ì•ŠìŠµë‹ˆë‹¤.
+    private void LateUpdate()
     {
-        // 1. Ä«¸Ş¶ó°¡ ¹æ Áß¾Ó¿¡¼­ ¾ó¸¶³ª ¶³¾îÁ® ÀÖ´ÂÁö °è»ê (¿ÀÇÁ¼Â)
+        if (mainCamera == null)
+            return;
+        // 1. ì¹´ë©”ë¼ê°€ ë°© ì¤‘ì•™ì—ì„œ ì–¼ë§ˆë‚˜ ë–¨ì–´ì ¸ ìˆëŠ”ì§€ ê³„ì‚° (ì˜¤í”„ì…‹)
         float offsetX = mainCamera.position.x - roomCenter.x;
         float offsetY = mainCamera.position.y - roomCenter.y;
-
-        // 2. ¿ÀÇÁ¼Â¿¡ °­µµ¸¦ °öÇØ ¹è°æ ÀÌµ¿°ª °áÁ¤ (Ä«¸Ş¶ó¿Í ¹İ´ë·Î ¿òÁ÷¿©¾ß ÀÔÃ¼°¨ÀÌ ³²)
-        // 0.1À» °öÇÏ¸é Ä«¸Ş¶ó°¡ 10¸¸Å­ °¥ ¶§ ¹è°æÀº 1¸¸Å­¸¸ ¹İ´ë·Î ¿òÁ÷ÀÓ
+        // 2. ì˜¤í”„ì…‹ì— ê°•ë„ë¥¼ ê³±í•´ ë°°ê²½ ì´ë™ê°’ ê²°ì • (ì¹´ë©”ë¼ì™€ ë°˜ëŒ€ë¡œ ì›€ì§ì—¬ì•¼ ì…ì²´ê°ì´ ë‚¨)
+        // 0.1ì„ ê³±í•˜ë©´ ì¹´ë©”ë¼ê°€ 10ë§Œí¼ ê°ˆ ë•Œ ë°°ê²½ì€ 1ë§Œí¼ë§Œ ë°˜ëŒ€ë¡œ ì›€ì§ì„
         float newX = startPosition.x - (offsetX * parallaxStrength);
         float newY = startPosition.y - (offsetY * parallaxStrength);
-
-        // 3. ¹è°æ À§Ä¡ Àû¿ë (ZÃàÀº À¯Áö)
+        // 3. ë°°ê²½ ìœ„ì¹˜ ì ìš© (Zì¶•ì€ ìœ ì§€)
         transform.position = new Vector3(newX, newY, transform.position.z);
     }
 
-    // ¿¡µğÅÍ¿¡¼­ ¹æ Áß¾ÓÀ» Àâ±â ÆíÇÏ°Ô »¡°£ Á¡À» ±×·ÁÁİ´Ï´Ù.
+    // ì—ë””í„°ì—ì„œ ë°© ì¤‘ì•™ì„ ì¡ê¸° í¸í•˜ê²Œ ë¹¨ê°„ ì ì„ ê·¸ë ¤ì¤ë‹ˆë‹¤.
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.red;

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using Photon.Pun;
 using System.Collections;
 
@@ -9,7 +9,6 @@ public class Boss2RoomManager : MonoBehaviourPun
     public Transform spawnPointP1;
     [Tooltip("플레이어 2(참가자)가 이동할 위치")]
     public Transform spawnPointP2;
-
     [Header("보스 설정")]
     [Tooltip("1P 방에 배치된 보스 오브젝트")]
     public GameObject bossP1;
@@ -17,16 +16,16 @@ public class Boss2RoomManager : MonoBehaviourPun
     public GameObject bossP2;
     [Tooltip("방 입장 후 몇 초 뒤에 보스를 나타나게 할까요?")]
     public float bossAppearanceDelay = 3.0f;
-
     [Header("카메라 제한 구역 (선택)")]
     public Collider2D cameraBoundsP1;
     public Collider2D cameraBoundsP2;
-
-    void Awake()
+    private void Awake()
     {
         // 게임 시작 시 보스들을 일단 숨겨둡니다.
-        if (bossP1 != null) bossP1.SetActive(false);
-        if (bossP2 != null) bossP2.SetActive(false);
+        if (bossP1 != null)
+            bossP1.SetActive(false);
+        if (bossP2 != null)
+            bossP2.SetActive(false);
     }
 
     /// <summary>
@@ -34,16 +33,14 @@ public class Boss2RoomManager : MonoBehaviourPun
     /// </summary>
     public void SeparatePlayers()
     {
-        photonView.RPC("RPC_TeleportToSeparateRooms", RpcTarget.All);
+        photonView.RPC(nameof(RPC_TeleportToSeparateRooms), RpcTarget.All);
     }
 
     [PunRPC]
-    void RPC_TeleportToSeparateRooms()
+    private void RPC_TeleportToSeparateRooms()
     {
         Debug.Log("🚪 [2보스] 플레이어 이동 및 보스 소환 대기 시작");
-
         PlayerController myPlayer = GetMyPlayer();
-
         if (myPlayer != null)
         {
             // 1. 위치 이동
@@ -59,25 +56,24 @@ public class Boss2RoomManager : MonoBehaviourPun
             }
 
             Rigidbody2D rb = myPlayer.GetComponent<Rigidbody2D>();
-            if (rb != null) rb.velocity = Vector2.zero;
-
+            if (rb != null)
+                rb.velocity = Vector2.zero;
             // ⭐ [핵심] 순간이동 직후, 보스 등장을 위한 코루틴 타이머 시작!
             StartCoroutine(WaitAndShowBoss());
         }
     }
 
-    IEnumerator WaitAndShowBoss()
+    private IEnumerator WaitAndShowBoss()
     {
         // 설정한 시간만큼 대기 (예: 3초)
         yield return new WaitForSeconds(bossAppearanceDelay);
-
         // 보스 활성화!
-        if (bossP1 != null) bossP1.SetActive(true);
-        if (bossP2 != null) bossP2.SetActive(true);
-
+        if (bossP1 != null)
+            bossP1.SetActive(true);
+        if (bossP2 != null)
+            bossP2.SetActive(true);
         Debug.Log("📢 보스 등장! 전투를 시작합니다.");
-
-        // 여기에 보스 등장 효과음이나 화면 흔들림(Shake) 연출을 넣으면 더욱 좋습니다.
+    // 여기에 보스 등장 효과음이나 화면 흔들림(Shake) 연출을 넣으면 더욱 좋습니다.
     }
 
     private PlayerController GetMyPlayer()
@@ -85,16 +81,18 @@ public class Boss2RoomManager : MonoBehaviourPun
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         foreach (PlayerController pc in allPlayers)
         {
-            if (pc.photonView.IsMine) return pc;
+            if (pc.photonView.IsMine)
+                return pc;
         }
+
         return null;
     }
 
     private void UpdateCameraBounds(Collider2D newBounds)
     {
-        if (newBounds == null) return;
-
-        /* 시네머신(Cinemachine) 설정 시 주석 해제
+        if (newBounds == null)
+            return;
+    /* 시네머신(Cinemachine) 설정 시 주석 해제
         Cinemachine.CinemachineConfiner confiner = FindObjectOfType<Cinemachine.CinemachineConfiner>();
         if (confiner != null)
         {

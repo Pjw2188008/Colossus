@@ -1,28 +1,30 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 public class TargetHealthUI : MonoBehaviour
 {
     public static TargetHealthUI Instance;
-
     [Header("UI 컴포넌트 연결")]
     public GameObject uiContainer;
     public Text targetNameText;
     public Slider targetHpSlider;
-
     [Header("설정")]
     public float displayDuration = 10f;
     private float hideTimer = 0f;
-
     // 💡 문자열 이름 대신 몬스터 오브젝트 자체를 기억해서 동기화를 완벽하게 합니다.
     private GameObject currentTargetObj;
-
-    void Awake()
+    private void Awake()
     {
-        if (Instance == null) Instance = this;
-        else if (Instance != this) { Destroy(gameObject); return; }
+        if (Instance == null)
+            Instance = this;
+        else if (Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
-        if (uiContainer != null) uiContainer.SetActive(false);
+        if (uiContainer != null)
+            uiContainer.SetActive(false);
     }
 
     // 1. 타겟을 설정하고 UI를 화면에 띄우는 함수
@@ -30,10 +32,10 @@ public class TargetHealthUI : MonoBehaviour
     {
         currentTargetObj = targetObj;
         hideTimer = displayDuration;
-
-        if (uiContainer != null) uiContainer.SetActive(true);
-        if (targetNameText != null) targetNameText.text = enemyName;
-
+        if (uiContainer != null)
+            uiContainer.SetActive(true);
+        if (targetNameText != null)
+            targetNameText.text = enemyName;
         UpdateHP(currentHp, maxHp); // 체력 갱신
     }
 
@@ -53,7 +55,7 @@ public class TargetHealthUI : MonoBehaviour
         return uiContainer != null && uiContainer.activeSelf && currentTargetObj == targetObj;
     }
 
-    void Update()
+    private void Update()
     {
         if (hideTimer > 0)
         {

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using Photon.Pun;
 using System.Collections;
 
@@ -7,18 +7,17 @@ public class PlayerOneWayPlatform : MonoBehaviourPun
     private Collider2D playerCollider;
     private Rigidbody2D rb;
     private GameObject currentOneWayPlatform; // 현재 밟고 있는 얇은 발판
-
-    void Start()
+    private void Start()
     {
         playerCollider = GetComponent<Collider2D>();
         rb = GetComponent<Rigidbody2D>();
     }
 
-    void Update()
+    private void Update()
     {
         // 내 캐릭터일 때만 입력받기 (멀티플레이 동기화)
-        if (photonView != null && !photonView.IsMine) return;
-
+        if (photonView != null && !photonView.IsMine)
+            return;
         // S키(또는 아래 화살표) + 스페이스바를 누르면
         if ((Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S)) && Input.GetKeyDown(KeyCode.Space))
         {
@@ -48,14 +47,12 @@ public class PlayerOneWayPlatform : MonoBehaviourPun
         }
     }
 
-    IEnumerator DropThroughRoutine()
+    private IEnumerator DropThroughRoutine()
     {
         // 1. 현재 밟고 있는 발판의 콜라이더를 가져옵니다.
         Collider2D platformCollider = currentOneWayPlatform.GetComponent<Collider2D>();
-
         // 2. 플레이어와 발판의 충돌을 무시합니다. (밑으로 떨어짐)
         Physics2D.IgnoreCollision(playerCollider, platformCollider, true);
-
         // 3. 살짝 아래로 밀어줘서 확실하게 떨어지게 만듭니다.
         if (rb != null)
         {
@@ -64,7 +61,6 @@ public class PlayerOneWayPlatform : MonoBehaviourPun
 
         // 4. 발판을 완전히 통과할 때까지 0.4초 대기
         yield return new WaitForSeconds(0.4f);
-
         // 5. 다시 발판을 밟을 수 있도록 충돌을 원래대로 켜줍니다.
         if (platformCollider != null)
         {
