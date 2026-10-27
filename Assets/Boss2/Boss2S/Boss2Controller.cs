@@ -527,31 +527,45 @@ public partial class Boss2Controller : MonoBehaviourPun, IPunObservable
 
     public void TakeDamage(int damage)
     {
-        if (isDead)
+        if (isDead || damage <= 0)
             return;
-        photonView.RPC(nameof(RPC_TakeDamage), RpcTarget.All, damage);
+        photonView.RPC(nameof(RPC_TakeDamage), RpcTarget.MasterClient, damage);
     }
 
     [PunRPC]
     private void RPC_TakeDamage(int damage)
     {
-        if (isDead || isIntroRunning || isGimmickRunning || isQTERunning || isWaitingForQTE)
+        // Only the master decides damage and phase gates, for both room bosses.
+        if (!PhotonNetwork.IsMasterClient || damage <= 0 || !gameObject.activeInHierarchy ||
+            isDead || isIntroRunning || isWaitingForPhase2 || isGimmickRunning ||
+            isResetting || isGroggy || isQTERunning || isWaitingForQTE)
             return;
-        if (!isPhase2Started && currentHp > phase2ThresholdHp && (currentHp - damage) <= phase2ThresholdHp)
+
+        int minimumHp = isPhase2Started ? 0 : phase2ThresholdHp;
+        int nextHp = Mathf.Max(minimumHp, currentHp - damage);
+        // 0: ordinary hit, 1: wait at 50%, 2: wait for execution QTE.
+        int transition = !isPhase2Started && nextHp <= phase2ThresholdHp ? 1 :
+            nextHp <= 0 ? 2 : 0;
+        photonView.RPC(nameof(RPC_ApplyDamageResult), RpcTarget.All, nextHp, transition);
+    }
+
+    [PunRPC]
+    private void RPC_ApplyDamageResult(int hp, int transition)
+    {
+        // Apply the master's result even if a client's local phase timing differs.
+        currentHp = hp;
+        if (transition == 1)
         {
-            currentHp = phase2ThresholdHp;
             if (!isWaitingForPhase2)
                 EnterWaitPhase2();
         }
-        else if (currentHp > 0 && (currentHp - damage) <= 0)
+        else if (transition == 2)
         {
-            currentHp = 0;
             if (!isWaitingForQTE)
                 EnterWaitQTE();
         }
         else
         {
-            currentHp -= damage;
             if (!isBinded && !isWaitingForPhase2 && !isWaitingForQTE && gameObject.activeInHierarchy)
                 StartCoroutine(HitFlashRoutine());
         }
