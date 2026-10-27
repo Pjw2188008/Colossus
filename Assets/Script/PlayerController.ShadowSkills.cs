@@ -46,23 +46,29 @@ public partial class PlayerController
 
     private void TryShadowSwap()
     {
-        StartCoroutine(SwapCooldownRoutine());
         PlayerController[] allPlayers = FindObjectsOfType<PlayerController>();
         PlayerController lightPlayer = null;
         foreach (var p in allPlayers)
         {
-            if (p.photonView.Owner.IsMasterClient)
+            if (p.photonView.Owner != null && p.photonView.Owner.IsMasterClient)
             {
                 lightPlayer = p;
                 break;
             }
         }
 
-        if (lightPlayer != null)
+        if (CanShadowSwapWith(lightPlayer))
         {
+            StartCoroutine(SwapCooldownRoutine());
             photonView.RPC(nameof(SyncShadowSwapVisual), RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
             StartCoroutine(ExecuteSwapAfterDelay(0.4f, lightPlayer));
         }
+    }
+
+    private bool CanShadowSwapWith(PlayerController other)
+    {
+        return other != null && other != this &&
+            isActiveAndEnabled && other.isActiveAndEnabled && !isDead && !other.isDead;
     }
 
     private IEnumerator SwapCooldownRoutine()
@@ -80,22 +86,37 @@ public partial class PlayerController
         PhotonView lightPV = PhotonView.Find(lightPlayerID);
         if (darkPV != null)
         {
-            Animator darkAnim = darkPV.GetComponent<Animator>();
-            if (darkAnim != null)
-                darkAnim.SetTrigger("doTeleport");
+            PlayerController darkPc = darkPV.GetComponent<PlayerController>();
+            if (darkPc != null)
+                darkPc.PlayShadowSwapAnimation();
         }
 
         if (lightPV != null)
         {
-            Animator lightAnim = lightPV.GetComponent<Animator>();
-            if (lightAnim != null)
-                lightAnim.SetTrigger("doTeleport");
+            PlayerController lightPc = lightPV.GetComponent<PlayerController>();
+            if (lightPc != null)
+                lightPc.PlayShadowSwapAnimation();
+        }
+    }
+
+    private void PlayShadowSwapAnimation()
+    {
+        // Teleport replaces the attack animation, so its FinishAttack event may never run.
+        FinishAttack();
+        if (anim == null)
+            anim = GetComponent<Animator>();
+        if (anim != null)
+        {
+            anim.ResetTrigger("doAttack2");
+            anim.SetTrigger("doTeleport");
         }
     }
 
     private IEnumerator ExecuteSwapAfterDelay(float delay, PlayerController lightPlayer)
     {
         yield return new WaitForSeconds(delay);
+        if (!CanShadowSwapWith(lightPlayer))
+            yield break;
         photonView.RPC(nameof(SyncShadowSwap), RpcTarget.All, photonView.ViewID, lightPlayer.photonView.ViewID);
     }
 
@@ -107,11 +128,17 @@ public partial class PlayerController
         if (darkPV != null && lightPV != null)
         {
             PlayerController darkPc = darkPV.GetComponent<PlayerController>();
-            if (darkPc != null && darkPc.isAnchored)
-                darkPc.ReleaseAnchor();
             PlayerController lightPc = lightPV.GetComponent<PlayerController>();
-            if (lightPc != null && lightPc.isAnchored)
-                lightPc.ReleaseAnchor();
+            if (darkPc == null || !darkPc.CanShadowSwapWith(lightPc))
+                return;
+            // Clear attacks started during the delay as well, before moving either player.
+            darkPc.FinishAttack();
+            lightPc.FinishAttack();
+            // This RPC runs on every client; release locally before the next anchor update.
+            if (darkPc.isAnchored)
+                darkPc.SyncReleaseAnchor();
+            if (lightPc.isAnchored)
+                lightPc.SyncReleaseAnchor();
             Vector3 darkPos = darkPV.transform.position;
             Vector3 lightPos = lightPV.transform.position;
             darkPV.transform.position = lightPos;

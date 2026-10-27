@@ -30,6 +30,8 @@ public class TargetHealthUI : MonoBehaviour
     // 1. 타겟을 설정하고 UI를 화면에 띄우는 함수
     public void SetTarget(GameObject targetObj, string enemyName, int currentHp, int maxHp)
     {
+        if (!CanDisplayTarget(targetObj))
+            return;
         currentTargetObj = targetObj;
         hideTimer = displayDuration;
         if (uiContainer != null)
@@ -57,6 +59,15 @@ public class TargetHealthUI : MonoBehaviour
 
     private void Update()
     {
+        // Room swaps must also dismiss an already visible boss bar.
+        if (currentTargetObj != null && !CanDisplayTarget(currentTargetObj))
+        {
+            if (uiContainer != null)
+                uiContainer.SetActive(false);
+            currentTargetObj = null;
+            hideTimer = 0f;
+            return;
+        }
         if (hideTimer > 0)
         {
             hideTimer -= Time.deltaTime;
@@ -66,5 +77,13 @@ public class TargetHealthUI : MonoBehaviour
                 currentTargetObj = null; // 타겟 초기화
             }
         }
+    }
+
+    private static bool CanDisplayTarget(GameObject targetObj)
+    {
+        if (targetObj == null || !targetObj.activeInHierarchy)
+            return false;
+        Boss2Controller boss = targetObj.GetComponentInParent<Boss2Controller>();
+        return boss == null || (!boss.isDead && boss.IsLocalPlayerInRoom());
     }
 }

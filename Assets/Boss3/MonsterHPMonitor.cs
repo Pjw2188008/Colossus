@@ -117,12 +117,12 @@ public class MonsterHPMonitor : MonoBehaviour
 
     private bool IsLocalPlayerNear(float checkDistance)
     {
-        PhotonView[] allViews = FindObjectsOfType<PhotonView>();
-        foreach (var view in allViews)
+        PlayerController[] players = FindObjectsOfType<PlayerController>();
+        foreach (var player in players)
         {
-            if (view.IsMine && view.gameObject != this.gameObject)
+            if (player.photonView.IsMine && !player.isDead)
             {
-                if (Vector2.Distance(transform.position, view.transform.position) <= checkDistance)
+                if (Vector2.Distance(transform.position, player.transform.position) <= checkDistance)
                     return true;
             }
         }

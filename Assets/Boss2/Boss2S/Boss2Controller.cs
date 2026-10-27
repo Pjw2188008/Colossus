@@ -186,6 +186,12 @@ public partial class Boss2Controller : MonoBehaviourPun, IPunObservable
     private bool isBinded = false;
     private Coroutine bindCoroutine;
     private Color bossBaseColor = Color.white;
+    [Header("Room outline")]
+    public Color room1OutlineColor = new Color(1f, 0.85f, 0.1f, 1f);
+    public Color room2OutlineColor = Color.black;
+    [Range(0.005f, 0.1f)] public float roomOutlineWidth = 0.025f;
+    private SpriteRenderer[] roomOutlines;
+    private PlayerController localRoomPlayer;
     public class LaserGizmoData
     {
         public Vector3 pos;
@@ -204,6 +210,7 @@ public partial class Boss2Controller : MonoBehaviourPun, IPunObservable
         qteThresholdHp = Mathf.RoundToInt(maxHp * qteHpRatio);
         if (sr != null)
             bossBaseColor = sr.color;
+        CreateRoomOutline();
         if (laserFirePrefab != null)
         {
             SpriteRenderer prefabSr = laserFirePrefab.GetComponent<SpriteRenderer>();
@@ -618,6 +625,70 @@ public partial class Boss2Controller : MonoBehaviourPun, IPunObservable
                     targetPlayer = p.transform;
                 }
             }
+        }
+    }
+
+    public bool IsLocalPlayerInRoom()
+    {
+        if (roomMinX == null || roomMaxX == null || roomMinY == null || roomMaxY == null)
+            return false;
+        if (localRoomPlayer == null || !localRoomPlayer.photonView.IsMine)
+        {
+            localRoomPlayer = null;
+            foreach (PlayerController player in FindObjectsOfType<PlayerController>())
+            {
+                if (player.photonView.IsMine)
+                {
+                    localRoomPlayer = player;
+                    break;
+                }
+            }
+        }
+        if (localRoomPlayer == null || !localRoomPlayer.isActiveAndEnabled || localRoomPlayer.isDead)
+            return false;
+        Vector3 position = localRoomPlayer.transform.position;
+        return position.x >= roomMinX.position.x && position.x <= roomMaxX.position.x &&
+            position.y >= roomMinY.position.y && position.y <= roomMaxY.position.y;
+    }
+
+    private void CreateRoomOutline()
+    {
+        if (sr == null)
+            return;
+        Material material = Resources.Load<Material>("Boss2RoomOutline");
+        if (material == null)
+        {
+            Debug.LogWarning("Boss2 room outline material is missing.", this);
+            return;
+        }
+        roomOutlines = new SpriteRenderer[8];
+        for (int i = 0; i < roomOutlines.Length; i++)
+        {
+            GameObject outline = new GameObject("Room Outline " + i);
+            outline.transform.SetParent(sr.transform, false);
+            roomOutlines[i] = outline.AddComponent<SpriteRenderer>();
+            roomOutlines[i].sharedMaterial = material;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (sr == null || roomOutlines == null)
+            return;
+        Color outlineColor = gameObject.name.Contains("Room1") ? room1OutlineColor : room2OutlineColor;
+        outlineColor.a *= sr.color.a;
+        for (int i = 0; i < roomOutlines.Length; i++)
+        {
+            SpriteRenderer outline = roomOutlines[i];
+            float angle = i * Mathf.PI / 4f;
+            outline.transform.localPosition = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * roomOutlineWidth;
+            outline.sprite = sr.sprite;
+            outline.flipX = sr.flipX;
+            outline.flipY = sr.flipY;
+            outline.color = outlineColor;
+            outline.sortingLayerID = sr.sortingLayerID;
+            outline.sortingOrder = sr.sortingOrder - 1;
+            outline.enabled = sr.enabled;
         }
     }
 
