@@ -60,6 +60,13 @@ public partial class LobbySettingsUI : MonoBehaviour
 
     private void Update()
     {
+        if (lobby != null && lobby.roomCodeText != null)
+            lobby.roomCodeText.gameObject.SetActive(Photon.Pun.PhotonNetwork.InRoom);
+        if (joinPrompt != null && joinPrompt.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+        {
+            CloseJoinPrompt();
+            return;
+        }
         if (overlay == null || !overlay.activeSelf)
             return;
         if (awaitingConfirmation)

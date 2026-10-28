@@ -5,10 +5,10 @@ using UnityEngine.UI;
 
 public partial class LobbySettingsUI
 {
-    private static readonly Color Ink = new Color(0.94f, 0.91f, 0.98f);
-    private static readonly Color Muted = new Color(0.64f, 0.59f, 0.71f);
-    private static readonly Color Gold = new Color(0.79f, 0.67f, 0.44f);
-    private static readonly Color Violet = new Color(0.40f, 0.24f, 0.55f);
+    private static readonly Color Ink = new Color(0.85f, 0.89f, 0.92f);
+    private static readonly Color Muted = new Color(0.52f, 0.60f, 0.67f);
+    private static readonly Color Gold = new Color(0.72f, 0.80f, 0.83f);
+    private static readonly Color Violet = new Color(0.16f, 0.23f, 0.29f);
     private TMP_FontAsset font;
 
     private void ImproveLobby()
@@ -20,67 +20,99 @@ public partial class LobbySettingsUI
             lobbyGroup = canvas.gameObject.AddComponent<CanvasGroup>();
         CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
         if (scaler != null)
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-
-        // Preserve the existing illustrated buttons, logo and two-column composition.
-        foreach (Button button in new[] { lobby.createRoomBtn, lobby.joinRoomBtn, settingsButton, exitButton })
         {
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1f, 0.86f, 1f);
-            colors.selectedColor = colors.highlightedColor;
-            colors.pressedColor = new Color(0.70f, 0.53f, 0.85f);
-            colors.disabledColor = new Color(0.50f, 0.46f, 0.57f, 0.65f);
-            colors.fadeDuration = 0.12f;
-            button.colors = colors;
-            TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
-            if (label != null)
-            {
-                label.fontStyle = FontStyles.Normal;
-                label.color = Ink;
-                label.raycastTarget = false;
-            }
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
 
-        TextMeshProUGUI settingsLabel = settingsButton.GetComponentInChildren<TextMeshProUGUI>();
-        settingsLabel.text = "설정";
-        settingsLabel.fontSize = 23;
-        ((RectTransform)settingsButton.transform).anchoredPosition = new Vector2(0, -70);
-        ((RectTransform)exitButton.transform).anchoredPosition = new Vector2(0, -260);
-        Button help = MakeButton(settingsButton.transform.parent, "ControlsButton", "조작법", new Vector2(0, -165), new Vector2(240, 64), () =>
+        // A quiet scrim preserves the forest while giving the lettering room to breathe.
+        Image shade = MakeImage(canvas.transform, "TitleShade", new Color(0.015f, 0.025f, 0.04f, 0.56f), Vector2.zero, Vector2.zero);
+        Stretch(shade.rectTransform);
+        shade.raycastTarget = false;
+        shade.transform.SetAsFirstSibling();
+        Transform menu = lobby.createRoomBtn.transform.parent;
+        Image oldPanel = menu.GetComponent<Image>();
+        if (oldPanel != null)
+        {
+            oldPanel.sprite = null;
+            oldPanel.color = Color.clear;
+            oldPanel.raycastTarget = false;
+        }
+        RectTransform menuRect = (RectTransform)menu;
+        menuRect.anchorMin = menuRect.anchorMax = new Vector2(0.5f, 0.5f);
+        menuRect.anchoredPosition = Vector2.zero;
+        menuRect.localScale = Vector3.one;
+
+        StyleTitleButton(lobby.createRoomBtn, "방 만들기", new Vector2(0, 50));
+        StyleTitleButton(lobby.joinRoomBtn, "방 입장", new Vector2(0, -22));
+        StyleTitleButton(settingsButton, "설정", new Vector2(0, -94));
+        settingsButton.onClick = new Button.ButtonClickedEvent();
+        settingsButton.onClick.AddListener(Open);
+        Button help = MakeButton(menu, "ControlsButton", "조작법", Vector2.zero, new Vector2(400, 62), () =>
         {
             if (controlsPanel != null)
                 controlsPanel.SetActive(true);
         }, false);
-        help.image.color = new Color(0, 0, 0, 0.12f);
+        StyleTitleButton(help, "조작법", new Vector2(0, -166));
+        StyleTitleButton(exitButton, "게임 종료", new Vector2(0, -238));
+        MakeTitleRule(menu, "TitleRule", 145, 410);
+        MakeTitleRule(menu, "MenuRule", -302, 220);
+        MakeText(menu, "CoopCaption", "TWO SOULS  /  ONE JOURNEY", new Vector2(0, 105), new Vector2(700, 30), 17, Muted).characterSpacing = 5;
 
-        RectTransform statusRect = lobby.statusText.rectTransform;
-        statusRect.localScale = Vector3.one;
-        statusRect.anchoredPosition = new Vector2(0, -444);
-        statusRect.sizeDelta = new Vector2(1160, 84);
-        lobby.statusText.fontSize = 26;
+        RectTransform code = lobby.roomCodeText.rectTransform;
+        code.SetParent(menu, false);
+        Place(code, new Vector2(0, -352), new Vector2(780, 48));
+        lobby.roomCodeText.fontSize = 25;
+        lobby.roomCodeText.fontStyle = FontStyles.Normal;
+        lobby.roomCodeText.color = Ink;
+        lobby.roomCodeText.alignment = TextAlignmentOptions.Center;
+        lobby.roomCodeText.raycastTarget = false;
+        // The old illustrated code plaque has no remaining content.
+        Transform plaque = menu.Find("RoomCodeText_img");
+        if (plaque != null)
+            plaque.gameObject.SetActive(false);
+
+        RectTransform status = lobby.statusText.rectTransform;
+        Place(status, new Vector2(0, -430), new Vector2(1260, 72));
         lobby.statusText.fontStyle = FontStyles.Normal;
-        lobby.statusText.color = Ink;
+        lobby.statusText.color = Muted;
         lobby.statusText.alignment = TextAlignmentOptions.Center;
         lobby.statusText.raycastTarget = false;
         lobby.statusText.enableAutoSizing = true;
-        lobby.statusText.fontSizeMin = 22;
-        lobby.statusText.fontSizeMax = 26;
-        Image statusBackground = MakeImage(canvas.transform, "ConnectionStatusBackground", new Color(0.035f, 0.02f, 0.06f, 0.76f), new Vector2(0, -444), new Vector2(1220, 90));
-        statusBackground.raycastTarget = false;
-        statusBackground.transform.SetAsFirstSibling();
-        statusRect.SetAsLastSibling();
+        lobby.statusText.fontSizeMin = 18;
+        lobby.statusText.fontSizeMax = 23;
+        MakeText(canvas.transform, "NavigationHint", "↑ ↓  메뉴 이동     ENTER  선택", new Vector2(0, -492), new Vector2(900, 32), 17, Muted);
 
-        TextMeshProUGUI code = lobby.roomCodeText;
-        code.rectTransform.localScale = Vector3.one;
-        code.rectTransform.sizeDelta = new Vector2(490, 70);
-        code.fontSize = 38;
-        code.fontStyle = FontStyles.Normal;
-        code.color = Gold;
-        code.enableWordWrapping = false;
-        code.raycastTarget = false;
+        BuildJoinPrompt(menu);
+        Selectable[] navigation = { lobby.createRoomBtn, lobby.joinRoomBtn, settingsButton, help, exitButton };
+        for (int i = 0; i < navigation.Length; i++)
+        {
+            Navigation nav = new Navigation { mode = Navigation.Mode.Explicit };
+            nav.selectOnUp = navigation[(i + navigation.Length - 1) % navigation.Length];
+            nav.selectOnDown = navigation[(i + 1) % navigation.Length];
+            navigation[i].navigation = nav;
+        }
+        // Settings stays available while matchmaking connects.
+        settingsButton.Select();
+    }
 
+    private GameObject joinPrompt;
+
+    private void BuildJoinPrompt(Transform menu)
+    {
+        // Reuse the existing input and matchmaking callbacks, with a focused code-entry screen.
+        Image backdrop = MakeImage(menu, "JoinPrompt", new Color(0.02f, 0.035f, 0.055f, 1f), new Vector2(0, -74), new Vector2(700, 450));
+        joinPrompt = backdrop.gameObject;
+        MakeText(backdrop.transform, "Heading", "동료의 방으로", new Vector2(0, 155), new Vector2(600, 60), 35, Ink);
+        MakeText(backdrop.transform, "Hint", "동료에게 받은 5자리 방 코드를 입력하세요", new Vector2(0, 90), new Vector2(630, 42), 21, Muted);
         TMP_InputField input = lobby.joinCodeInput;
+        input.transform.SetParent(backdrop.transform, false);
+        Place((RectTransform)input.transform, new Vector2(0, 12), new Vector2(360, 62));
+        Image inputImage = input.GetComponent<Image>();
+        inputImage.sprite = null;
+        inputImage.color = new Color(1, 1, 1, 0.035f);
+        input.transition = Selectable.Transition.None;
         input.characterLimit = 5;
         input.contentType = TMP_InputField.ContentType.Alphanumeric;
         input.lineType = TMP_InputField.LineType.SingleLine;
@@ -89,25 +121,107 @@ public partial class LobbySettingsUI
             (added >= 'A' && added <= 'Z') || (added >= '0' && added <= '9') ? added : '\0';
         input.textComponent.color = Ink;
         input.textComponent.fontStyle = FontStyles.Normal;
-        input.textComponent.fontSize = 20;
-        input.textViewport.sizeDelta = new Vector2(185, 32);
-        input.caretColor = Gold;
+        input.textComponent.fontSize = 30;
+        input.textComponent.alignment = TextAlignmentOptions.Center;
+        input.textComponent.characterSpacing = 8;
+        Stretch(input.textViewport);
+        input.textViewport.offsetMin = new Vector2(15, 4);
+        input.textViewport.offsetMax = new Vector2(-15, -4);
+        input.caretColor = Ink;
         input.customCaretColor = true;
         input.onSubmit.AddListener(_ => { if (lobby.joinRoomBtn.interactable) lobby.OnClickJoinRoom(); });
         if (input.placeholder is TextMeshProUGUI placeholder)
         {
-            placeholder.text = "5자리 코드";
-            placeholder.fontSize = 18;
+            placeholder.text = "방 코드";
+            placeholder.fontSize = 25;
             placeholder.fontStyle = FontStyles.Normal;
             placeholder.color = Muted;
+            placeholder.alignment = TextAlignmentOptions.Center;
         }
-        Transform columns = lobby.createRoomBtn.transform.parent;
-        MakeText(columns, "LightRole", "빛의 인도자 · PLAYER 1", new Vector2(-520, 80), new Vector2(530, 50), 27, Gold);
-        MakeText(columns, "DarkRole", "어둠의 추적자 · PLAYER 2", new Vector2(550, 80), new Vector2(530, 50), 27, new Color(0.76f, 0.65f, 0.89f));
-        MakeText(columns, "CreateHint", "방을 만들고 코드를 동료에게 알려주세요", new Vector2(-520, -354), new Vector2(600, 48), 22, Muted);
-        MakeText(columns, "JoinHint", "동료에게 받은 코드를 입력하세요", new Vector2(550, -354), new Vector2(600, 48), 22, Muted);
+        MakeTitleRule(backdrop.transform, "InputRule", -24, 360);
+        Button connect = MakeButton(backdrop.transform, "Connect", "입장", Vector2.zero, new Vector2(240, 60), () =>
+        {
+            if (lobby.joinRoomBtn.interactable)
+                lobby.OnClickJoinRoom();
+        }, false);
+        StyleTitleButton(connect, "입장", new Vector2(-135, -115), 240);
+        Button back = MakeButton(backdrop.transform, "Back", "돌아가기", Vector2.zero, new Vector2(240, 60), CloseJoinPrompt, false);
+        StyleTitleButton(back, "돌아가기", new Vector2(135, -115), 240);
+        input.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = connect, selectOnUp = back };
+        connect.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = input, selectOnDown = back, selectOnRight = back };
+        back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = connect, selectOnDown = input, selectOnLeft = connect };
+        lobby.joinRoomBtn.onClick = new Button.ButtonClickedEvent();
+        lobby.joinRoomBtn.onClick.AddListener(() =>
+        {
+            joinPrompt.SetActive(true);
+            input.Select();
+            input.ActivateInputField();
+        });
+        joinPrompt.SetActive(false);
     }
 
+    private void CloseJoinPrompt()
+    {
+        if (joinPrompt != null)
+            joinPrompt.SetActive(false);
+        lobby.joinRoomBtn.Select();
+    }
+
+    private void StyleTitleButton(Button button, string text, Vector2 position, float width = 400)
+    {
+        Place((RectTransform)button.transform, position, new Vector2(width, 62));
+        foreach (Image image in button.GetComponentsInChildren<Image>(true))
+        {
+            image.sprite = null;
+            image.overrideSprite = null;
+            image.color = Color.clear;
+            image.raycastTarget = image.gameObject == button.gameObject;
+        }
+        foreach (Outline outline in button.GetComponents<Outline>())
+            outline.enabled = false;
+        TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label == null)
+            label = MakeText(button.transform, "Label", text, Vector2.zero, new Vector2(width, 62), 32, Ink);
+        Place(label.rectTransform, Vector2.zero, new Vector2(width - 80, 62));
+        label.text = text;
+        label.fontStyle = FontStyles.Normal;
+        label.fontSize = 32;
+        label.characterSpacing = 5;
+        label.color = Color.white;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+        button.targetGraphic = label;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = button.colors;
+        colors.normalColor = Ink;
+        colors.highlightedColor = Color.white;
+        colors.selectedColor = Color.white;
+        colors.pressedColor = Muted;
+        colors.disabledColor = new Color(0.40f, 0.44f, 0.50f, 0.65f);
+        colors.colorMultiplier = 1;
+        colors.fadeDuration = 0.18f;
+        button.colors = colors;
+        LobbyTitleButtonFocus focus = button.gameObject.AddComponent<LobbyTitleButtonFocus>();
+        focus.Initialize(MakeText(button.transform, "LeftFocus", "-", new Vector2(-width / 2 + 28, 0), new Vector2(45, 50), 25, Ink),
+            MakeText(button.transform, "RightFocus", "-", new Vector2(width / 2 - 28, 0), new Vector2(45, 50), 25, Ink));
+    }
+
+    private void MakeTitleRule(Transform parent, string name, float y, float width)
+    {
+        Image rule = MakeImage(parent, name, new Color(Ink.r, Ink.g, Ink.b, 0.32f), new Vector2(0, y), new Vector2(width, 1));
+        rule.raycastTarget = false;
+        Image diamond = MakeImage(parent, name + "Diamond", Ink, new Vector2(0, y), new Vector2(5, 5));
+        diamond.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+        diamond.raycastTarget = false;
+    }
+
+    private static void Place(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.localScale = Vector3.one;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
     private void BuildModal()
     {
         if (overlay != null)
@@ -117,7 +231,9 @@ public partial class LobbySettingsUI
         if (lobbyGroup == null)
         {
             Canvas lobbyCanvas = lobby.statusText.GetComponentInParent<Canvas>();
-            lobbyGroup = lobbyCanvas.GetComponent<CanvasGroup>() ?? lobbyCanvas.gameObject.AddComponent<CanvasGroup>();
+            lobbyGroup = lobbyCanvas.GetComponent<CanvasGroup>();
+            if (lobbyGroup == null)
+                lobbyGroup = lobbyCanvas.gameObject.AddComponent<CanvasGroup>();
         }
         overlay = new GameObject("LobbySettings", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = overlay.GetComponent<Canvas>();
